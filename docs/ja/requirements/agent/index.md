@@ -300,6 +300,26 @@ Agentを動かすCLIは、今はClaude Codeだけである。CLIごとの違い�
 
 ---
 
+#### `CWK-AGENT-027` モデルとeffortを渡す
+
+cuminは、Agent起動のたびに、roleの設定（`CWK-HOST-011`）にあるモデルとeffortをCLIに渡す。同じセッションを続けるAgent起動でも渡す。値が空の設定は渡さず、CLIの既定に任せる。
+
+cuminはモデルの名前を確かめない。CLIが受け付けない名前を渡したAgent起動は、異常終了になる（`CWK-AGENT-021`）。
+
+Claude Codeでは、モデルをエイリアス（`opus`など）か完全なモデル名（`claude-opus-5-5`など）で書ける。エイリアスが指すモデルは、Claude Codeの更新で新しくなる。同じモデルを使い続けるときは、完全なモデル名を書く。モデルの初期値はエイリアスである。
+
+- 検証: `test` CLI mockでテスト
+
+---
+
+#### `CWK-AGENT-028` 使ったモデルをログに出す
+
+cuminは、Agentの実行が終わるたびに、CLIに渡したモデルとeffortと、CLIが報告した実際のモデルの名前をログに出す。cuminは、これらの値を完了の判断にも実行を止める判断にも使わない。
+
+- 検証: `test` CLI mockでテスト
+
+---
+
 ### どのroleも守ること
 
 #### `CWK-AGENT-024` ラベルを替えない
