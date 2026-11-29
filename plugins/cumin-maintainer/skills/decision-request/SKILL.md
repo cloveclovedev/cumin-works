@@ -23,7 +23,7 @@ An issue with the label `cumin/status/awaiting-decision` waits for an answer of 
 | The request | Its form | Its place |
 |---|---|---|
 | A decision request of an agent that returned `blocked` | `templates/decision-request.md`: the first line starts with `## Decision needed:`, and the type is `Blocked` | A comment on the stopped issue |
-| A decision request of the Reviewer at the limit of the review rounds | The same template, with the type `Unresolved after <limit> review rounds`. The limit is a setting of cumin, and 3 is its default | A comment on the pull request of the stopped issue |
+| A decision request of the Reviewer at the limit of the review rounds | The same template, with the type `Unresolved after <limit> review rounds`. The limit is a setting of cumin (`max_review_rounds`) | A comment on the pull request of the stopped issue |
 | A stop note of cumin | `templates/stop-note.md`: the heading `## Stopped for a Maintainer`, then the lines `Step:`, `Reason:`, and `To continue:` | A comment on the stopped issue |
 
 - The two templates are in the directory `templates/` of the checkout of cumin. Without that checkout, read the request itself: it holds the headings.
