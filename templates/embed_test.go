@@ -77,3 +77,32 @@ func TestDecisionRequest_NextStepNamesTheStoppedIssue(t *testing.T) {
 		t.Errorf("the rules of the template do not say: %s", want)
 	}
 }
+
+// The review holds the four headings of its summary and the form of a
+// pre-existing problem, which is a line of the summary and not a comment.
+// A suggestion without a reply keeps the review from an approval.
+func TestReview_HoldsTheHeadingsAndTheRuleOfTheResult(t *testing.T) {
+	text, err := Read("review.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"\n### Blocking comments\n",
+		"\n### Suggestions without a reply\n1. `<path>:<line>` — <the suggestion in one sentence>\n",
+		"\n### Acceptance criteria\n",
+		"\n### Pre-existing problems\n- <label> (pre-existing): `<path>:<line>` <problem>\n",
+		"submit `APPROVE` only when no `(blocking)` comment is left and every suggestion has a reply of the Implementer",
+		"and that the change does not newly reach or make worse",
+		"Write one for what meets none of the reasons above but is better fixed",
+		"it does not count for the result",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the template does not hold %q", want)
+		}
+	}
+	for _, unwanted := range []string{"Preferences are non-blocking", "only a preference, wording, or cleanup"} {
+		if strings.Contains(text, unwanted) {
+			t.Errorf("the template still holds %q", unwanted)
+		}
+	}
+}

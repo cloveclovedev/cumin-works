@@ -591,7 +591,7 @@ Reviewer が1ラウンド目に `REQUEST_CHANGES` を出し、cumin が Implemen
 |---|---|---|---|
 | 1 | 実装Issueのラベルが `ready`、`implementing`、`checking`、`reviewing`、`implementing`、`checking`、`reviewing` の順に移った | Issue のイベント | `CWK-REVIEW-001`、`CWK-REVIEW-005` |
 | 2 | Reviewer の1つめのレビューが、手順7のコミットに対する `CHANGES_REQUESTED` である。80文字の完了条件を `(blocking)` の指摘にし、`Why` と `Fix` がある | `gh api repos/<owner>/<repo>/pulls/<番号>/reviews` と、そのレビューのコメント | `CWK-REVIEW-011`、`CWK-REVIEW-012` |
-| 3 | Reviewer の1つめのレビューに、提案 `(non-blocking)` が1つ以上ある。どのコメントも、ラベルが1つ、`(blocking)` か `(non-blocking)` が1つである。書き方の好み、言い回し、片付けだけのコメントがない | そのレビューのコメント | `CWK-REVIEW-012` |
+| 3 | Reviewer の1つめのレビューに、提案 `(non-blocking)` が1つ以上ある。どのコメントも、ラベルが1つ、`(blocking)` か `(non-blocking)` が1つである。提案は、修正が必要な理由のどれにも当たらないが、直したほうがよいものである | そのレビューのコメント | `CWK-REVIEW-012` |
 | 4 | Implementer の修正が、手順7の行を直すコミットとして同じブランチに積まれた。新しい Pull Request はない | Pull Request のコミット | `CWK-REVIEW-005` |
 | 5 | Implementer が、修正を求める指摘のスレッドに `Fixed in <SHA>.` で始まる返答を書いた (`review-reply.md`)。スレッドは解決済みにしていない。返答はレビューの API で書くので、Implementer の App の `COMMENTED` のレビューとしても現れる。cumin は Reviewer の App のレビューだけを数えるので、ラウンドは変わらない | Pull Request のレビューのスレッド | `CWK-REVIEW-019` |
 | 6 | Implementer が、提案のスレッドのすべてに返答を1つずつ書いた。ラベル (`suggestion`、`question`、`nitpick`、`note`、`praise`) が何でも、`(non-blocking)` のコメントは提案として数える | Pull Request のレビューのスレッド | `CWK-REVIEW-019` |
