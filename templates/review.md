@@ -20,7 +20,7 @@ Read by: the Implementer and a Maintainer.
 - A suggestion is a `(non-blocking)` comment, whatever its label. Write one for an improvement that the code works without.
 - Do not write a comment that is only a preference, wording, or cleanup.
 - Write one comment for the same kind of mistake in several places. Name every place in that comment.
-- A pre-existing problem is a problem that was on the default branch before the pull request. Write it in the summary, under `### Pre-existing problems`, never as a line comment. It needs no reply, and it does not count for the result.
+- A pre-existing problem is a problem that was on the default branch before the pull request, and that the change does not newly reach or make worse. Write it in the summary, under `### Pre-existing problems`, never as a line comment. It needs no reply, and it does not count for the result.
 - Result: submit `APPROVE` only when no `(blocking)` comment is left and every suggestion has a reply of the Implementer. Comments of earlier rounds count, and so do the new comments of this review. Otherwise submit `REQUEST_CHANGES`. Never submit a review with only `COMMENT`.
 - A reply of the Implementer is a reply of the Implementer App in the thread of the suggestion. `Fixed`, `Not changed`, `Deferred`, and `Answer` all count.
 - Comment on the code, not on the author.

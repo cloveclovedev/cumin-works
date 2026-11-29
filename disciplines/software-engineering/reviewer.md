@@ -56,7 +56,9 @@ Write one comment for the same kind of mistake in several places, and name every
 
 ## Pre-existing problems
 
-A pre-existing problem was on the default branch before the pull request. Confirm this with `git diff origin/HEAD...HEAD`: the pull request did not bring the problem. A problem in unchanged lines that the change newly reaches or makes worse is a problem of the pull request, not a pre-existing problem. Example: the change passes a new input to an old function, and the old function fails on it. Write it in the summary of the review and not as a comment. It never stops `APPROVE`.
+A pre-existing problem was on the default branch before the pull request. Confirm this with `git diff origin/HEAD...HEAD`: the pull request did not bring the problem. Write a pre-existing problem in the summary of the review and not as a comment. A pre-existing problem never stops `APPROVE`.
+
+A problem in unchanged lines that the change newly reaches or makes worse is a problem of the pull request, not a pre-existing problem. Example: the change passes a new input to an old function, and the old function fails on it. Write a comment for that problem, on the changed line that reaches it.
 
 ## The six security questions
 
