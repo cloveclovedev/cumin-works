@@ -51,8 +51,8 @@ type FollowUpMark struct {
 	At          time.Time
 	// Notes are the pull requests of the sub-issue that need a note: the
 	// merged ones, this one included, and the linked ones that were still
-	// open. The sub-issue is done when each of them has a
-	// note. A marker without the list names its own pull request only.
+	// open. The sub-issue is done when each of them has a note. A marker
+	// without the list names its own pull request only.
 	Notes []int
 }
 
@@ -271,10 +271,10 @@ func UnfixedSuggestions(threads []ReviewThread, reviewer, implementer string) []
 // FollowUpNote returns the follow-up note of a merged pull request that is
 // linked to close the sub-issue, in the form of
 // templates/follow-up-note.md. With nothing to list, the note says so in
-// one line. Each item has the ID "F<pull request>-<n>": n counts from 1 through the items
-// of "Follow-up" and then through the suggestions, so the same facts on
-// GitHub always give the same IDs. notes are the pull requests of the
-// sub-issue that need a note, for the marker; nil means this one only.
+// one line. Each item has the ID "F<pull request>-<n>": n counts from 1
+// through the items of "Follow-up" and then through the suggestions, so the
+// same facts on GitHub always give the same IDs. notes are the pull requests
+// of the sub-issue that need a note, for the marker; nil means this one only.
 func FollowUpNote(sub SubIssue, pr MergedPullRequest, reviewer, implementer string, notes []int) string {
 	if notes == nil {
 		notes = []int{pr.Number}

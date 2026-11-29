@@ -26,8 +26,8 @@ import (
 // The snapshot holds open requirement issues only, so a closed requirement
 // issue gets nothing (principle 6). Whether a note exists is read from
 // GitHub each time, never kept on the Host: a pull request with nothing to
-// list gets a note with its marker too. A failed read or write is logged, and the next
-// poll tries again.
+// list gets a note with its marker too. A failed read or write is logged,
+// and the next poll tries again.
 func (s *Service) writeFollowUpNotes(ctx context.Context, log *slog.Logger, token string, target Target, snapshot *Snapshot) {
 	var logins *followUpLogins
 	for i := range snapshot.RequirementIssues {
@@ -87,10 +87,10 @@ func (s *Service) writeNotesOf(ctx context.Context, log *slog.Logger, token stri
 // writeFollowUpNote writes the notes of one closed sub-issue: one for each
 // merged pull request that is linked to close it and has no note yet, also
 // when it leaves nothing. Who closed the sub-issue does not matter (the
-// Note on #239). It reads every pull request before it
-// writes, and each marker names all the pull requests that need a note, so
-// that a write that fails halfway leaves the sub-issue to read again
-// (FollowUpCandidates). It returns the markers of the notes that it wrote.
+// Note on #239). It reads every pull request before it writes, and each
+// marker names all the pull requests that need a note, so that a write that
+// fails halfway leaves the sub-issue to read again (FollowUpCandidates). It
+// returns the markers of the notes that it wrote.
 // An error means that a read or a write failed, and that a note may still
 // be missing.
 func (s *Service) writeFollowUpNote(ctx context.Context, log *slog.Logger, token string, target Target, requirement int, sub SubIssue, marks []FollowUpMark, logins followUpLogins) ([]FollowUpMark, error) {
