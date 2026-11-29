@@ -1,0 +1,33 @@
+@startuml review-follow-up-sequence
+' cumin-works - from the review comments to the items of the follow-up note.
+' Document: index.md in this directory.
+' Render: run scripts/render-diagrams.sh at the root of the repository.
+
+participant "Reviewer" as R
+participant "Pull request" as PR
+participant "Implementer" as I
+participant "cumin" as C
+participant "Requirement issue" as Q
+
+I -> PR : description with "Follow-up"\n(one bullet for each item)
+
+loop each round, up to the limit
+  R -> PR : read the earlier comments and the replies (from round 2)
+  R -> PR : threads: (blocking), (non-blocking)\nreview body: ### Pre-existing problems
+  break no blocking comment is left, and every suggestion has a reply
+    R -> PR : APPROVE
+  end
+  R -> PR : REQUEST_CHANGES
+  I -> PR : reply to every thread:\nFixed, Deferred, or Not changed
+end
+
+== after the merge, when the implementation issue is closed ==
+
+C -> PR : read the description, the threads, and the review bodies
+alt one or more items are left
+  C -> Q : one follow-up note\nitems F<pull request>-1, -2, ...\nmarker line
+else nothing is left
+  C -> Q : one follow-up note\n"Nothing is left."\nmarker line
+end
+
+@enduml
