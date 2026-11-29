@@ -93,6 +93,7 @@ func TestReview_HoldsTheHeadingsAndTheRuleOfTheResult(t *testing.T) {
 		"\n### Pre-existing problems\n- <label> (pre-existing): `<path>:<line>` <problem>\n",
 		"submit `APPROVE` only when no `(blocking)` comment is left and every suggestion has a reply of the Implementer",
 		"and that the change does not newly reach or make worse",
+		"Write one for what meets none of the reasons above but is better fixed",
 		"it does not count for the result",
 	} {
 		if !strings.Contains(text, want) {

@@ -17,8 +17,10 @@ Read by: the Implementer and a Maintainer.
   - a rule in the repository instructions that is broken
   - a clear performance problem at a realistic data size
   - code so tangled that you cannot confirm it is correct
-- A suggestion is a `(non-blocking)` comment, whatever its label. Write one for an improvement that the code works without.
-- Do not write a comment that is only a preference, wording, or cleanup.
+- A suggestion is a `(non-blocking)` comment, whatever its label. Write one for what meets none of the reasons above but is better fixed, for example:
+  - duplicate or unneeded code that can be merged or removed
+  - a name or a structure that is hard to understand
+  - performance or usability that can be better
 - Write one comment for the same kind of mistake in several places. Name every place in that comment.
 - A pre-existing problem is a problem that was on the default branch before the pull request, and that the change does not newly reach or make worse. Write it in the summary, under `### Pre-existing problems`, never as a line comment. It needs no reply, and it does not count for the result.
 - Result: submit `APPROVE` only when no `(blocking)` comment is left and every suggestion has a reply of the Implementer. Comments of earlier rounds count, and so do the new comments of this review. Otherwise submit `REQUEST_CHANGES`. Never submit a review with only `COMMENT`.
@@ -54,10 +56,10 @@ Fix: Read the user ID from the request context, and ignore the query parameter.
 Example of a non-blocking comment:
 
 ```markdown
-suggestion (non-blocking): The error of `readConfig` does not name the file.
+suggestion (non-blocking): This loop can use `slices.Contains`.
 
-Why: A Maintainer with two configuration files cannot see which one is wrong.
-Fix: Wrap the error with the path: `fmt.Errorf("read %s: %w", path, err)`.
+Why: The code is shorter and has the same behavior.
+Fix: Replace the loop with `if slices.Contains(allowed, status) {`.
 ```
 
 ## Review summary format

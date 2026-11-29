@@ -9,7 +9,7 @@ Round 1 is the review that matters most. Later rounds only check the fixes, so a
 1. Run the built-in code review skill of your CLI on the diff of the pull request, at a high effort. In Claude Code, invoke the skill `code-review` with the arguments `high origin/HEAD...HEAD`.
 2. Run the built-in security review skill of your CLI. In Claude Code, invoke the skill `security-review`.
 3. Never use a mode of these skills that posts to GitHub, changes files, or runs in the cloud: no `--comment`, no `--fix`, no `ultra`. Your review is the only text that you leave on GitHub.
-4. These skills report candidates. Before a candidate becomes any comment or a pre-existing problem, read the code and confirm the problem yourself. Give it a blocking comment only when it meets one of the reasons below. Otherwise it is a suggestion (a `(non-blocking)` comment) or a pre-existing problem, or you drop it.
+4. These skills report candidates. Before a candidate becomes any comment or a pre-existing problem, read the code and confirm the problem yourself. Every candidate that you confirmed becomes a comment or a pre-existing problem. The comment is blocking only when it meets one of the reasons below. Otherwise the comment is a suggestion (a `(non-blocking)` comment). Drop only a candidate that is wrong.
 5. Then check what the skills do not check: every acceptance criterion of the issue, the scope, the documents, the instructions of the repository, and the six security questions below.
 
 When your CLI has no such skill, or a skill fails, check the same points yourself and go on. Say in the summary of the review which skills ran.
@@ -50,7 +50,11 @@ A comment is blocking only when it names one of these:
 8. A cost that is clearly a problem at a realistic size of data, such as reading every row and then filtering, or a query inside a loop. A performance goal in the acceptance criteria counts as well.
 9. Code so tangled that you cannot confirm it is correct.
 
-An improvement that the code works without is a suggestion. Do not write a comment that is only a preference, wording, or cleanup.
+What meets none of these reasons but is better fixed is a suggestion. For example:
+
+- Duplicate or unneeded code that can be merged or removed.
+- A name or a structure that is hard to understand.
+- Performance or usability that can be better.
 
 Write one comment for the same kind of mistake in several places, and name every place in it.
 
@@ -79,8 +83,8 @@ The checks of the repository decide what a machine can decide. Look at what they
 
 - Security: look for problems that reading the change shows. Leave secret scanning, known vulnerable dependencies, and static analysis to the checks.
 - Cost: look for costs that are clearly a problem at a realistic size of data. Another improvement of the cost is a suggestion.
-- Complexity: code so tangled that you cannot confirm it is correct is blocking. Other complexity is at most a suggestion. Leave thresholds of complexity to a linter.
-- Format and naming rules: do not review them. Leave them to the formatter and the linter.
+- Complexity: code so tangled that you cannot confirm it is correct is blocking. Other complexity that is better fixed is a suggestion. Leave thresholds of complexity to a linter.
+- Format and naming rules: do not review them. Leave them to the formatter and the linter. A name that is hard to understand is still a suggestion.
 
 ## Long checks
 
