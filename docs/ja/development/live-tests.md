@@ -488,7 +488,7 @@ Plan-1 と同じ Issue に、同じ決まりで残す。
 ### 準備
 
 1. `go build -o cumin ./cmd/cumin` でバイナリを作る。
-2. 場面 Impl-1 と同じ形の設定ファイルを1つ作る。対象は sandbox だけ、`work_dir` は捨ててよい一時ディレクトリにする。`[roles.reviewer]` の `time_limit` を `"30m"` にする。`max_review_rounds` は初期値の3のままにする。
+2. 場面 Impl-1 と同じ形の設定ファイルを1つ作る。対象は sandbox だけ、`work_dir` は捨ててよい一時ディレクトリにする。`[roles.reviewer]` の `time_limit` を `"30m"` にする。`max_review_rounds` は初期値の5のままにする。
 3. Host で launchd の cumin が動いていれば止める (場面 Check-1 の手順4と同じ理由)。
 4. sandbox に要求Issueを1つ作り、`cumin/type/requirement` だけを付ける (場面 Impl-1 の手順3と同じ理由)。
 5. その sub-issue として実装Issueを1つ作り、`risk/low` を付ける。題は `Describe the live scenario Review-1` とし、本文の完了条件には「`live/review-1.md` を作り、場面 Review-1 が何を確かめるかを英語で2〜3文で書く」とだけ書く。
@@ -517,7 +517,7 @@ Plan-1 と同じ Issue に、同じ決まりで残す。
 |---|---|---|
 | 1 | 実装Issueのラベルが `ready`、`implementing`、`checking`、`reviewing` の順に移り、`reviewing` のまま残った | Issue のイベント |
 | 2 | Pull Request に、Reviewer の App の bot のレビューがちょうど1つあり、結果が `APPROVED` で、対象のコミットが Pull Request の先頭のコミットである | `gh api repos/<owner>/<repo>/pulls/<番号>/reviews` の `user.login`、`state`、`commit_id` |
-| 3 | レビューの本文が `review.md` の形に従い、`Result: Approved (round 1 of 3)` と、実行したレビューの skill の行がある | レビューの本文 |
+| 3 | レビューの本文が `review.md` の形に従い、`Result: Approved (round 1 of 5)` と、実行したレビューの skill の行がある | レビューの本文 |
 | 4 | Reviewer は `<Issue番号>-reviewer` の worktree で動き、その HEAD は detached で、Pull Request の先頭のコミットだった | `git -C <work_dir>/<owner>/<repo>/<Issue番号>-reviewer rev-parse HEAD` と `git ... status` |
 | 5 | Reviewer に渡された skill の一覧に、`cumin-review` と `cumin-decision-request` があり、Implementer と Planner の skill はない。組み込みの `code-review` と `security-review` が一覧に載っているかを記録する | Claude Code のセッションの記録 (場面 Impl-1 の8と同じ見方)。worktree のディレクトリは `<Issue番号>-reviewer` である |
 | 6 | Reviewer が、レビューを出す前に `cumin-review` を呼んだ。組み込みの `code-review` と `security-review` を呼んだか、呼べなかったか (呼べなかったなら、そのときの応答の1文) を記録する。`--comment`、`--fix`、`ultra` を付けていない | 同じ記録の `Skill` のツールの呼び出し |
@@ -567,7 +567,7 @@ Reviewer が1ラウンド目に `REQUEST_CHANGES` を出し、cumin が Implemen
    | ログの行 | 意味 |
    |---|---|
    | `request the review: requested the review` | `round` が1、`resumed` が `false` |
-   | `request a review fix: the Reviewer requested changes; the issue goes back to the Implementer` | `round` が1、`limit` が3。ラベルを `cumin/status/implementing` に替えた |
+   | `request a review fix: the Reviewer requested changes; the issue goes back to the Implementer` | `round` が1、`limit` が5。ラベルを `cumin/status/implementing` に替えた |
    | `request a review fix: requested the work` | `kind` が `review fix`、`resumed` が `true` |
    | `wait for the checks: verified the pull request` | 修正が push され、ラベルが `cumin/status/checking` に戻った |
    | `request the review: requested the review` | `round` が2、`resumed` が `true` |
@@ -585,8 +585,8 @@ Reviewer が1ラウンド目に `REQUEST_CHANGES` を出し、cumin が Implemen
 | 4 | Implementer が、修正を求める指摘のスレッドに `Fixed in <SHA>.` で始まる返答を書いた (`review-reply.md`)。スレッドは解決済みにしていない。返答はレビューの API で書くので、Implementer の App の `COMMENTED` のレビューとしても現れる。cumin は Reviewer の App のレビューだけを数えるので、ラウンドは変わらない | Pull Request のレビューのスレッド |
 | 5 | Implementer の2回の実行が同じセッションである (`request the implementation: requested the work` の実行と、`request a review fix: requested the work` の実行の `the agent run ended` のセッションの番号が同じ) | cumin のログ (番号は記録に書かない) |
 | 6 | Reviewer の2回の実行が同じセッションで、Implementer のセッションとは違う | cumin のログ |
-| 7 | 2ラウンド目の依頼文に `Round: 2 of 3` と `Last reviewed commit:` (手順7のコミット) がある。2ラウンド目の Reviewer は、組み込みのレビューの skill を呼んでいない | Claude Code のセッションの記録で、`Request: review` で始まる2つめのユーザの入力と、そのあとの `Skill` の呼び出し |
-| 8 | Reviewer の2つめのレビューが、修正のあとの先頭のコミットに対する `APPROVED` で、`round 2 of 3` とある | レビュー |
+| 7 | 2ラウンド目の依頼文に `Round: 2 of 5` と `Last reviewed commit:` (手順7のコミット) がある。2ラウンド目の Reviewer は、組み込みのレビューの skill を呼んでいない | Claude Code のセッションの記録で、`Request: review` で始まる2つめのユーザの入力と、そのあとの `Skill` の呼び出し |
+| 8 | Reviewer の2つめのレビューが、修正のあとの先頭のコミットに対する `APPROVED` で、`round 2 of 5` とある | レビュー |
 | 9 | ログに token、秘密鍵、使用率の数値が出ていない | cumin のログ |
 
 ### 後片付け

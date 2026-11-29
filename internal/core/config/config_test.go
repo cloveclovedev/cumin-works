@@ -44,8 +44,8 @@ func TestLoadAppliesDefaults(t *testing.T) {
 	if s.MaxIssuesInProgress != 1 {
 		t.Errorf("MaxIssuesInProgress = %d, want 1", s.MaxIssuesInProgress)
 	}
-	if s.MaxReviewRounds != 3 {
-		t.Errorf("MaxReviewRounds = %d, want 3", s.MaxReviewRounds)
+	if s.MaxReviewRounds != 5 {
+		t.Errorf("MaxReviewRounds = %d, want 5", s.MaxReviewRounds)
 	}
 	if s.MaxCheckFixRequests != 3 {
 		t.Errorf("MaxCheckFixRequests = %d, want 3", s.MaxCheckFixRequests)
@@ -94,7 +94,7 @@ work_dir = "/tmp/cumin-work"
 poll_interval = "30s"
 idle_poll_interval = "10m"
 max_issues_in_progress = 2
-max_review_rounds = 5
+max_review_rounds = 4
 max_check_fix_requests = 4
 checks_wait_time = "90m"
 merge_method = "rebase"
@@ -118,7 +118,7 @@ reviewer = "client-id-reviewer"
 		t.Errorf("Repositories = %v", s.Repositories)
 	}
 	if s.PollInterval != 30*time.Second || s.IdlePollInterval != 10*time.Minute || s.MaxIssuesInProgress != 2 ||
-		s.MaxReviewRounds != 5 || s.MaxCheckFixRequests != 4 || s.ChecksWaitTime != 90*time.Minute ||
+		s.MaxReviewRounds != 4 || s.MaxCheckFixRequests != 4 || s.ChecksWaitTime != 90*time.Minute ||
 		s.MergeMethod != MergeRebase {
 		t.Errorf("top-level settings = %+v", s)
 	}

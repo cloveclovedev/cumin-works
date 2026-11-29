@@ -16,7 +16,7 @@ GitHubに残す文章は、平易な英語で書く。読み手は、英語を�
 | [pull-request.md](../../../templates/pull-request.md) | Implementer | Reviewer、Maintainer | Pull Requestの説明を書く |
 | [review.md](../../../templates/review.md) | Reviewer | Implementer、Maintainer | レビューの指摘と、レビューのまとめを書く |
 | [review-reply.md](../../../templates/review-reply.md) | Implementer | Reviewer、Maintainer | レビューの指摘に返答する |
-| [decision-request.md](../../../templates/decision-request.md) | 全てのAgent | Maintainer | Maintainerに判断を求める。`blocked`のときと、3ラウンドで指摘が残ったとき |
+| [decision-request.md](../../../templates/decision-request.md) | 全てのAgent | Maintainer | Maintainerに判断を求める。`blocked`のときと、ラウンドの上限で指摘が残ったとき |
 | [follow-up-note.md](../../../templates/follow-up-note.md) | cumin（Agentではない）| Maintainer | mergeのあとに、残った作業をフォローアップノートとして要求Issueに転記する |
 
 ## どのテンプレートにも共通の決まり
@@ -75,13 +75,13 @@ GitHubに残す文章は、平易な英語で書く。読み手は、英語を�
 
 - 返答は、`Fixed`、`Not changed`、`Deferred`、`Answer`のどれかで始める
 - 同意しないときは、事実（テストの結果、文書、相手の案の具体的な問題）を示してから、質問を1つする
-- 同じ反論を繰り返さない。3ラウンドで決着しなければ、Maintainerが決める。
+- 同じ反論を繰り返さない。ラウンドの上限で決着しなければ、Maintainerが決める。
 - コメントのスレッドを解決済みにする操作は、v0.1ではどのAgentも行わない。cuminは、レビューの結果だけで判定する。
 
 ### Maintainerに判断を求める
 
 - 1行目に、決めてほしいことを書く。Maintainerが、残りを読まなくても問いが分かるようにする。
-- 「Not decided」に、何が決まっていないのか、それをどこに書くべきかを書く。3ラウンドで指摘が残るのは、多くの場合、要求の側に決まっていないことがあるためである。
+- 「Not decided」に、何が決まっていないのか、それをどこに書くべきかを書く。ラウンドの上限で指摘が残るのは、多くの場合、要求の側に決まっていないことがあるためである。
 - 選択肢を2つか3つ、良い点と悪い点を付けて示し、1つを勧める
 - 続け方も書く。Maintainerは、コメントで答えるかIssueを直してから、止めたIssue（起動の依頼の「扱うIssue」。要求Issueのことも、実装Issueのこともある）に`cumin/status/ready`を付ける。文章は、roleの名前やIssueの種類を決め打ちせず、「止めたIssue」と書く。
 - Agentが`blocked`を返すときは、この形式の文章を`blocked_reason`に入れる。cuminが、それをIssueのコメントとして投稿する。
