@@ -461,6 +461,7 @@ func TestInstruction_ReviewerHoldsTheCraftOfItsDiscipline(t *testing.T) {
 	for _, want := range []string{
 		"Round 1: find as much as you can",
 		"start the agent type `general-purpose` with the Agent tool, in the foreground. Its only task: invoke the skill `code-review` with the arguments `high origin/HEAD...HEAD`",
+		"return exactly what the skill returned when the skill fails or gives no findings text, not to review the diff itself",
 		"Run the skill `code-review` in the same way, through an agent, with the arguments `high <approved commit>..HEAD`",
 		"Write \"no finding\" only when the skill itself reported that it found nothing",
 		"invoke the skill `security-review`",

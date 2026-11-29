@@ -713,6 +713,10 @@ func TestLive_CodeReviewFindings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	skills := t.TempDir()
+	if err := WriteSkills(skills); err != nil {
+		t.Fatal(err)
+	}
 	cli := ClaudeCode{Path: path, Logger: testLogger(t)}
 	run, err := cli.Run(context.Background(), Request{
 		Role:            config.RoleReviewer,
@@ -720,12 +724,17 @@ func TestLive_CodeReviewFindings(t *testing.T) {
 		Text: "This is a check of one step, without GitHub. Do only step 1 of \"Round 1: find as much as you can\" on the current branch. " +
 			"Do not use gh, do not review the diff yourself, and do not run other skills. Then finish with the result done. " +
 			"Start the summary with FINDINGS=<number of findings in the text that you received>, or with FINDINGS=NONE-GIVEN when you received no findings text, and add the first finding in one sentence.",
-		WorkDir:     r.work,
-		TimeLimit:   10 * time.Minute,
+		WorkDir:   r.work,
+		SkillsDir: SkillDir(skills, config.RoleReviewer),
+		// Three runs fit in the default timeout of go test.
+		TimeLimit:   3 * time.Minute,
 		Credentials: testCredentials,
 	})
 	if err != nil {
 		t.Fatalf("Run: %v", err)
+	}
+	if run.Result.Result != ResultDone {
+		t.Errorf("result %s, want %s", run.Result.Result, ResultDone)
 	}
 	rest, ok := strings.CutPrefix(run.Result.Summary, "FINDINGS=")
 	if !ok || rest == "" || rest[0] < '1' || rest[0] > '9' {
