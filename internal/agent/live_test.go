@@ -683,3 +683,62 @@ func TestLive_InitSkillsShape(t *testing.T) {
 	}
 	t.Logf("the run ended with the result %s", run.Result.Result)
 }
+
+// TestLive_CodeReviewFindings checks that the findings of the skill
+// code-review reach the Reviewer (CWK-REVIEW-014.1). The skill runs as a
+// forked agent. When the Reviewer invokes it directly, the fork gets the
+// tool that returns the result of the run, and its findings can end in that
+// tool instead of the answer. So the discipline file puts an agent between
+// the two. This check runs that step of the real instruction with the real
+// options. A model decides what it does, so run it several times
+// (-count=3). It runs only with CUMIN_LIVE=1, because it uses quota.
+func TestLive_CodeReviewFindings(t *testing.T) {
+	if os.Getenv("CUMIN_LIVE") != "1" {
+		t.Skip("set CUMIN_LIVE=1 to run the live check; it uses quota")
+	}
+	path := os.Getenv("CUMIN_CLAUDE_PATH")
+	if path == "" {
+		var err error
+		if path, err = exec.LookPath("claude"); err != nil {
+			t.Fatalf("claude is not on PATH: %v (set CUMIN_CLAUDE_PATH)", err)
+		}
+	}
+	r := newRemote(t)
+	r.commit("main", "calc.py", "def total(xs):\n    s = 0\n    for x in xs:\n        s += x\n    return s\n\ndef mean(xs):\n    if not xs:\n        return 0\n    return total(xs) / len(xs)\n")
+	// Two planted bugs: the sum skips the first element, and the mean of an
+	// empty list divides by zero.
+	r.commit("feature", "calc.py", "def total(xs):\n    s = 0\n    for i in range(1, len(xs)):\n        s += xs[i]\n    return s\n\ndef mean(xs):\n    return total(xs) / len(xs)\n")
+	gitCmd(t, r.work, "remote", "set-head", "origin", "main")
+	roleInstruction, err := instruction(config.RoleReviewer, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	skills := t.TempDir()
+	if err := WriteSkills(skills); err != nil {
+		t.Fatal(err)
+	}
+	cli := ClaudeCode{Path: path, Logger: testLogger(t)}
+	run, err := cli.Run(context.Background(), Request{
+		Role:            config.RoleReviewer,
+		RoleInstruction: roleInstruction,
+		Text: "This is a check of one step, without GitHub. Do only step 1 of \"Round 1: find as much as you can\" on the current branch. " +
+			"Do not use gh, do not review the diff yourself, and do not run other skills. Then finish with the result done. " +
+			"Start the summary with FINDINGS=<number of findings in the text that you received>, or with FINDINGS=NONE-GIVEN when you received no findings text, and add the first finding in one sentence.",
+		WorkDir:   r.work,
+		SkillsDir: SkillDir(skills, config.RoleReviewer),
+		// Three runs fit in the default timeout of go test.
+		TimeLimit:   3 * time.Minute,
+		Credentials: testCredentials,
+	})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if run.Result.Result != ResultDone {
+		t.Errorf("result %s, want %s", run.Result.Result, ResultDone)
+	}
+	rest, ok := strings.CutPrefix(run.Result.Summary, "FINDINGS=")
+	if !ok || rest == "" || rest[0] < '1' || rest[0] > '9' {
+		t.Errorf("the findings of code-review did not reach the Reviewer: result %s, summary %q", run.Result.Result, run.Result.Summary)
+	}
+	t.Logf("result %s, summary: %s", run.Result.Result, run.Result.Summary)
+}
