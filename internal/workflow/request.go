@@ -191,11 +191,12 @@ type ReviewRequest struct {
 
 // ReviewRequestText returns the request text of the kind "review"
 // ("request the review").
-// Round 1 reviews the whole change; round 2 and later check the fixes
-// since the commit of the last review (agents/reviewer.md, the scope of
-// each round). Round 1 after an approval of the Reviewer reviews only the
-// diff from the approved commit. The rules of each round are in the
-// instruction; the text names what differs.
+// Round 1 reviews the whole change; round 2 and later check the earlier
+// comments, their replies, and the fixes since the commit of the last
+// review (agents/reviewer.md, the scope of each round). Round 1 after an
+// approval of the Reviewer reviews only the diff from the approved commit.
+// The rules of each round are in the instruction; the text names what
+// differs.
 func ReviewRequestText(r ReviewRequest) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `Request: review
@@ -218,7 +219,7 @@ Round: %d of %d
 	case r.LastReviewed == "":
 		fmt.Fprintf(&b, "Review the pull request #%d against the implementation issue #%d. This is round 1: find as much as you can.", r.PullRequest, r.Issue)
 	default:
-		fmt.Fprintf(&b, "Review the pull request #%d again. This is round %d: check that your earlier blocking comments are fixed, in the diff from %s to the head commit.", r.PullRequest, r.Round, r.LastReviewed)
+		fmt.Fprintf(&b, "Review the pull request #%d again. This is round %d: check your earlier comments, blocking and suggestions, and the replies of the Implementer to them, and the diff from %s to the head commit.", r.PullRequest, r.Round, r.LastReviewed)
 	}
 	fmt.Fprintf(&b, " The work directory is a checkout of the head commit %s with no branch; change nothing in it. Invoke the skill cumin-review, then submit one review on that commit with APPROVE or REQUEST_CHANGES. Then return the result.\n", r.HeadCommit)
 	return b.String()

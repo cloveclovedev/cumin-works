@@ -197,6 +197,27 @@ func TestMaintainerReviewFixRequestText(t *testing.T) {
 	}
 }
 
+// "request the review" (reviewer.md, round 2 and later): the Reviewer checks
+// its suggestions and the replies, and not only its blocking comments. The
+// text of round 1 names neither, because nothing is earlier than round 1.
+func TestReviewRequestText_RoundTwoNamesTheSuggestionsAndTheReplies(t *testing.T) {
+	request := ReviewRequest{Repository: "example-org/example-repo", Issue: 10, PullRequest: 21, HeadCommit: "c2", Round: 1, Limit: 5, WorkDir: "/work"}
+	wants := []string{"earlier comments, blocking and suggestions", "the replies of the Implementer"}
+	text := ReviewRequestText(request)
+	for _, unwanted := range wants {
+		if strings.Contains(text, unwanted) {
+			t.Errorf("the request text of round 1 holds %q:\n%s", unwanted, text)
+		}
+	}
+	request.Round, request.LastReviewed = 2, "c1"
+	text = ReviewRequestText(request)
+	for _, want := range wants {
+		if !strings.Contains(text, want) {
+			t.Errorf("the request text of round 2 does not hold %q:\n%s", want, text)
+		}
+	}
+}
+
 func TestAcceptanceRequestText(t *testing.T) {
 	text := AcceptanceRequestText("example-org/example-repo", 6, "/work/example-org/example-repo/6-planner")
 	for _, want := range []string{

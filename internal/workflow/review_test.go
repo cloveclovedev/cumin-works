@@ -143,9 +143,9 @@ func TestReviewRequestText_NamesTheApprovedCommitAfterTheRound(t *testing.T) {
 		t.Errorf("round 1 after an approval:\n%s\nwant:\n%s", got, want)
 	}
 
-	// Round 2 and later keep their text; only the line is new.
+	// Round 2 and later have the text of a later round; the line is added.
 	approved.Round, approved.LastReviewed = 2, "c2"
-	want = head + "Round: 2 of 3\nApproved commit: c1\nLast reviewed commit: c2\nWork directory: /work\n\nReview the pull request #21 again. This is round 2: check that your earlier blocking comments are fixed, in the diff from c2 to the head commit." + tail
+	want = head + "Round: 2 of 3\nApproved commit: c1\nLast reviewed commit: c2\nWork directory: /work\n\nReview the pull request #21 again. This is round 2: check your earlier comments, blocking and suggestions, and the replies of the Implementer to them, and the diff from c2 to the head commit." + tail
 	if got := ReviewRequestText(approved); got != want {
 		t.Errorf("round 2 after an approval:\n%s\nwant:\n%s", got, want)
 	}

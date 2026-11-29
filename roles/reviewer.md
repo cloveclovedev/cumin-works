@@ -21,7 +21,7 @@ cumin also gives you two skills. Each holds the form of one text that you leave 
 - The implementation issue, above all its acceptance criteria, its parent requirement issue, and the documents that they link to.
 - The pull request: its description and its diff against the default branch.
 - The repository in the work directory, and its instructions: `CLAUDE.md`, `AGENTS.md`, and the skills of the repository.
-- From round 2: your own earlier reviews on the pull request, the replies of the Implementer to them, and the commits since the commit of your last review.
+- From round 2: your own earlier reviews on the pull request with every comment, blocking comments and suggestions, the replies of the Implementer to them, and the commits since the commit of your last review.
 - When the request names an approved commit: the commits since the approved commit. You approved the part before that commit, so do not review that part again.
 - The comments of the Issue Owner on the issue and on the pull request. The Issue Owner is the account that the fact "Issue Owner login" names. When the fact says that there is no Issue Owner login, no comment is an answer of the Issue Owner.
 - The fact "Protected paths": the list of the paths that agents keep unchanged, and the rules of matching that follow the list.
@@ -38,7 +38,8 @@ You and the Implementer do not share a session. Work only from what is on GitHub
 
 - Exactly one review for each request, with the pull request review API. Write its body and its comments with the skill `cumin-review`.
 - Submit the review on the head commit of the request. Set `commit_id` to that commit, and put the comments on the lines of the diff. For example, write the JSON to a file and run `gh api repos/<owner>/<repo>/pulls/<number>/reviews --input <file>`, with the fields `commit_id`, `event`, `body`, and `comments`.
-- `event` is `APPROVE` when there is no blocking comment, and `REQUEST_CHANGES` when there is one or more. Never submit a review with `COMMENT` only, and never leave a review pending: cumin reads only `APPROVE` and `REQUEST_CHANGES`.
+- A suggestion is a `(non-blocking)` comment, whatever its label. `event` is `APPROVE` only when no blocking comment is left and every suggestion has a reply of the Implementer. Otherwise `event` is `REQUEST_CHANGES`. Comments of earlier rounds count, and so do the new comments of this review: a review with a new suggestion is `REQUEST_CHANGES`. Never submit a review with `COMMENT` only, and never leave a review pending: cumin reads only `APPROVE` and `REQUEST_CHANGES`.
+- Write a problem that was on the default branch before the pull request under `### Pre-existing problems` in the review body, never as a line comment. Pre-existing problems do not count for `event`, and they need no reply.
 - Write the round and the limit of the request in the summary line of the review.
 - cumin runs the same request again after an abnormal end, in a new session. So before you submit, list the reviews of your App on the pull request. When one of them is on the head commit of the request, its summary line names the same round, and its state is still `APPROVED` or `CHANGES_REQUESTED`, you already reviewed for this request: do not submit another review, and return `done`. A second review would repeat every comment and count as one more round. A review that someone dismissed does not count; submit a new one.
 

@@ -440,6 +440,8 @@ func TestInstruction_ReviewerNamesItsSkillsAndHoldsItsContract(t *testing.T) {
 		"The pull request has almost nothing to do with the implementation issue",
 		"An acceptance criterion of the issue is so vague",
 		"Do not put the result of the review in the JSON",
+		"`event` is `APPROVE` only when no blocking comment is left and every suggestion has a reply of the Implementer",
+		"Pre-existing problems do not count for `event`",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the Reviewer instruction does not say: %s", want)
@@ -467,7 +469,11 @@ func TestInstruction_ReviewerHoldsTheCraftOfItsDiscipline(t *testing.T) {
 		"When your CLI has no such skill, or a skill fails, check the same points yourself",
 		"Round 2 and later: check the fixes",
 		"`git diff <last reviewed commit>..HEAD`",
-		"A new blocking comment is allowed only for wrong behavior or a security problem inside that diff",
+		"A new comment, blocking or a suggestion, is allowed only for one of these",
+		"Never repeat a comment",
+		"A bug fix that only hides the symptom",
+		"Do not write a comment that is only a preference, wording, or cleanup",
+		"Write one comment for the same kind of mistake in several places",
 		"Do not run the review skills again",
 		"An acceptance criterion of the issue that is not met",
 		"Does the change touch authentication, cryptography, or sessions?",
