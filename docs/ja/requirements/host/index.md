@@ -171,10 +171,10 @@ lead = "24h"
 cli = "claude-code"
 # AgentのCLIの実行ファイル（Host）
 cli_path = "claude"
-# Agentを動かすモデル。CLIの別名か完全な名前。空ならCLIの既定。
-# plannerの初期値は"fable"（CWK-AGENT-027）（両方）
+# Agentを動かすモデル。空ならCLIの既定。plannerの初期値は"fable"（CWK-AGENT-027）（両方）
 model = "opus"
-# Agentのeffort。low、medium、high、xhigh、maxのどれか。空ならCLIの既定（CWK-AGENT-027）（両方）
+# Agentのeffort。Claude Codeでは、low、medium、high、xhigh、maxのどれか。
+# 空ならCLIの既定（CWK-AGENT-027）（両方）
 effort = "high"
 # 実行の時間の上限。55分以下（CWK-AGENT-019）（Host）
 time_limit = "50m"
