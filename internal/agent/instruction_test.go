@@ -86,6 +86,7 @@ func TestInstruction_ImplementerHoldsTheWritingRulesAndNamesItsSkills(t *testing
 		"Never open a second pull request",
 		"Do not wait for checks or for reviews",
 		"When the request is `review fix`: reply to every blocking comment and every suggestion",
+		"that has no reply of yours yet, the suggestions of earlier reviews included",
 		"\"Follow-up\" is a bulleted list, with one bullet for each item",
 		"When the request is `owner review fix`",
 		"answer the body in one comment on the pull request",

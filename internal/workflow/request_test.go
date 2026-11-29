@@ -176,6 +176,7 @@ func TestReviewFixRequestText(t *testing.T) {
 		"Do not open a new pull request",
 		"Reply to every blocking comment and every suggestion with the skill cumin-review-reply",
 		"every non-blocking comment is a suggestion, whatever its label",
+		"Reply also to every suggestion on the pull request #21 that has no reply of yours yet, the suggestions of earlier reviews included",
 		"Do not reply to a pre-existing problem",
 	} {
 		if !strings.Contains(text, want) {
