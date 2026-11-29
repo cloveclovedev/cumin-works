@@ -667,10 +667,12 @@ func TestLiveE2E(t *testing.T) {
 		}
 		// The note holds the one line of "Follow-up" and nothing that the
 		// CLI added after the section, such as its signature.
-		text, _, _ := strings.Cut(found[0].Body, "### Open non-blocking review comments")
+		// The line is one item, under the heading of its ID.
+		text, _, _ := strings.Cut(found[0].Body, "### Suggestions that are not fixed")
 		_, text, ok := strings.Cut(text, "### From the pull request description")
-		if lines := strings.Fields(strings.ReplaceAll(strings.TrimSpace(text), " ", "_")); !ok || len(lines) != 1 || !strings.Contains(text, "README.md") {
-			t.Errorf("the follow-up note of #%d does not hold exactly the one line of \"Follow-up\": %q", pulls[number].Number, text)
+		id := fmt.Sprintf("#### F%d-1", pulls[number].Number)
+		if lines := strings.Split(strings.TrimSpace(text), "\n"); !ok || len(lines) != 2 || lines[0] != id || !strings.Contains(lines[1], "README.md") {
+			t.Errorf("the follow-up note of #%d does not hold exactly the one line of \"Follow-up\" under %q: %q", pulls[number].Number, id, text)
 		}
 		if strings.Contains(found[0].Body, "Generated with") {
 			t.Errorf("the follow-up note of #%d holds the signature of the CLI", pulls[number].Number)

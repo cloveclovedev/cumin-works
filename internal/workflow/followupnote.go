@@ -42,10 +42,10 @@ func (s *Service) writeFollowUpNotes(ctx context.Context, log *slog.Logger, toke
 }
 
 // followUpLogins are the logins that "write the follow-up note" needs:
-// cumin-core knows its own notes, and the Reviewer App writes the review
-// comments.
+// cumin-core knows its own notes, the Reviewer App writes the review
+// comments, and the Implementer App writes the replies that count.
 type followUpLogins struct {
-	cumin, reviewer string
+	cumin, reviewer, implementer string
 }
 
 // writeNotesOf writes the missing notes of one requirement issue and
@@ -59,11 +59,11 @@ func (s *Service) writeNotesOf(ctx context.Context, log *slog.Logger, token stri
 		return true
 	}
 	if *logins == nil {
-		cumin, reviewer, ok := s.followUpLogins(ctx, log, target)
+		read, ok := s.followUpLogins(ctx, log, target)
 		if !ok {
 			return false
 		}
-		*logins = &followUpLogins{cumin: cumin, reviewer: reviewer}
+		*logins = &read
 	}
 	read, rate, err := s.GitHub.ReadIssueComments(ctx, token, owner, repo, requirement.Number, since)
 	if err != nil {
@@ -74,7 +74,7 @@ func (s *Service) writeNotesOf(ctx context.Context, log *slog.Logger, token stri
 	marks := FollowUpMarks(toComments(read), (*logins).cumin)
 	done := true
 	for _, sub := range FollowUpCandidates(requirement, marks) {
-		written, err := s.writeFollowUpNote(ctx, log.With("issue", sub.Number), token, target, requirement.Number, sub, marks, (*logins).reviewer)
+		written, err := s.writeFollowUpNote(ctx, log.With("issue", sub.Number), token, target, requirement.Number, sub, marks, **logins)
 		// One pull request can close two sub-issues. The note written for
 		// the first one counts for the second in this poll too.
 		marks = append(marks, written...)
@@ -94,7 +94,7 @@ func (s *Service) writeNotesOf(ctx context.Context, log *slog.Logger, token stri
 // (FollowUpCandidates). It returns the markers of the notes that it wrote.
 // An error means that a read or a write failed, and that a note may still
 // be missing.
-func (s *Service) writeFollowUpNote(ctx context.Context, log *slog.Logger, token string, target Target, requirement int, sub SubIssue, marks []FollowUpMark, reviewer string) ([]FollowUpMark, error) {
+func (s *Service) writeFollowUpNote(ctx context.Context, log *slog.Logger, token string, target Target, requirement int, sub SubIssue, marks []FollowUpMark, logins followUpLogins) ([]FollowUpMark, error) {
 	owner, repo := target.Repository.Owner, target.Repository.Name
 	linked, rate, err := s.GitHub.ReadLinkedPullRequests(ctx, token, owner, repo, sub.Number)
 	if err != nil {
@@ -133,7 +133,7 @@ func (s *Service) writeFollowUpNote(ctx context.Context, log *slog.Logger, token
 		if err != nil {
 			return nil, err
 		}
-		if _, ok := FollowUpNote(sub, pr, reviewer, nil); !ok {
+		if _, ok := FollowUpNote(sub, pr, logins.reviewer, logins.implementer, nil); !ok {
 			log.Debug(string(ActionWriteTheFollowUpNote)+": nothing is left to copy", "pull_request", l.Number)
 			continue
 		}
@@ -144,7 +144,7 @@ func (s *Service) writeFollowUpNote(ctx context.Context, log *slog.Logger, token
 	notes = slices.Compact(notes)
 	var written []FollowUpMark
 	for _, p := range toWrite {
-		note, _ := FollowUpNote(sub, p.pr, reviewer, notes)
+		note, _ := FollowUpNote(sub, p.pr, logins.reviewer, logins.implementer, notes)
 		comment, err := s.GitHub.CreateIssueComment(ctx, token, owner, repo, requirement, note)
 		if err != nil {
 			log.Error(string(ActionWriteTheFollowUpNote)+": the follow-up note was not written", "pull_request", p.number, "error", err.Error())
@@ -176,23 +176,29 @@ func (s *Service) readPullRequestNote(ctx context.Context, log *slog.Logger, tok
 	return pr, nil
 }
 
-// followUpLogins returns the logins of cumin-core and of the Reviewer App.
-// cumin knows its own notes by the first, and the review comments of the
-// Reviewer by the second.
-func (s *Service) followUpLogins(ctx context.Context, log *slog.Logger, target Target) (cumin, reviewer string, ok bool) {
+// followUpLogins returns the logins of cumin-core, of the Reviewer App, and
+// of the Implementer App. cumin knows its own notes by the first, the
+// review comments of the Reviewer by the second, and the replies of the
+// Implementer by the third.
+func (s *Service) followUpLogins(ctx context.Context, log *slog.Logger, target Target) (followUpLogins, bool) {
 	if target.Login == nil || s.Agents == nil {
-		log.Debug(string(ActionWriteTheFollowUpNote) + ": no login of cumin-core or of the Reviewer; no follow-up note")
-		return "", "", false
+		log.Debug(string(ActionWriteTheFollowUpNote) + ": no login of cumin-core, of the Reviewer, or of the Implementer; no follow-up note")
+		return followUpLogins{}, false
 	}
 	cumin, err := target.Login(ctx)
 	if err != nil {
 		log.Error(string(ActionWriteTheFollowUpNote)+": the login of cumin-core was not read", "error", err.Error())
-		return "", "", false
+		return followUpLogins{}, false
 	}
-	reviewer, err = s.Agents.BotLogin(ctx, target.Repository.Owner, config.RoleReviewer)
+	reviewer, err := s.Agents.BotLogin(ctx, target.Repository.Owner, config.RoleReviewer)
 	if err != nil {
 		log.Error(string(ActionWriteTheFollowUpNote)+": the login of the Reviewer App was not read", "error", err.Error())
-		return "", "", false
+		return followUpLogins{}, false
 	}
-	return cumin, reviewer, true
+	implementer, err := s.Agents.BotLogin(ctx, target.Repository.Owner, config.RoleImplementer)
+	if err != nil {
+		log.Error(string(ActionWriteTheFollowUpNote)+": the login of the Implementer App was not read", "error", err.Error())
+		return followUpLogins{}, false
+	}
+	return followUpLogins{cumin: cumin, reviewer: reviewer, implementer: implementer}, true
 }
