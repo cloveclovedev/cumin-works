@@ -495,6 +495,9 @@ func TestInstruction_ReviewerHoldsTheCraftOfItsDiscipline(t *testing.T) {
 			t.Errorf("the Reviewer instruction does not say: %s", want)
 		}
 	}
+	if unwanted := "only a preference, wording, or cleanup"; strings.Contains(text, unwanted) {
+		t.Errorf("the Reviewer instruction still holds %q", unwanted)
+	}
 	// The craft stays out of the contract, and the contract out of the
 	// craft.
 	role, err := roles.File(config.RoleReviewer)

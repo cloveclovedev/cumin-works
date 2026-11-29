@@ -38,7 +38,7 @@ Read by: the Implementer and a Maintainer.
 ```markdown
 <label> (<blocking|non-blocking>): <the problem in one sentence>
 
-Why: <what goes wrong, or which acceptance criterion, document, or rule is broken>
+Why: <what goes wrong, which acceptance criterion, document, or rule is broken, or what gets better>
 Fix: <the change that you suggest>
 ```
 

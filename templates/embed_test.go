@@ -100,7 +100,9 @@ func TestReview_HoldsTheHeadingsAndTheRuleOfTheResult(t *testing.T) {
 			t.Errorf("the template does not hold %q", want)
 		}
 	}
-	if strings.Contains(text, "Preferences are non-blocking") {
-		t.Error("the template still says that preferences are non-blocking")
+	for _, unwanted := range []string{"Preferences are non-blocking", "only a preference, wording, or cleanup"} {
+		if strings.Contains(text, unwanted) {
+			t.Errorf("the template still holds %q", unwanted)
+		}
 	}
 }
