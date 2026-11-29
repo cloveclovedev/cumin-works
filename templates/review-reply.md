@@ -6,8 +6,8 @@ Read by: the Reviewer and a Maintainer.
 ## Rules
 
 - Reply to every blocking comment and every suggestion. Write one reply for each comment thread, as a reply to the first comment of the thread.
-- A suggestion is every comment with the mark `(non-blocking)`, whatever its label.
-- Reply also to every suggestion of the pull request that has no reply of yours yet, the suggestions of earlier reviews included. A later review does not repeat them.
+- A suggestion is every comment of the Reviewer with the mark `(non-blocking)`, whatever its label. A comment of another account is not a suggestion, whatever its mark.
+- When the request is `review fix`: reply also to every suggestion of the Reviewer on the pull request that has no reply of yours yet, the suggestions of the earlier reviews of the Reviewer included. A later review does not repeat them.
 - Do not reply to a pre-existing problem. The Reviewer writes it in the body of the review, under `### Pre-existing problems`.
 - Start the reply to a blocking comment, or to a comment of a Maintainer, with one status: `Fixed`, `Not changed`, `Deferred`, or `Answer`.
 - If the Reviewer did not understand the code, first make the code clearer. Then reply.
