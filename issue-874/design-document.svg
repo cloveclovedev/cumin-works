@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="700" viewBox="0 0 420 700" font-family="Helvetica, Arial, sans-serif">
+<rect width="420" height="700" fill="#ffffff"/>
+<defs><marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker>
+<marker id="r" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#D62728"/></marker></defs>
+<text x="20" y="25" font-size="15" font-weight="bold" fill="#222">Review suggestions and the follow-up note</text>
+<line x1="140" y1="100" x2="140" y2="150" stroke="#444" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="146" y="129" font-size="11" fill="#444">REQUEST_CHANGES</text>
+<line x1="260" y1="150" x2="260" y2="100" stroke="#444" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="266" y="129" font-size="11" fill="#444">next round</text>
+<line x1="140" y1="210" x2="140" y2="260" stroke="#444" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="140" y1="320" x2="140" y2="370" stroke="#444" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="140" y1="430" x2="140" y2="480" stroke="#444" stroke-width="1.5" marker-end="url(#a)"/>
+<line x1="140" y1="540" x2="140" y2="590" stroke="#444" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="20" y="40" width="260" height="60" rx="8" fill="#fde8e8" stroke="#D62728" stroke-width="4"/>
+<text x="32" y="65" font-size="14" fill="#111">Reviewer: review</text>
+<text x="32" y="85" font-size="12" fill="#333">blocking / suggestion / pre-existing</text>
+<rect x="20" y="150" width="260" height="60" rx="8" fill="#fde8e8" stroke="#D62728" stroke-width="4"/>
+<text x="32" y="175" font-size="14" fill="#111">Implementer: review fix</text>
+<text x="32" y="195" font-size="12" fill="#333">reply to every comment</text>
+<rect x="20" y="260" width="260" height="60" rx="8" fill="#eef3f8" stroke="#5b7083" stroke-width="1.5"/>
+<text x="32" y="285" font-size="14" fill="#111">PR description</text>
+<text x="32" y="305" font-size="12" fill="#333">Follow-up (bulleted list)</text>
+<rect x="20" y="370" width="260" height="60" rx="8" fill="#eef3f8" stroke="#5b7083" stroke-width="1.5"/>
+<text x="32" y="395" font-size="14" fill="#111">merge (APPROVE)</text>
+<rect x="20" y="480" width="260" height="60" rx="8" fill="#fde8e8" stroke="#D62728" stroke-width="4"/>
+<text x="32" y="505" font-size="14" fill="#111">cumin: write the follow-up note</text>
+<text x="32" y="525" font-size="12" fill="#333">items F&lt;pr&gt;-&lt;n&gt;</text>
+<rect x="20" y="590" width="260" height="60" rx="8" fill="#eef3f8" stroke="#5b7083" stroke-width="1.5"/>
+<text x="32" y="615" font-size="14" fill="#111">requirement issue</text>
+<text x="32" y="635" font-size="12" fill="#333">one note for each merged PR</text>
+<text x="290" y="55" font-size="11" fill="#D62728">the design document</text>
+<text x="290" y="70" font-size="11" fill="#D62728">describes these</text>
+<text x="290" y="85" font-size="11" fill="#D62728">three boxes</text>
+</svg>
