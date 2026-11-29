@@ -80,7 +80,7 @@ scripts/render-diagrams.sh   # after you change a .puml file; commit the SVG too
 ## Documents
 
 - Documents are in Japanese under `docs/ja/`. Before you open a pull request, find every document that the change makes wrong, and update it in the same pull request.
-- A design document describes the current design only, as `docs/ja/development/design-documents.md` says.
+- A design document describes the current design only. Write or change a design document with the skill `cumin-trace-docs` of this repository: one directory for one feature under `docs/ja/designs/`, started from the templates of the skill. `docs/ja/development/design-documents.md` holds the rules that the templates do not state. Do not copy the form of the documents under `docs/ja/designs-old/`.
 - Diagrams are PlantUML with English labels. Keep the `.puml` next to the document, render the SVG with the script, and commit both.
 
 ## Commits and pull requests
