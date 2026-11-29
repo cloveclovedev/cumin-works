@@ -118,8 +118,9 @@ func closerReads(t *testing.T, sc *scene) int {
 }
 
 // The test of a top-level requirement in cumin-core.md: a merged pull request with text under
-// "Follow-up" and one open non-blocking comment gives one note in the form
-// of the template. A restart of cumin adds no second note.
+// "Follow-up" and suggestions gives one note in the form of the template.
+// Every suggestion that the Implementer did not fix is listed, whatever its
+// label. A restart of cumin adds no second note.
 func TestANoteInTheFixedFormOnceAcrossRestarts(t *testing.T) {
 	threads := []githubtest.ReviewThread{
 		{Path: "lib/login.dart", Line: 12, Comments: []githubtest.ReviewComment{
@@ -148,9 +149,10 @@ func TestANoteInTheFixedFormOnceAcrossRestarts(t *testing.T) {
 		t.Fatalf("%d follow-up notes, want 1", len(notes))
 	}
 	want := "## Follow-up from #21 (" + subIssueTitle + ")\n\n" +
-		"### From the pull request description\n- The error text of the login screen is not translated yet.\n\n" +
-		"### Open non-blocking review comments\n" +
-		"- `lib/login.dart:12` — suggestion (non-blocking): Move the validation into its own function. (https://example.test/c1)\n\n" +
+		"### From the pull request description\n#### F21-1\n- The error text of the login screen is not translated yet.\n\n" +
+		"### Suggestions that are not fixed\n" +
+		"- F21-2: `lib/login.dart:12` — suggestion (non-blocking): Move the validation into its own function. (https://example.test/c1)\n" +
+		"- F21-3: `lib/login.dart:40` — praise (non-blocking): Clear tests. (https://example.test/c3)\n\n" +
 		"To do any of this work: write a new requirement issue that names the items. This list is only a record.\n\n" +
 		"<!-- cumin:follow-up-note issue=10 pull-request=21 notes=21 -->\n"
 	if notes[0].Body != want {
@@ -181,7 +183,7 @@ func TestNothingLeftGivesNoNote(t *testing.T) {
 			reply("Fixed in abc1234."),
 		}},
 		{Path: "lib/login.dart", Line: 20, Comments: []githubtest.ReviewComment{
-			reviewComment("note (non-blocking): This matches the design.", "https://example.test/c2"),
+			reviewComment("issue (blocking): The token is logged.", "https://example.test/c2"),
 		}},
 	}
 	sc := newFollowUpScene(t, body, threads)
@@ -193,7 +195,7 @@ func TestNothingLeftGivesNoNote(t *testing.T) {
 }
 
 // A text line with a line of hyphens under it is a Setext heading, so the
-// note copies it and the text after it. The rule after a blank line still
+// note copies it as one item, and the bullet after it as the next. The rule after a blank line still
 // keeps the signature of the CLI out of the note.
 func TestASetextHeadingInFollowUpIsCopiedUpToTheSignatureRule(t *testing.T) {
 	body := "## What\nAdd the login screen.\n\n## Follow-up\nLater\n---\n- Add the password reset.\n\n---\nGenerated with a CLI\n"
@@ -204,7 +206,7 @@ func TestASetextHeadingInFollowUpIsCopiedUpToTheSignatureRule(t *testing.T) {
 	if len(notes) != 1 {
 		t.Fatalf("%d follow-up notes, want 1", len(notes))
 	}
-	if !strings.Contains(notes[0].Body, "Later\n---\n- Add the password reset.\n") {
+	if !strings.Contains(notes[0].Body, "#### F21-1\nLater\n---\n\n#### F21-2\n- Add the password reset.\n") {
 		t.Errorf("the note misses the Setext heading or the text after it:\n%s", notes[0].Body)
 	}
 	if strings.Contains(notes[0].Body, "Generated with a CLI") {
@@ -291,11 +293,11 @@ func TestFollowUpNote_FollowsTheTemplate(t *testing.T) {
 	pr := workflow.MergedPullRequest{Number: 21, Merged: true, Body: followUpBody, Threads: []workflow.ReviewThread{
 		{Path: "a.go", Line: 3, Comments: []workflow.ReviewComment{{Author: "r[bot]", Body: "todo (non-blocking): Add a test.", URL: "https://example.test/c"}}},
 	}}
-	note, ok := workflow.FollowUpNote(workflow.SubIssue{Number: 10, Title: "Title"}, pr, "r[bot]", nil)
+	note, ok := workflow.FollowUpNote(workflow.SubIssue{Number: 10, Title: "Title"}, pr, "r[bot]", "i[bot]", nil)
 	if !ok {
 		t.Fatal("no note")
 	}
-	fields := []string{"## Follow-up from #", "### From the pull request description", "### Open non-blocking review comments", "- `", "To do any of this work: write a new requirement issue that names the items. This list is only a record.", "<!-- cumin:follow-up-note issue="}
+	fields := []string{"## Follow-up from #", "### From the pull request description", "#### F", "### Suggestions that are not fixed", "- F", ": `", "To do any of this work: write a new requirement issue that names the items. This list is only a record.", "<!-- cumin:follow-up-note issue="}
 	at := -1
 	for _, field := range fields {
 		if !strings.Contains(template, field) {
@@ -320,18 +322,121 @@ func TestFollowUpNote_FollowsTheTemplate(t *testing.T) {
 func TestFollowUpNote_AnEmptyPartSaysNone(t *testing.T) {
 	t.Parallel()
 	sub := workflow.SubIssue{Number: 10, Title: "Title"}
-	onlyText, ok := workflow.FollowUpNote(sub, workflow.MergedPullRequest{Number: 21, Body: followUpBody}, "r[bot]", nil)
-	if !ok || !strings.Contains(onlyText, "### Open non-blocking review comments\nNone\n") {
-		t.Errorf("a note without open comments:\n%s", onlyText)
+	onlyText, ok := workflow.FollowUpNote(sub, workflow.MergedPullRequest{Number: 21, Body: followUpBody}, "r[bot]", "i[bot]", nil)
+	if !ok || !strings.Contains(onlyText, "### Suggestions that are not fixed\nNone\n") {
+		t.Errorf("a note without suggestions:\n%s", onlyText)
 	}
 	threads := []workflow.ReviewThread{{Path: "a.go", Comments: []workflow.ReviewComment{{Author: "r[bot]", Body: "todo (non-blocking): Add a test.", URL: "u"}}}}
-	onlyComments, ok := workflow.FollowUpNote(sub, workflow.MergedPullRequest{Number: 21, Threads: threads}, "r[bot]", nil)
+	onlyComments, ok := workflow.FollowUpNote(sub, workflow.MergedPullRequest{Number: 21, Threads: threads}, "r[bot]", "i[bot]", nil)
 	if !ok || !strings.Contains(onlyComments, "### From the pull request description\nNone\n") {
 		t.Errorf("a note without follow-up text:\n%s", onlyComments)
 	}
 	// A thread without a line names the file only.
-	if !strings.Contains(onlyComments, "- `a.go` — todo (non-blocking): Add a test. (u)") {
+	if !strings.Contains(onlyComments, "- F21-1: `a.go` — todo (non-blocking): Add a test. (u)") {
 		t.Errorf("a comment without a line:\n%s", onlyComments)
+	}
+}
+
+// CWK-MERGE-017: each bullet of "Follow-up" is one item with the ID
+// F<pull request>-<n>, and the suggestions continue the count.
+func TestFollowUpNote_EachBulletIsOneItemWithAnID(t *testing.T) {
+	t.Parallel()
+	body := "## Follow-up\n- Translate the error text.\n- Add the password reset.\n- Remove the old screen.\n\n---\nsignature\n"
+	threads := []workflow.ReviewThread{{Path: "a.go", Line: 3, Comments: []workflow.ReviewComment{{Author: "r[bot]", Body: "todo (non-blocking): Add a test.", URL: "u"}}}}
+	note, ok := workflow.FollowUpNote(workflow.SubIssue{Number: 10, Title: "Title"}, workflow.MergedPullRequest{Number: 21, Body: body, Threads: threads}, "r[bot]", "i[bot]", nil)
+	want := "### From the pull request description\n" +
+		"#### F21-1\n- Translate the error text.\n\n" +
+		"#### F21-2\n- Add the password reset.\n\n" +
+		"#### F21-3\n- Remove the old screen.\n\n" +
+		"### Suggestions that are not fixed\n" +
+		"- F21-4: `a.go:3` — todo (non-blocking): Add a test. (u)\n\n"
+	if !ok || !strings.Contains(note, want) {
+		t.Errorf("the note:\n%s\nwant the part:\n%s", note, want)
+	}
+}
+
+// The items of "Follow-up", as the table of
+// docs/ja/designs/review-follow-up/index.md splits them.
+func TestFollowUpItems(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name    string
+		section string
+		want    []string
+	}{
+		{"empty", "", nil},
+		{"three bullets", "- One.\n- Two.\n* Three.", []string{"- One.", "- Two.", "* Three."}},
+		{"numbered items", "1. One.\n2) Two.", []string{"1. One.", "2) Two."}},
+		{"text only, with an empty line", "First paragraph.\n\nSecond paragraph.", []string{"First paragraph.\n\nSecond paragraph."}},
+		{"nested bullets and indented lines stay in the bullet", "- One.\n  - Nested.\n\n  More of one.\n- Two.", []string{"- One.\n  - Nested.\n\n  More of one.", "- Two."}},
+		{"a line directly under a bullet stays in the bullet", "- One,\ncontinued.\n- Two.", []string{"- One,\ncontinued.", "- Two."}},
+		{"text before, between, and after the bullets", "Before.\n- One.\n\nBetween.\n\nStill between.\n- Two.\n\nAfter.", []string{"Before.", "- One.", "Between.\n\nStill between.", "- Two.", "After."}},
+		{"an empty line between bullets", "- One.\n\n- Two.", []string{"- One.", "- Two."}},
+		{"a bullet line in a code block starts no item", "Run this:\n```\n- not an item\n```\n- One.", []string{"Run this:\n```\n- not an item\n```", "- One."}},
+		{"a Setext heading is text", "Later\n---\n- One.", []string{"Later\n---", "- One."}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := workflow.FollowUpItems(tt.section); !slices.Equal(got, tt.want) {
+				t.Errorf("FollowUpItems = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// CWK-MERGE-017 and docs/ja/designs/review-follow-up/index.md: a suggestion
+// is every thread that the Reviewer App starts with "(non-blocking)",
+// whatever its label. Only a reply of the Implementer App that starts with
+// "Fixed" takes it from the list.
+func TestUnfixedSuggestions(t *testing.T) {
+	t.Parallel()
+	thread := func(line int, first string, replies ...workflow.ReviewComment) workflow.ReviewThread {
+		comments := []workflow.ReviewComment{{Author: "r[bot]", Body: first, URL: "u"}}
+		return workflow.ReviewThread{Path: "a.go", Line: line, Comments: append(comments, replies...)}
+	}
+	implementer := func(body string) workflow.ReviewComment {
+		return workflow.ReviewComment{Author: "i[bot]", Body: body}
+	}
+	threads := []workflow.ReviewThread{
+		thread(1, "question (non-blocking): Why a map?", implementer("Answer: the order does not matter.")),
+		thread(2, "praise (non-blocking): Clear tests."),
+		thread(3, "note (non-blocking): This matches the design."),
+		thread(4, "suggestion (non-blocking): Move the check.", implementer("Deferred: needs a decision.")),
+		thread(5, "nitpick (non-blocking): Rename it.", implementer("Not changed: the name is in the design.")),
+		thread(6, "suggestion (non-blocking): Add a test.", implementer("Fixed in abc1234.")),
+		thread(7, "suggestion (non-blocking): Add a log line.", implementer("Fixed in abc1234."), workflow.ReviewComment{Author: "r[bot]", Body: "Thanks."}),
+		thread(8, "suggestion (non-blocking): Remove the copy.", workflow.ReviewComment{Author: "octocat", Body: "Fixed, I think."}),
+		thread(9, "issue (blocking): The token is logged."),
+		{Path: "a.go", Line: 10, Comments: []workflow.ReviewComment{{Author: "octocat", Body: "suggestion (non-blocking): Of another account."}}},
+	}
+	var lines []int
+	for _, s := range workflow.UnfixedSuggestions(threads, "r[bot]", "i[bot]") {
+		lines = append(lines, s.Line)
+	}
+	if want := []int{1, 2, 3, 4, 5, 8}; !slices.Equal(lines, want) {
+		t.Errorf("the lines of the unfixed suggestions = %v, want %v", lines, want)
+	}
+}
+
+// The notes that are already on GitHub have the old form: no IDs and the
+// old headings. cumin still finds them by their marker line.
+func TestFollowUpMarks_ReadsTheMarkerOfANoteInTheOldForm(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	old := "## Follow-up from #21 (Title)\n\n" +
+		"### From the pull request description\n- The error text is not translated yet.\n\n" +
+		"### Open non-blocking review comments\nNone\n\n" +
+		"To do any of this work: write a new requirement issue that names the items. This list is only a record.\n\n" +
+		"<!-- cumin:follow-up-note issue=10 pull-request=21 notes=21,22 -->\n"
+	marks := workflow.FollowUpMarks([]workflow.Comment{{Author: "cumin[bot]", CreatedAt: at, Body: old}}, "cumin[bot]")
+	if len(marks) != 1 || marks[0].Issue != 10 || marks[0].PullRequest != 21 || !marks[0].At.Equal(at) || !slices.Equal(marks[0].Notes, []int{21, 22}) {
+		t.Errorf("the marks of a note in the old form: %+v", marks)
+	}
+	// The marker line of a new note is the same line.
+	note, _ := workflow.FollowUpNote(workflow.SubIssue{Number: 10, Title: "Title"}, workflow.MergedPullRequest{Number: 21, Body: followUpBody}, "r[bot]", "i[bot]", []int{21, 22})
+	if !strings.HasSuffix(note, "\n<!-- cumin:follow-up-note issue=10 pull-request=21 notes=21,22 -->\n") {
+		t.Errorf("the marker line of a new note:\n%s", note)
 	}
 }
 
@@ -425,7 +530,7 @@ func TestAThreadOnMovedCodeNamesItsOriginalLine(t *testing.T) {
 	sc.pollAndWait(t, sc.service())
 
 	notes := followUpNotes(sc)
-	if len(notes) != 1 || !strings.Contains(notes[0].Body, "- `lib/login.dart:7` — todo (non-blocking)") {
+	if len(notes) != 1 || !strings.Contains(notes[0].Body, "- F21-1: `lib/login.dart:7` — todo (non-blocking)") {
 		t.Errorf("the notes: %v", notes)
 	}
 }

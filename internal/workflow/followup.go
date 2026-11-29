@@ -4,7 +4,8 @@ package workflow
 // left after a merge into a follow-up note): which closed sub-issues still
 // need a read, what the note copies from the pull request, and the text of
 // the note. The text follows templates/follow-up-note.md; a test keeps the
-// two equal. docs/ja/designs/poll.md, the topic on the follow-up notes.
+// two equal. docs/ja/designs/poll.md, the topic on the follow-up notes, and
+// docs/ja/designs/review-follow-up/index.md, the items and their IDs.
 
 import (
 	"fmt"
@@ -292,22 +293,77 @@ var htmlComment = regexp.MustCompile(`(?s)<!--.*?-->`)
 // templates/review.md: "<label> (<blocking|non-blocking>): ...".
 var commentLabel = regexp.MustCompile(`^([a-z]+) \((blocking|non-blocking)\):`)
 
-// OpenNonBlockingComment is one non-blocking review comment that nobody
-// answered.
-type OpenNonBlockingComment struct {
+// listItem matches the first line of a list item without indent: a bullet
+// or a number.
+var listItem = regexp.MustCompile(`^([-+*]|\d{1,9}[.)])([ \t]|$)`)
+
+// FollowUpItems splits the text of "Follow-up" (FollowUpSection) into the
+// items of the note, each copied as it is
+// (docs/ja/designs/review-follow-up/index.md). A list item without indent
+// is one item, with its indented lines and with the lines that follow it
+// without an empty line. Text that is no list item is one item for each run
+// before, between, and after the list items; an empty line does not split
+// it. A line in a fenced code block starts no item.
+func FollowUpItems(section string) []string {
+	var items, current []string
+	flush := func() {
+		if text := strings.TrimRight(strings.Join(current, "\n"), " \t\n"); text != "" {
+			items = append(items, text)
+		}
+		current = nil
+	}
+	bullet := false // the current item is a list item
+	blank := false  // the line before is empty
+	fence := ""     // the marker that opened the code block, or empty outside one
+	for _, line := range strings.Split(section, "\n") {
+		trimmed := strings.TrimSpace(line)
+		code := fence != "" // the line is in a fenced code block, or is its fence
+		if marker := codeFence.FindString(trimmed); marker != "" {
+			code = true
+			switch {
+			case fence == "":
+				fence = marker
+			case marker[0] == fence[0] && len(marker) >= len(fence) && marker == trimmed:
+				fence = ""
+			}
+		}
+		indented := strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t")
+		switch {
+		case code:
+		case !indented && listItem.MatchString(line):
+			flush()
+			bullet = true
+		case bullet && blank && !indented && trimmed != "":
+			// Text without indent after an empty line is no part of the
+			// list item above.
+			flush()
+			bullet = false
+		}
+		current = append(current, line)
+		blank = trimmed == ""
+	}
+	flush()
+	return items
+}
+
+// UnfixedSuggestion is one suggestion of the Reviewer that the Implementer
+// did not fix.
+type UnfixedSuggestion struct {
 	Path      string
 	Line      int
 	FirstLine string
 	URL       string
 }
 
-// OpenNonBlockingComments returns the threads whose first comment is a
-// non-blocking comment of the Reviewer App (reviewer, "<slug>[bot]"), and
-// that no reply answers. A reply answers when it starts with "Fixed" or
-// "Answer" (templates/review-reply.md). The labels praise and note are not
-// work, so they are skipped.
-func OpenNonBlockingComments(threads []ReviewThread, reviewer string) []OpenNonBlockingComment {
-	var open []OpenNonBlockingComment
+// UnfixedSuggestions returns the threads whose first comment is a
+// non-blocking comment of the Reviewer App (reviewer, "<slug>[bot]"),
+// whatever its label, and that the Implementer did not fix. A suggestion is
+// fixed when a reply of the Implementer App (implementer, "<slug>[bot]")
+// starts with "Fixed" (templates/review-reply.md). A reply of anyone else
+// does not count, and neither does a reply that starts with "Answer",
+// "Deferred", or "Not changed".
+func UnfixedSuggestions(threads []ReviewThread, reviewer, implementer string) []UnfixedSuggestion {
+	var unfixed []UnfixedSuggestion
 	for _, thread := range threads {
 		if len(thread.Comments) == 0 || reviewer == "" {
 			continue
@@ -318,62 +374,74 @@ func OpenNonBlockingComments(threads []ReviewThread, reviewer string) []OpenNonB
 		}
 		line := strings.TrimSpace(firstLine(strings.TrimSpace(first.Body)))
 		m := commentLabel.FindStringSubmatch(line)
-		if m == nil || m[2] != "non-blocking" || m[1] == "praise" || m[1] == "note" {
+		if m == nil || m[2] != "non-blocking" {
 			continue
 		}
-		answered := false
+		fixed := false
 		for _, reply := range thread.Comments[1:] {
-			text := strings.TrimSpace(reply.Body)
-			if strings.HasPrefix(text, "Fixed") || strings.HasPrefix(text, "Answer") {
-				answered = true
+			if implementer != "" && reply.Author == implementer && strings.HasPrefix(strings.TrimSpace(reply.Body), "Fixed") {
+				fixed = true
 				break
 			}
 		}
-		if !answered {
-			open = append(open, OpenNonBlockingComment{Path: thread.Path, Line: thread.Line, FirstLine: line, URL: first.URL})
+		if !fixed {
+			unfixed = append(unfixed, UnfixedSuggestion{Path: thread.Path, Line: thread.Line, FirstLine: line, URL: first.URL})
 		}
 	}
-	return open
+	return unfixed
 }
 
 // FollowUpNote returns the follow-up note of a merged pull request that is
 // linked to close the sub-issue, in the form of
 // templates/follow-up-note.md, and whether there is anything to list. With
-// nothing to list, cumin writes no note ("write the follow-up note"). notes
-// are the pull requests of the sub-issue that need a note, for the marker;
-// nil means this one only.
-func FollowUpNote(sub SubIssue, pr MergedPullRequest, reviewer string, notes []int) (string, bool) {
+// nothing to list, cumin writes no note ("write the follow-up note"). Each
+// item has the ID "F<pull request>-<n>": n counts from 1 through the items
+// of "Follow-up" and then through the suggestions, so the same facts on
+// GitHub always give the same IDs. notes are the pull requests of the
+// sub-issue that need a note, for the marker; nil means this one only.
+func FollowUpNote(sub SubIssue, pr MergedPullRequest, reviewer, implementer string, notes []int) (string, bool) {
 	if notes == nil {
 		notes = []int{pr.Number}
 	}
-	followUp := FollowUpSection(pr.Body)
-	open := OpenNonBlockingComments(pr.Threads, reviewer)
-	if followUp == "" && len(open) == 0 {
+	items := FollowUpItems(FollowUpSection(pr.Body))
+	suggestions := UnfixedSuggestions(pr.Threads, reviewer, implementer)
+	if len(items) == 0 && len(suggestions) == 0 {
 		return "", false
 	}
-	if followUp == "" {
-		followUp = "None"
+	n := 0
+	id := func() string {
+		n++
+		return fmt.Sprintf("F%d-%d", pr.Number, n)
+	}
+	var followUp strings.Builder
+	if len(items) == 0 {
+		followUp.WriteString("None\n")
+	}
+	for i, item := range items {
+		if i > 0 {
+			followUp.WriteString("\n")
+		}
+		fmt.Fprintf(&followUp, "#### %s\n%s\n", id(), item)
 	}
 	var list strings.Builder
-	if len(open) == 0 {
+	if len(suggestions) == 0 {
 		list.WriteString("None\n")
 	}
-	for _, c := range open {
+	for _, c := range suggestions {
 		place := c.Path
 		if c.Line > 0 {
 			place = fmt.Sprintf("%s:%d", c.Path, c.Line)
 		}
-		fmt.Fprintf(&list, "- `%s` — %s (%s)\n", place, c.FirstLine, c.URL)
+		fmt.Fprintf(&list, "- %s: `%s` — %s (%s)\n", id(), place, c.FirstLine, c.URL)
 	}
 	return fmt.Sprintf(`## Follow-up from #%d (%s)
 
 ### From the pull request description
 %s
-
-### Open non-blocking review comments
+### Suggestions that are not fixed
 %s
 To do any of this work: write a new requirement issue that names the items. This list is only a record.
 
 %s
-`, pr.Number, sub.Title, followUp, list.String(), FollowUpMarker(sub.Number, pr.Number, notes)), true
+`, pr.Number, sub.Title, followUp.String(), list.String(), FollowUpMarker(sub.Number, pr.Number, notes)), true
 }

@@ -97,7 +97,7 @@
 - 決めたこと: Maintainerが要求Issue #845 で決めた。Reviewerは、Implementerが全てのnon-blockingの指摘に返事をしてから `APPROVE` する。Implementerは、non-blockingの指摘ごとに「Fix in this pull request」(`Fixed`)、「Needs a decision」(`Deferred`)、「No action」(`Not changed`) に仕分けて返事をする。上の数は、その根拠である。
 - 理由: 開いたままの指摘の多くは、同じPull Requestで直せる小さな修正だった。Pull Requestの中で直せば、受け入れの確認に届くのは、選択の要る項目と作業の要らない項目が主になる。
 - 受け入れた不利益: レビューのラウンドが増え、ラウンドの上限に近づく。#845 は `max_review_rounds` の初期値を4にする。
-- 受け入れの確認の仕分けは、#845 のあとも要る。フォローアップノートは、`Fixed` か `Answer` で始まらない返事の指摘を今までどおり載せるので、`Deferred` と `Not changed` の項目は、受け入れの確認がこの文書の3つの組に仕分ける。
+- 受け入れの確認の仕分けは、#845 のあとも要る。フォローアップノートは、Implementerの返答が `Fixed` で始まらない提案を全て載せるので、`Deferred`、`Not changed`、`Answer` の項目は、受け入れの確認がこの文書の3つの組に仕分ける。
 - 採らなかった案: Implementerの決まりを今のまま (数行で、Issueの範囲の中のものだけを直す) にし、残りを受け入れの確認でまとめてsub-issueにする方法。Maintainerが #845 で、Pull Requestの中で答える方を選んだ。
 
 ## まだ決めていないこと
