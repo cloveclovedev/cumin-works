@@ -24,7 +24,7 @@ const (
 	defaultPollInterval        = 60 * time.Second
 	defaultIdlePollInterval    = 5 * time.Minute
 	defaultMaxIssuesInProgress = 1
-	defaultMaxReviewRounds     = 3
+	defaultMaxReviewRounds     = 5
 	defaultMaxCheckFixRequests = 3
 	defaultChecksWaitTime      = 60 * time.Minute
 	defaultAgentTimeLimit      = 50 * time.Minute

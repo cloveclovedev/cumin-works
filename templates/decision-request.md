@@ -6,7 +6,7 @@ Read by: a Maintainer.
 Use this template in two cases:
 
 - Blocked: write the decision request as the value of `blocked_reason`. cumin posts it as a comment on the stopped issue.
-- Unresolved after 3 review rounds: the Reviewer writes the decision request as a comment on the pull request.
+- Unresolved after 5 review rounds: the Reviewer writes the decision request as a comment on the pull request.
 
 ## Rules
 
@@ -23,7 +23,7 @@ Use this template in two cases:
 ```markdown
 ## Decision needed: <the question in one sentence>
 
-Type: Blocked | Unresolved after 3 review rounds
+Type: Blocked | Unresolved after 5 review rounds
 Work stopped: #<number of the stopped issue> <title>
 
 ### Situation
@@ -44,7 +44,7 @@ To continue: write your decision as a comment, or edit the stopped issue. Then a
 Until then: the stopped issue waits. Other issues continue.
 ```
 
-For "Unresolved after 3 review rounds", list each open blocking comment under "Background":
+For "Unresolved after 5 review rounds", list each open blocking comment under "Background":
 
 ```markdown
 Background:

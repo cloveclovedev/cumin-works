@@ -26,7 +26,7 @@ Hostの設定ファイルと、対象のリポジトリの設定ファイルに�
 | `poll_interval` | 定期確認の間隔 | `"60s"` | 0より大きい |
 | `idle_poll_interval` | 作業中のIssueがないリポジトリを確かめる間隔。作業中の意味は、[定期確認の設計](../designs/poll.md) の「定期確認の間隔」にある | `"5m"` | `poll_interval` 以上。`poll_interval` を5分より長くするときは、このキーも書く |
 | `max_issues_in_progress` | リポジトリごとに同時に進めるIssueの数 | `1` | 1以上 |
-| `max_review_rounds` | レビューのラウンドの上限 | `3` | 1以上 |
+| `max_review_rounds` | レビューのラウンドの上限 | `5` | 1以上 |
 | `max_check_fix_requests` | checkの修正を依頼する回数の上限 | `3` | 1以上 |
 | `checks_wait_time` | 必須のcheckが全て結果を返すのを待つ時間。過ぎたら、Maintainerに回す | `"60m"` | 0より大きい |
 | `merge_method` | cuminがPull Requestをmergeするときの方法 | `"squash"` | `"squash"`、`"merge"`、`"rebase"` のどれか |
@@ -74,7 +74,7 @@ work_dir = "~/cumin-work"
 poll_interval = "60s"
 idle_poll_interval = "5m"
 max_issues_in_progress = 1
-max_review_rounds = 3
+max_review_rounds = 5
 max_check_fix_requests = 3
 checks_wait_time = "60m"
 merge_method = "squash"
