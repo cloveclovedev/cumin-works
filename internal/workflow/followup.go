@@ -160,24 +160,14 @@ func HasFollowUpNote(marks []FollowUpMark, pullRequest int) bool {
 }
 
 // FollowUpSection returns the text of the "## Follow-up" section of a pull
-// request description, as it is, up to the next heading or horizontal
-// rule, without the HTML comments of the template. A line of hyphens directly
-// under a paragraph line is a Setext heading, and it stays in the text. It is
-// empty when the section is missing, empty, or "None".
+// request description, as it is, without the HTML comments of the template.
+// The section ends at a line that is only "---", or that starts with "## ".
+// It is empty when the section is missing, empty, or "None" ("- None" too).
 func FollowUpSection(body string) string {
 	lines := strings.Split(strings.ReplaceAll(body, "\r\n", "\n"), "\n")
 	start := -1
-	var before codeBlocks
-	hint := false // an HTML comment is open
 	for i, line := range lines {
-		code := false
-		if !hint {
-			code, _ = before.read(line)
-		}
-		if !code && (hint || strings.HasPrefix(strings.TrimSpace(line), "<!--")) {
-			hint = !strings.Contains(line, "-->")
-		}
-		if !code && strings.TrimRight(line, " \t") == "## Follow-up" {
+		if strings.TrimRight(line, " \t") == "## Follow-up" {
 			start = i + 1
 			break
 		}
@@ -185,247 +175,23 @@ func FollowUpSection(body string) string {
 	if start < 0 {
 		return ""
 	}
-	// The section ends at the next heading or at the next horizontal rule.
-	// "Follow-up" is the last section of the template, so the rule is the
-	// only mark between its text and what a CLI adds at the end of the
-	// description, such as a signature. A rule inside a fenced code block is
-	// part of the text. A line of hyphens directly under a paragraph line is
-	// no rule: Markdown reads the two lines as a Setext heading (CommonMark,
-	// "Setext headings"). The template puts a blank line before its rule.
+	// "Follow-up" is the last section of the template, so the line "---" is
+	// the only mark between its text and what a CLI adds at the end of the
+	// description, such as a signature.
 	end := len(lines)
-	var blocks codeBlocks
-	afterCode := false // the line before is in a fenced code block
-	paragraph := false // the line before is a paragraph line
-	container := false // the lines are in a list item, a block quote, a table, or an HTML block
-	blank := false     // the line before is empty
-	comment := false   // an HTML comment is open
 	for i := start; i < len(lines); i++ {
-		// Markdown allows up to three spaces before a fence; with four, the
-		// line is indented code.
-		line := strings.TrimRight(lines[i], " \t")
-		indent := len(line) - len(strings.TrimLeft(line, " "))
-		if strings.HasPrefix(line[indent:], "\t") {
-			indent = 4 // a tab indents like four spaces
-		}
-		if indent <= 3 {
-			line = line[indent:]
-		}
-		code := false // the line is in a fenced code block, or is its fence
-		if !comment { // a fence in an HTML comment opens no block
-			code, _ = blocks.read(lines[i])
-		}
-		// A code block, and the line after it, are in a list item or in a
-		// block quote only when the code block says so: a code block is no
-		// paragraph, so the next line does not continue one.
-		if code || afterCode {
-			container = blocks.inContainer()
-		}
-		afterCode = code
-		// A line that starts with "# " in a fenced code block is code, such
-		// as a comment of a shell script. It is no heading.
-		if !code && (strings.HasPrefix(lines[i], "# ") || strings.HasPrefix(lines[i], "## ")) {
+		if strings.TrimRight(lines[i], " \t") == "---" || strings.HasPrefix(lines[i], "## ") {
 			end = i
 			break
 		}
-		if !code && horizontalRule.MatchString(lines[i]) {
-			if !paragraph {
-				end = i
-				break
-			}
-			// The underline of a Setext heading. The heading ends the
-			// paragraph, so a second line of hyphens is a rule.
-			paragraph = false
-			continue
-		}
-		// An empty line does not end a list item: an indented line after it
-		// is a next paragraph of the item. A line with no indent ends it.
-		if container && blank && indent == 0 && line != "" && !code {
-			container = false
-		}
-		blank = line == ""
-		switch {
-		case code:
-			paragraph = false
-		case comment:
-			comment = !strings.Contains(line, "-->")
-			paragraph = false
-		case line == "":
-			paragraph = false
-		case strings.HasPrefix(line, "<!--"):
-			comment = !strings.Contains(line, "-->")
-			paragraph = false
-		case container:
-			// A line of hyphens is no Setext underline after a line that
-			// only continues a list item or a block quote.
-			paragraph = false
-		case indent > 3:
-			// An indented line continues a paragraph; without one, it is
-			// indented code.
-		case containerStart.MatchString(line), tableDelimiter.MatchString(line):
-			paragraph, container = false, true
-		default:
-			paragraph = !otherBlock.MatchString(line)
-		}
 	}
 	text := strings.TrimSpace(htmlComment.ReplaceAllString(strings.Join(lines[start:end], "\n"), ""))
-	// "None" as the only list item is "None" too.
-	none := strings.TrimSpace(listMarkers.ReplaceAllString(text, ""))
-	if strings.EqualFold(strings.TrimSuffix(none, "."), "None") {
+	none := strings.TrimSuffix(strings.TrimPrefix(text, "- "), ".")
+	if strings.EqualFold(none, "None") {
 		return ""
 	}
 	return text
 }
-
-// codeBlocks tracks the fenced code blocks of a text, line by line, with the
-// list items and the block quotes that hold them (CommonMark, "Container
-// blocks" and "Fenced code blocks"). The zero value is the start of a text.
-type codeBlocks struct {
-	fence      string // the marker that opened the code block, or empty outside one
-	containers []int  // the open containers, outermost first: the indent of the content of a list item, or blockQuote
-	text       bool   // the line before is text, which a line may continue without the marks of its container
-}
-
-// blockQuote is the block quote in codeBlocks.containers.
-const blockQuote = 0
-
-// inContainer reports whether the last line is in a list item or in a block
-// quote.
-func (b *codeBlocks) inContainer() bool { return len(b.containers) > 0 }
-
-// read reads the next line. code reports whether the line is in a fenced
-// code block, or is its fence, and opens whether it is the opening fence. A
-// block ends at its closing fence, or at the end of the list item or of the
-// block quote that holds it.
-func (b *codeBlocks) read(line string) (code, opens bool) {
-	rest := expandTabs(strings.TrimRight(line, " \t"))
-	held := 0 // the open containers that hold the line
-	for _, c := range b.containers {
-		if c == blockQuote {
-			mark := quoteMark.FindString(rest)
-			if mark == "" {
-				break
-			}
-			rest = rest[len(mark):]
-		} else if rest != "" {
-			if leadingSpaces(rest) < c {
-				break
-			}
-			rest = rest[c:]
-		}
-		held++
-	}
-	if b.fence != "" {
-		if held == len(b.containers) {
-			if marker, ok := fenceMarker(rest); ok && strings.TrimSpace(rest) == marker && marker[0] == b.fence[0] && len(marker) >= len(b.fence) {
-				b.fence = ""
-			}
-			return true, false
-		}
-		b.fence = ""
-	}
-	// A text line without the marks of the container continues the text of
-	// the container.
-	_, fenced := fenceMarker(rest)
-	continues := b.text && rest != "" && !fenced && !containerStart.MatchString(strings.TrimLeft(rest, " ")) &&
-		!otherBlock.MatchString(strings.TrimLeft(rest, " ")) && !horizontalRule.MatchString(rest)
-	if held < len(b.containers) && !continues {
-		b.containers = b.containers[:held]
-	}
-	for {
-		if mark := quoteMark.FindString(rest); mark != "" {
-			b.containers = append(b.containers, blockQuote)
-			rest = rest[len(mark):]
-			continue
-		}
-		mark := listMark.FindString(rest)
-		if mark == "" || horizontalRule.MatchString(rest) {
-			break
-		}
-		// Five or more spaces after the marker are one space and indented
-		// code.
-		if spaces := len(mark) - len(strings.TrimRight(mark, " ")); spaces > 4 {
-			mark = mark[:len(mark)-spaces+1]
-		}
-		rest = rest[len(mark):]
-		content := len(mark)
-		if rest == "" {
-			content++ // the marker stands alone on its line
-		}
-		b.containers = append(b.containers, content)
-	}
-	marker, ok := fenceMarker(rest)
-	// The text after an opening fence of backticks holds no backtick
-	// (CommonMark, "Fenced code blocks"); with one, the line is inline code.
-	if ok && (marker[0] != '`' || !strings.Contains(strings.TrimSpace(rest)[len(marker):], "`")) {
-		b.fence, b.text = marker, false
-		return true, true
-	}
-	b.text = rest != "" && !otherBlock.MatchString(strings.TrimLeft(rest, " ")) && !horizontalRule.MatchString(rest)
-	return false, false
-}
-
-// fenceMarker returns the marker of a fence at the start of a line of a
-// container. With four or more spaces of indent, the line is no fence.
-func fenceMarker(line string) (string, bool) {
-	if leadingSpaces(line) > 3 {
-		return "", false
-	}
-	marker := codeFence.FindString(strings.TrimLeft(line, " "))
-	return marker, marker != ""
-}
-
-func leadingSpaces(line string) int { return len(line) - len(strings.TrimLeft(line, " ")) }
-
-// expandTabs replaces each tab by spaces up to the next tab stop of four
-// columns.
-func expandTabs(line string) string {
-	if !strings.Contains(line, "\t") {
-		return line
-	}
-	var b strings.Builder
-	for _, r := range line {
-		if r == '\t' {
-			b.WriteString(strings.Repeat(" ", 4-b.Len()%4))
-		} else {
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
-}
-
-// quoteMark matches the mark of a block quote at the start of a line.
-var quoteMark = regexp.MustCompile(`^ {0,3}> ?`)
-
-// listMark matches the marker of a list item at the start of a line, with
-// the spaces after it.
-var listMark = regexp.MustCompile(`^ {0,3}([-+*]|\d{1,9}[.)])( +|$)`)
-
-// listMarkers matches the markers of list items and of block quotes at the
-// start of a line without its indent.
-var listMarkers = regexp.MustCompile(`^(([-+*]|\d{1,9}[.)])[ \t]+|>[ \t]*)+`)
-
-// horizontalRule matches a line of three or more hyphens, the rule that
-// templates/pull-request.md puts after the "Follow-up" section. Markdown
-// allows up to three spaces before it; with four, the line is code.
-var horizontalRule = regexp.MustCompile(`^ {0,3}-{3,}[ \t]*$`)
-
-// containerStart matches the start of a list item, of a block quote, or of an
-// HTML block, on a line without its indent. A line of hyphens under such a
-// line, or under a line that continues it, is a rule.
-var containerStart = regexp.MustCompile(`^(>|<|[-+*]([ \t]|$)|\d{1,9}[.)]([ \t]|$))`)
-
-// tableDelimiter matches the delimiter row of a table, with or without the
-// outer pipes. The lines under it are rows of the table.
-var tableDelimiter = regexp.MustCompile(`^\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)+\|?$|^\|[ \t]*:?-+:?[ \t]*\|$`)
-
-// otherBlock matches a line without its indent that is no paragraph line and
-// opens no container: an ATX heading ("#" to "######"), a table row, the
-// underline of a Setext heading with "=", and a rule of "*" or "_".
-var otherBlock = regexp.MustCompile(`^(#{1,6}([ \t]|$)|\||=+$|(\*[ \t]*){3,}$|(_[ \t]*){3,}$)`)
-
-// codeFence matches the marker of a fenced code block at the start of a
-// line: three or more backticks or tildes.
-var codeFence = regexp.MustCompile("^(`{3,}|~{3,})")
 
 // htmlComment matches an HTML comment, such as the hints of the template.
 var htmlComment = regexp.MustCompile(`(?s)<!--.*?-->`)
@@ -434,17 +200,11 @@ var htmlComment = regexp.MustCompile(`(?s)<!--.*?-->`)
 // templates/review.md: "<label> (<blocking|non-blocking>): ...".
 var commentLabel = regexp.MustCompile(`^([a-z]+) \((blocking|non-blocking)\):`)
 
-// listItem matches the first line of a list item without indent: a bullet
-// or a number.
-var listItem = regexp.MustCompile(`^([-+*]|\d{1,9}[.)])([ \t]|$)`)
-
 // FollowUpItems splits the text of "Follow-up" (FollowUpSection) into the
 // items of the note, each copied as it is
-// (docs/ja/designs/review-follow-up/index.md). A list item without indent
-// is one item, with its indented lines and with the lines that follow it
-// without an empty line. Text that is no list item is one item for each run
-// before, between, and after the list items; an empty line does not split
-// it. A line in a fenced code block starts no item.
+// (docs/ja/designs/review-follow-up/index.md). A line that starts with "- "
+// starts an item, and every other line belongs to the item above. Text
+// before the first such line is one item.
 func FollowUpItems(section string) []string {
 	var items, current []string
 	flush := func() {
@@ -453,30 +213,11 @@ func FollowUpItems(section string) []string {
 		}
 		current = nil
 	}
-	bullet := false // the current item is a list item
-	blank := false  // the line before is empty
-	var blocks codeBlocks
 	for _, line := range strings.Split(section, "\n") {
-		trimmed := strings.TrimSpace(line)
-		// A line in a fenced code block starts no item. The line that
-		// opens the block is read like any other line: it starts the item
-		// on the line of a list item, and after an empty line without
-		// indent it is text.
-		code, opens := blocks.read(line)
-		indented := strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t")
-		switch {
-		case code && !opens:
-		case !indented && listItem.MatchString(line):
+		if strings.HasPrefix(line, "- ") {
 			flush()
-			bullet = true
-		case bullet && blank && !indented && trimmed != "":
-			// Text without indent after an empty line is no part of the
-			// list item above.
-			flush()
-			bullet = false
 		}
 		current = append(current, line)
-		blank = trimmed == ""
 	}
 	flush()
 	return items

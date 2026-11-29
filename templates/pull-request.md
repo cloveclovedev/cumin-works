@@ -12,7 +12,7 @@ Read by: the Reviewer and a Maintainer.
 - Under "What", give the same information that the diff of a design note gives: how it worked before, what this pull request changes, and the approach. Write it as "Before" and "After", each one to three lines. An identifier never stands alone; add its meaning.
 - Under "How it was checked", write one row for each thing that changed: what it is, how you checked it, and the result. Put the command output in a `<details>` block. Do not only say that the tests pass.
 - Update the description when you push more commits, so that it still describes the whole change.
-- Under "Follow-up", write only work that you noticed yourself and that is outside the scope of the issue. Write a bulleted list, with one bullet for each item; cumin reads one item for each bullet. cumin copies this section to the requirement issue after the merge. Do not create issues.
+- Under "Follow-up", write only work that you noticed yourself and that is outside the scope of the issue. Write a bulleted list, with one bullet for each item; start each item with `- `, at the start of the line. cumin reads one item for each such line, with the lines under it. Write no heading and no `---` line inside "Follow-up": cumin stops at a line that is only `---`, and at a line that starts with `## `. cumin copies this section to the requirement issue after the merge. Do not create issues.
 - End the description with a line `---` after "Follow-up", with an empty line before it, as the template shows. cumin copies "Follow-up" up to that line. Write nothing below "Follow-up" except the follow-up text; a signature that your CLI adds belongs after the line.
 - If someone must do something after the merge, write it under "Follow-up", and nowhere else. cumin reads only "Follow-up". Text under "Notes for the reviewer" is lost after the merge.
 
@@ -55,7 +55,7 @@ $ go test -race ./...
 <!-- Files that you updated. Or "No documentation change is needed." -->
 
 ## Follow-up
-<!-- Work outside the scope of the issue that you noticed: one bullet for each item, with the reason. Or "None". Do not copy review comments here. -->
+<!-- Work outside the scope of the issue that you noticed: one `- ` bullet for each item, with the reason. Write no heading here. Or "None". Do not copy review comments here. -->
 
 ---
 ```

@@ -194,26 +194,6 @@ func TestNothingLeftGivesNoNote(t *testing.T) {
 	}
 }
 
-// A text line with a line of hyphens under it is a Setext heading, so the
-// note copies it as one item, and the bullet after it as the next. The rule after a blank line still
-// keeps the signature of the CLI out of the note.
-func TestASetextHeadingInFollowUpIsCopiedUpToTheSignatureRule(t *testing.T) {
-	body := "## What\nAdd the login screen.\n\n## Follow-up\nLater\n---\n- Add the password reset.\n\n---\nGenerated with a CLI\n"
-	sc := newFollowUpScene(t, body, nil)
-	sc.pollAndWait(t, sc.service())
-
-	notes := followUpNotes(sc)
-	if len(notes) != 1 {
-		t.Fatalf("%d follow-up notes, want 1", len(notes))
-	}
-	if !strings.Contains(notes[0].Body, "#### F21-1\nLater\n---\n\n#### F21-2\n- Add the password reset.\n") {
-		t.Errorf("the note misses the Setext heading or the text after it:\n%s", notes[0].Body)
-	}
-	if strings.Contains(notes[0].Body, "Generated with a CLI") {
-		t.Errorf("the note copies the signature:\n%s", notes[0].Body)
-	}
-}
-
 // Principle 6 (issue-states.md): cumin does nothing on a closed
 // requirement issue. It writes no note and reads none of its sub-issues.
 func TestAClosedRequirementIssueGetsNoNote(t *testing.T) {
@@ -365,123 +345,17 @@ func TestFollowUpItems(t *testing.T) {
 		want    []string
 	}{
 		{"empty", "", nil},
-		{"three bullets", "- One.\n- Two.\n* Three.", []string{"- One.", "- Two.", "* Three."}},
-		{"numbered items", "1. One.\n2) Two.", []string{"1. One.", "2) Two."}},
-		{"text only, with an empty line", "First paragraph.\n\nSecond paragraph.", []string{"First paragraph.\n\nSecond paragraph."}},
-		{"nested bullets and indented lines stay in the bullet", "- One.\n  - Nested.\n\n  More of one.\n- Two.", []string{"- One.\n  - Nested.\n\n  More of one.", "- Two."}},
-		{"a line directly under a bullet stays in the bullet", "- One,\ncontinued.\n- Two.", []string{"- One,\ncontinued.", "- Two."}},
-		{"text before, between, and after the bullets", "Before.\n- One.\n\nBetween.\n\nStill between.\n- Two.\n\nAfter.", []string{"Before.", "- One.", "Between.\n\nStill between.", "- Two.", "After."}},
+		{"three bullets", "- One.\n- Two.\n- Three.", []string{"- One.", "- Two.", "- Three."}},
 		{"an empty line between bullets", "- One.\n\n- Two.", []string{"- One.", "- Two."}},
-		{"a bullet line in a code block starts no item", "Run this:\n```\n- not an item\n```\n- One.", []string{"Run this:\n```\n- not an item\n```", "- One."}},
-		{"a Setext heading is text", "Later\n---\n- One.", []string{"Later\n---", "- One."}},
-		{"a code block that starts on the line of a bullet", "- ```sh\n  make\n  ```\n- Two.\n- Three.", []string{"- ```sh\n  make\n  ```", "- Two.", "- Three."}},
-		{"a code block without indent after a bullet and an empty line", "- One.\n\n```\n- not an item\n```\nText after the block.\n- Two.", []string{"- One.", "```\n- not an item\n```\nText after the block.", "- Two."}},
+		{"every other line belongs to the bullet above", "- One,\ncontinued.\n  - Nested.\n\nMore of one.\n* Of one too.\n- Two.", []string{"- One,\ncontinued.\n  - Nested.\n\nMore of one.\n* Of one too.", "- Two."}},
+		{"text before the first bullet is one item", "First.\n\nSecond.\n- One.", []string{"First.\n\nSecond.", "- One."}},
+		{"text only", "First.\n\nSecond.", []string{"First.\n\nSecond."}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			if got := workflow.FollowUpItems(tt.section); !slices.Equal(got, tt.want) {
 				t.Errorf("FollowUpItems = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
-// The items of a pull request description: FollowUpSection and
-// FollowUpItems read the fenced code blocks in the same way, so no item is
-// lost and no item holds the text after the section.
-func TestFollowUpItems_OfADescription(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name string
-		body string
-		want []string
-	}{
-		{
-			"a code block that starts on the line of a bullet",
-			"## Follow-up\n- ```sh\n  make\n  ```\n- Two.\n- Three.\n\n---\nsignature\n",
-			[]string{"- ```sh\n  make\n  ```", "- Two.", "- Three."},
-		},
-		{
-			"a code block without indent after a bullet and an empty line",
-			"## Follow-up\n- One.\n\n```sh\nmake\n```\nRun it after the merge.\n- Two.\n\n---\nsignature\n",
-			[]string{"- One.", "```sh\nmake\n```\nRun it after the merge.", "- Two."},
-		},
-		{
-			"a line that starts with # in a code block is no heading",
-			"## Follow-up\n- One.\n\n```sh\n# build\n## twice\nmake\n```\n- Two.\n\n---\nsignature\n",
-			[]string{"- One.", "```sh\n# build\n## twice\nmake\n```", "- Two."},
-		},
-		{
-			"a code block in a block quote",
-			"## Follow-up\n> ```sh\n> make\n> ```\n- Two.\n\n---\nsignature\n",
-			[]string{"> ```sh\n> make\n> ```", "- Two."},
-		},
-		{
-			"a code block without a closing fence ends with its block quote",
-			"## Follow-up\n> ```sh\n> make\n- Two.\n\n---\nsignature\n",
-			[]string{"> ```sh\n> make", "- Two."},
-		},
-		{
-			"a code block without a closing fence ends with its list item",
-			"## Follow-up\n- ```sh\n  make\n- Two.\n\n---\nsignature\n",
-			[]string{"- ```sh\n  make", "- Two."},
-		},
-		{
-			"a code block after the first line of a list item ends with the list item",
-			"## Follow-up\n- One.\n\n  ```sh\n  make\n- Two.\n\n---\nsignature\n",
-			[]string{"- One.\n\n  ```sh\n  make", "- Two."},
-		},
-		{
-			"a heading after a code block without a closing fence ends the section",
-			"## Follow-up\n- ```sh\n  make\n\n## Next\n- Two.\n",
-			[]string{"- ```sh\n  make"},
-		},
-		{
-			"a fence with four spaces does not close a block",
-			"## Follow-up\n```\nmake\n    ```\n```\n- Two.\n\n---\nsignature\n",
-			[]string{"```\nmake\n    ```\n```", "- Two."},
-		},
-		{
-			"the indent of a fence counts from the content of the list item",
-			"## Follow-up\n1. One.\n\n    ```sh\n    make\n   ```\n2. Two.\n\n---\nsignature\n",
-			[]string{"1. One.\n\n    ```sh\n    make\n   ```", "2. Two."},
-		},
-		{
-			"a fence in an HTML comment opens no block",
-			"## Follow-up\n<!-- Example:\n```\n-->\n- One.\n\n## Next\n- Two.\n",
-			[]string{"- One."},
-		},
-		{
-			"text with an underline after a code block is no rule",
-			"## Follow-up\n- One.\n\n```\nmake\n```\nLater\n---\n- Two.\n\n---\nsignature\n",
-			[]string{"- One.", "```\nmake\n```\nLater\n---", "- Two."},
-		},
-		{
-			"text with an underline after a block quote with a code block is no rule",
-			"## Follow-up\n> ```\n> make\n> ```\nLater\n---\n- Two.\n\n---\nsignature\n",
-			[]string{"> ```\n> make\n> ```\nLater\n---", "- Two."},
-		},
-		{
-			"a rule under a list item that starts with a code block",
-			"## Follow-up\n- ```sh\n  make\n  ```\n  Run it.\n---\nsignature\n",
-			[]string{"- ```sh\n  make\n  ```\n  Run it."},
-		},
-		{
-			"a Follow-up heading in an earlier code block is no start",
-			"## Notes\n```\n## Follow-up\n- Example.\n```\n\n## Follow-up\n- One.\n\n---\nsignature\n",
-			[]string{"- One."},
-		},
-		{"None as the only bullet", "## Follow-up\n- None\n\n---\nsignature\n", nil},
-		{"None as the only bullet, with a period", "## Follow-up\n* none.\n", nil},
-		{"a bullet that starts with None is an item", "## Follow-up\n- None of the tests cover the timeout.\n", []string{"- None of the tests cover the timeout."}},
-		{"inline code of three backticks opens no block", "## Follow-up\n- ```make``` fails on a clean checkout.\n- Two.\n", []string{"- ```make``` fails on a clean checkout.", "- Two."}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			if got := workflow.FollowUpItems(workflow.FollowUpSection(tt.body)); !slices.Equal(got, tt.want) {
-				t.Errorf("the items = %q, want %q", got, tt.want)
 			}
 		})
 	}
@@ -551,41 +425,18 @@ func TestFollowUpSection(t *testing.T) {
 		{"text at the end", "## What\nX\n\n## Follow-up\n\n- One item.\n", "- One item."},
 		{"None", "## Follow-up\nNone\n", ""},
 		{"None with a period", "## Follow-up\nNone.\n", ""},
+		{"None as the only bullet", "## Follow-up\n- None\n\n---\nSigned.\n", ""},
+		{"a bullet that starts with None stays", "## Follow-up\n- None of the tests cover the timeout.\n", "- None of the tests cover the timeout."},
 		{"only the hint of the template", "## Follow-up\n<!-- Work outside the scope. -->\n", ""},
 		{"the hint and text", "## Follow-up\n<!-- hint -->\nOne.\n", "One."},
 		{"no section", "## What\nX\n", ""},
 		{"a deeper heading stays", "## Follow-up\n### Later\nOne.\n", "### Later\nOne."},
-		{"Windows line ends", "## Follow-up\r\nOne.\r\n", "One."},
-		{"a rule ends the section", "## Follow-up\nOne.\n\n---\nGenerated with a CLI\n", "One."},
-		{"a longer rule ends the section", "## Follow-up\nOne.\n\n-----\nSigned.\n", "One."},
-		{"None before a rule and a signature", "## Follow-up\nNone\n\n---\n\nGenerated with a CLI\n", ""},
-		{"only the hint before a rule", "## Follow-up\n<!-- hint -->\n\n---\nSigned.\n", ""},
-		{"a rule in a code block stays", "## Follow-up\nOne.\n```yaml\n---\nkey: value\n```\nTwo.\n\n---\nSigned.\n", "One.\n```yaml\n---\nkey: value\n```\nTwo."},
-		{"a shorter fence inside a code block does not close it", "## Follow-up\n````markdown\n```\n---\n```\n````\nTwo.\n\n---\nSigned.\n", "````markdown\n```\n---\n```\n````\nTwo."},
-		{"a rule in indented code stays", "## Follow-up\nOne.\n\n    ---\n    key: value\n\nTwo.\n\n---\nSigned.\n", "One.\n\n    ---\n    key: value\n\nTwo."},
-		{"a rule with three spaces ends the section", "## Follow-up\nOne.\n\n   --- \nSigned.\n", "One."},
-		{"a fence in indented code opens no block", "## Follow-up\nOne.\n\n    ```\n\nTwo.\n\n---\nSigned.\n", "One.\n\n    ```\n\nTwo."},
-		{"a signature without a rule is copied, as before", "## Follow-up\nOne.\n\nGenerated with a CLI\n", "One.\n\nGenerated with a CLI"},
-		{"a list item is no rule", "## Follow-up\n- One.\n-- Two.\n", "- One.\n-- Two."},
-		{"a Setext heading stays", "## Follow-up\nLater\n---\nOne.\n\n---\nSigned.\n", "Later\n---\nOne."},
-		{"a Setext heading with three spaces stays", "## Follow-up\nLater\n   -----  \nOne.\n\n---\nSigned.\n", "Later\n   -----  \nOne."},
-		{"a Setext heading of two lines stays", "## Follow-up\nLater\n    and more\n---\nOne.\n\n---\nSigned.\n", "Later\n    and more\n---\nOne."},
-		{"a Setext heading at the end stays", "## Follow-up\nOne.\n\nLater\n---\n", "One.\n\nLater\n---"},
-		{"a rule directly after the section heading ends the section", "## Follow-up\n---\nSigned.\n", ""},
-		{"a rule after a Setext heading ends the section", "## Follow-up\nLater\n---\n---\nSigned.\n", "Later\n---"},
-		{"a rule directly after the hint ends the section", "## Follow-up\n<!-- a hint\nof two lines -->\n---\nSigned.\n", ""},
-		{"a rule directly after a code block ends the section", "## Follow-up\n```\ncode\n```\n---\nSigned.\n", "```\ncode\n```"},
-		{"a rule directly after indented code ends the section", "## Follow-up\nOne.\n\n    code\n---\nSigned.\n", "One.\n\n    code"},
-		{"a rule directly after a list item ends the section", "## Follow-up\n- One.\ncontinued\n---\nSigned.\n", "- One.\ncontinued"},
-		{"a rule after the second paragraph of a list item ends the section", "## Follow-up\n- One.\n\n  More of the item.\n---\nSigned.\n", "- One.\n\n  More of the item."},
-		{"a rule after the second paragraph of a numbered item ends the section", "## Follow-up\n1. One.\n\n   Second paragraph.\n---\nSigned.\n", "1. One.\n\n   Second paragraph."},
-		{"a Setext heading after a list stays", "## Follow-up\n- One.\n\nLater\n---\nTwo.\n\n---\nSigned.\n", "- One.\n\nLater\n---\nTwo."},
-		{"a rule directly after code with a tab ends the section", "## Follow-up\nOne.\n\n\tcode\n---\nSigned.\n", "One.\n\n\tcode"},
-		{"a rule directly after a table row without the outer pipes ends the section", "## Follow-up\na | b\n--- | ---\n1 | 2\n---\nSigned.\n", "a | b\n--- | ---\n1 | 2"},
-		{"a rule directly after a line of an HTML block ends the section", "## Follow-up\n<div>\nhtml\n---\nSigned.\n", "<div>\nhtml"},
-		{"a rule directly after a block quote ends the section", "## Follow-up\n> One.\n---\nSigned.\n", "> One."},
-		{"a rule directly after a deeper heading ends the section", "## Follow-up\n### Later\n---\nSigned.\n", "### Later"},
-		{"a rule directly after a table row ends the section", "## Follow-up\n| a |\n|---|\n| 1 |\n---\nSigned.\n", "| a |\n|---|\n| 1 |"},
+		{"Windows line ends", "## Follow-up\r\nOne.\r\n\r\n---\r\nSigned.\r\n", "One."},
+		{"a rule ends the section", "## Follow-up\nOne.\n\n---\nSigned.\n", "One."},
+		{"a rule directly under text ends the section", "## Follow-up\n- One.\n---\nSigned.\n", "- One."},
+		{"None before a rule and a signature", "## Follow-up\nNone\n\n---\n\nSigned.\n", ""},
+		{"a line with more than the three hyphens is no rule", "## Follow-up\n- One.\n--- Two.\n----\n", "- One.\n--- Two.\n----"},
+		{"a signature without a rule is copied", "## Follow-up\nOne.\n\nSigned.\n", "One.\n\nSigned."},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

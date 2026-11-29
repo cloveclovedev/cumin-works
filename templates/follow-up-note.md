@@ -10,7 +10,7 @@ cumin writes this comment after a pull request of an implementation issue is mer
 - Write the comment only if there is something to list.
 - Write at most one comment for each pull request. End the comment with the hidden marker line, which names the implementation issue, the pull request, and every pull request of the issue that needs a note. cumin finds its notes by the marker after a restart.
 - Give each item the ID `F<pull request>-<n>`. Count `<n>` from 1 through the whole note: first the items of "Follow-up", then the suggestions.
-- Copy each item of "Follow-up" from the pull request description as it is, under a heading with its ID. Do not change the text. One list item without indent is one item, with its indented lines and with the lines directly under it. Text that is no list item is one item for each run before, between, and after the list items.
+- Copy each item of "Follow-up" from the pull request description as it is, under a heading with its ID. Do not change the text. A line that starts with `- ` starts an item, and every other line belongs to the item above. Text before the first such line is one item.
 - List each suggestion that is not fixed, with a link. A suggestion is a thread whose first comment is a `(non-blocking)` comment of the Reviewer App, whatever its label. It is fixed if a reply of the Implementer App starts with `Fixed`.
 - Write "None" under a heading that has no item.
 
