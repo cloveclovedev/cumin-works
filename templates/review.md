@@ -73,6 +73,10 @@ Review skills: <the review skills that ran, or None>
 1. `<path>:<line>` — <the problem in one sentence>
 2. ...
 
+### Suggestions without a reply
+1. `<path>:<line>` — <the suggestion in one sentence>
+2. ...
+
 ### Acceptance criteria
 <x> of <y> are met. Not met: <list, or "None">.
 
@@ -80,8 +84,8 @@ Review skills: <the review skills that ran, or None>
 - <label> (pre-existing): `<path>:<line>` <problem>
 ```
 
-Count the blocking comments that are left and all suggestions, earlier rounds included. Under "Blocking comments", list every blocking comment that is left.
+Count the blocking comments that are left and all suggestions, earlier rounds included. Under "Blocking comments", list every blocking comment that is left. Under "Suggestions without a reply", list every suggestion that has no reply of the Implementer, new ones included, and write "None" when there is none.
 
 Under "Pre-existing problems", write one bullet for each problem, on one line. Do not write a problem again that an earlier review of yours holds. When there is none, write `None` without a bullet.
 
-When the result is approval, write `Result: Approved (round <n> of <limit>)` and "None" under "Blocking comments". Keep the first three lines as lines and the three `###` headings as headings. The request gives the round and the limit.
+When the result is approval, write `Result: Approved (round <n> of <limit>)` and "None" under "Blocking comments". Keep the first three lines as lines and the four `###` headings as headings. The request gives the round and the limit.

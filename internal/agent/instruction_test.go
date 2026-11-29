@@ -472,6 +472,8 @@ func TestInstruction_ReviewerHoldsTheCraftOfItsDiscipline(t *testing.T) {
 		"A new comment, blocking or a suggestion, is allowed only for one of these",
 		"Never repeat a comment",
 		"A bug fix that only hides the symptom",
+		"Before a candidate becomes any comment or a pre-existing problem",
+		"the change newly reaches or makes worse is a problem of the pull request",
 		"Do not write a comment that is only a preference, wording, or cleanup",
 		"Write one comment for the same kind of mistake in several places",
 		"Do not run the review skills again",

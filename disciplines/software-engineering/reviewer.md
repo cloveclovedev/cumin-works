@@ -9,7 +9,7 @@ Round 1 is the review that matters most. Later rounds only check the fixes, so a
 1. Run the built-in code review skill of your CLI on the diff of the pull request, at a high effort. In Claude Code, invoke the skill `code-review` with the arguments `high origin/HEAD...HEAD`.
 2. Run the built-in security review skill of your CLI. In Claude Code, invoke the skill `security-review`.
 3. Never use a mode of these skills that posts to GitHub, changes files, or runs in the cloud: no `--comment`, no `--fix`, no `ultra`. Your review is the only text that you leave on GitHub.
-4. These skills report candidates. Before a candidate becomes a blocking comment, read the code and confirm the problem yourself. Give it a blocking comment only when it meets one of the reasons below. Otherwise it is a suggestion (a `(non-blocking)` comment) or a pre-existing problem, or you drop it.
+4. These skills report candidates. Before a candidate becomes any comment or a pre-existing problem, read the code and confirm the problem yourself. Give it a blocking comment only when it meets one of the reasons below. Otherwise it is a suggestion (a `(non-blocking)` comment) or a pre-existing problem, or you drop it.
 5. Then check what the skills do not check: every acceptance criterion of the issue, the scope, the documents, the instructions of the repository, and the six security questions below.
 
 When your CLI has no such skill, or a skill fails, check the same points yourself and go on. Say in the summary of the review which skills ran.
@@ -56,7 +56,7 @@ Write one comment for the same kind of mistake in several places, and name every
 
 ## Pre-existing problems
 
-A pre-existing problem was on the default branch before the pull request. Confirm this with `git diff origin/HEAD...HEAD`: the pull request did not bring the problem. Write it in the summary of the review and not as a comment. It never stops `APPROVE`.
+A pre-existing problem was on the default branch before the pull request. Confirm this with `git diff origin/HEAD...HEAD`: the pull request did not bring the problem. A problem in unchanged lines that the change newly reaches or makes worse is a problem of the pull request, not a pre-existing problem. Example: the change passes a new input to an old function, and the old function fails on it. Write it in the summary of the review and not as a comment. It never stops `APPROVE`.
 
 ## The six security questions
 

@@ -78,7 +78,7 @@ func TestDecisionRequest_NextStepNamesTheStoppedIssue(t *testing.T) {
 	}
 }
 
-// The review holds the three headings of its summary and the form of a
+// The review holds the four headings of its summary and the form of a
 // pre-existing problem, which is a line of the summary and not a comment.
 // A suggestion without a reply keeps the review from an approval.
 func TestReview_HoldsTheHeadingsAndTheRuleOfTheResult(t *testing.T) {
@@ -88,6 +88,7 @@ func TestReview_HoldsTheHeadingsAndTheRuleOfTheResult(t *testing.T) {
 	}
 	for _, want := range []string{
 		"\n### Blocking comments\n",
+		"\n### Suggestions without a reply\n1. `<path>:<line>` — <the suggestion in one sentence>\n",
 		"\n### Acceptance criteria\n",
 		"\n### Pre-existing problems\n- <label> (pre-existing): `<path>:<line>` <problem>\n",
 		"submit `APPROVE` only when no `(blocking)` comment is left and every suggestion has a reply of the Implementer",

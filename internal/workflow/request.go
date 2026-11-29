@@ -193,10 +193,11 @@ type ReviewRequest struct {
 // ("request the review").
 // Round 1 reviews the whole change; round 2 and later check the earlier
 // comments, their replies, and the fixes since the commit of the last
-// review (agents/reviewer.md, the scope of each round). Round 1 after an
-// approval of the Reviewer reviews only the diff from the approved commit.
-// The rules of each round are in the instruction; the text names what
-// differs.
+// review (roles/reviewer.md and
+// disciplines/software-engineering/reviewer.md, the scope of each round).
+// Round 1 after an approval of the Reviewer reviews only the diff from the
+// approved commit. The rules of each round are in the instruction; the text
+// names what differs.
 func ReviewRequestText(r ReviewRequest) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, `Request: review
