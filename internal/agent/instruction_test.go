@@ -460,11 +460,13 @@ func TestInstruction_ReviewerHoldsTheCraftOfItsDiscipline(t *testing.T) {
 	}
 	for _, want := range []string{
 		"Round 1: find as much as you can",
-		"invoke the skill `code-review` with the arguments `high origin/HEAD...HEAD`",
+		"start the agent type `general-purpose` with the Agent tool, in the foreground. Its only task: invoke the skill `code-review` with the arguments `high origin/HEAD...HEAD`",
+		"Run the skill `code-review` in the same way, through an agent, with the arguments `high <approved commit>..HEAD`",
+		"Write \"no finding\" only when the skill itself reported that it found nothing",
 		"invoke the skill `security-review`",
 		"no `--comment`, no `--fix`, no `ultra`",
 		"read the code and confirm the problem yourself",
-		"When your CLI has no such skill, or a skill fails, check the same points yourself",
+		"When your CLI has no such skill, or a skill fails or returns no findings text, check the same points yourself",
 		"Round 2 and later: check the fixes",
 		"`git diff <last reviewed commit>..HEAD`",
 		"A new blocking comment is allowed only for wrong behavior or a security problem inside that diff",
