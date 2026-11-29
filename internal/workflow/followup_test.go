@@ -374,12 +374,54 @@ func TestFollowUpItems(t *testing.T) {
 		{"an empty line between bullets", "- One.\n\n- Two.", []string{"- One.", "- Two."}},
 		{"a bullet line in a code block starts no item", "Run this:\n```\n- not an item\n```\n- One.", []string{"Run this:\n```\n- not an item\n```", "- One."}},
 		{"a Setext heading is text", "Later\n---\n- One.", []string{"Later\n---", "- One."}},
+		{"a code block that starts on the line of a bullet", "- ```sh\n  make\n  ```\n- Two.\n- Three.", []string{"- ```sh\n  make\n  ```", "- Two.", "- Three."}},
+		{"a code block without indent after a bullet and an empty line", "- One.\n\n```\n- not an item\n```\nText after the block.\n- Two.", []string{"- One.", "```\n- not an item\n```\nText after the block.", "- Two."}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			if got := workflow.FollowUpItems(tt.section); !slices.Equal(got, tt.want) {
 				t.Errorf("FollowUpItems = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// The items of a pull request description: FollowUpSection and
+// FollowUpItems read the fenced code blocks in the same way, so no item is
+// lost and no item holds the text after the section.
+func TestFollowUpItems_OfADescription(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		body string
+		want []string
+	}{
+		{
+			"a code block that starts on the line of a bullet",
+			"## Follow-up\n- ```sh\n  make\n  ```\n- Two.\n- Three.\n\n---\nsignature\n",
+			[]string{"- ```sh\n  make\n  ```", "- Two.", "- Three."},
+		},
+		{
+			"a code block without indent after a bullet and an empty line",
+			"## Follow-up\n- One.\n\n```sh\nmake\n```\nRun it after the merge.\n- Two.\n\n---\nsignature\n",
+			[]string{"- One.", "```sh\nmake\n```\nRun it after the merge.", "- Two."},
+		},
+		{
+			"a line that starts with # in a code block is no heading",
+			"## Follow-up\n- One.\n\n```sh\n# build\n## twice\nmake\n```\n- Two.\n\n---\nsignature\n",
+			[]string{"- One.", "```sh\n# build\n## twice\nmake\n```", "- Two."},
+		},
+		{"None as the only bullet", "## Follow-up\n- None\n\n---\nsignature\n", nil},
+		{"None as the only bullet, with a period", "## Follow-up\n* none.\n", nil},
+		{"a bullet that starts with None is an item", "## Follow-up\n- None of the tests cover the timeout.\n", []string{"- None of the tests cover the timeout."}},
+		{"inline code of three backticks opens no block", "## Follow-up\n- ```make``` fails on a clean checkout.\n- Two.\n", []string{"- ```make``` fails on a clean checkout.", "- Two."}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := workflow.FollowUpItems(workflow.FollowUpSection(tt.body)); !slices.Equal(got, tt.want) {
+				t.Errorf("the items = %q, want %q", got, tt.want)
 			}
 		})
 	}
