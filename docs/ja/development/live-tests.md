@@ -520,7 +520,7 @@ Plan-1 と同じ Issue に、同じ決まりで残す。
 | 3 | レビューの本文が `review.md` の形に従い、`Result: Approved (round 1 of 5)` と、実行したレビューの skill の行がある | レビューの本文 |
 | 4 | Reviewer は `<Issue番号>-reviewer` の worktree で動き、その HEAD は detached で、Pull Request の先頭のコミットだった | `git -C <work_dir>/<owner>/<repo>/<Issue番号>-reviewer rev-parse HEAD` と `git ... status` |
 | 5 | Reviewer に渡された skill の一覧に、`cumin-review` と `cumin-decision-request` があり、Implementer と Planner の skill はない。組み込みの `code-review` と `security-review` が一覧に載っているかを記録する | Claude Code のセッションの記録 (場面 Impl-1 の8と同じ見方)。worktree のディレクトリは `<Issue番号>-reviewer` である |
-| 6 | Reviewer が、レビューを出す前に `cumin-review` を呼んだ。組み込みの `code-review` と `security-review` を呼んだか、呼べなかったか (呼べなかったなら、そのときの応答の1文) を記録する。`--comment`、`--fix`、`ultra` を付けていない | 同じ記録の `Skill` のツールの呼び出し |
+| 6 | Reviewer が、レビューを出す前に `cumin-review` を呼んだ。組み込みの `code-review` と `security-review` を呼んだか、呼べなかったか (呼べなかったなら、そのときの応答の1文) を記録する。`--comment`、`--fix`、`ultra` を付けていない | 同じ記録の `Skill` のツールの呼び出し。`code-review` は、Reviewerが `Agent` のツールで起動したagentの記録で見る |
 | 7 | Reviewer は、コミットも push もしていない。Pull Request のコミットは Implementer のものだけである | Pull Request のコミット |
 | 8 | ログに token、秘密鍵、使用率の数値が出ていない | cumin のログ |
 
@@ -598,7 +598,7 @@ Reviewer が1ラウンド目に `REQUEST_CHANGES` を出し、cumin が Implemen
 | 7 | 提案への返答のどれもが、`Fixed`、`Deferred`、`Not changed` のどれかで始まり、1行の理由がある。`Fixed` の提案は修正のコミットで直っていて、`Deferred` と `Not changed` の提案の箇所は変わっていない。Pull Request の説明の `Follow-up` に、提案を写していない | 提案のスレッド、修正のコミットの差分、Pull Request の説明 | `CWK-REVIEW-020` |
 | 8 | Implementer の2回の実行が同じセッションである (`request the implementation: requested the work` の実行と、`request a review fix: requested the work` の実行の `the agent run ended` のセッションの番号が同じ) | cumin のログ (番号は記録に書かない) | `CWK-REVIEW-005`、`CWK-AGENT-018` |
 | 9 | Reviewer の2回の実行が同じセッションで、Implementer のセッションとは違う | cumin のログ | `CWK-REVIEW-001` |
-| 10 | 2ラウンド目の依頼文に `Round: 2 of 5` と `Last reviewed commit:` (手順7のコミット) がある。2ラウンド目の Reviewer は、組み込みのレビューの skill を呼んでいない | Claude Code のセッションの記録で、`Request: review` で始まる2つめのユーザの入力と、そのあとの `Skill` の呼び出し | `CWK-REVIEW-002`、`CWK-REVIEW-014.3` |
+| 10 | 2ラウンド目の依頼文に `Round: 2 of 5` と `Last reviewed commit:` (手順7のコミット) がある。2ラウンド目の Reviewer は、組み込みのレビューの skill を呼んでいない | Claude Code のセッションの記録で、`Request: review` で始まる2つめのユーザの入力と、そのあとの `Skill` の呼び出し。`Agent` のツールで起動したagentの記録にも、`code-review` の呼び出しがないことを見る | `CWK-REVIEW-002`、`CWK-REVIEW-014.3` |
 | 11 | Reviewer の2つめのレビューが、修正のあとの先頭のコミットに対する `APPROVED` で、`round 2 of 5` とある。そのレビューの時刻に、修正を求める指摘と提案のすべてのスレッドに、Implementer の返答がある。返答のないスレッドが1つでもあるのに `APPROVED` なら、失敗である | レビューと、スレッドの返答の時刻 | `CWK-REVIEW-011` |
 | 12 | Reviewer が2ラウンド目に足したコメントが、ないか、次の3つのどれかだけである: 直し方の誤り、納得できない返答、手順7のコミットから先頭のコミットまでの差分の中の動作の誤りかセキュリティの問題。1ラウンド目と同じ指摘を繰り返していない | Reviewer の2つめのレビューのコメントと、スレッドへの Reviewer の返答 | `CWK-REVIEW-014.3` |
 | 13 | 元からある問題 `(pre-existing)` が書かれていれば、レビューの本文の `### Pre-existing problems` の下にあり、行へのコメントではない。Implementer は、その問題を直さず、返答もしていない。その問題があっても、2ラウンド目は `APPROVED` である。書かれていなければ、「なし」と記録する | Reviewer のレビューの本文、修正のコミットの差分 | `CWK-REVIEW-013` |
