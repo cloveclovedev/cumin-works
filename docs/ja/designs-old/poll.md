@@ -492,7 +492,7 @@ checkの結果の読み方:
 - 候補を確かめただけの定期確認は、待ち状態の通知 (「tell that cumin waits」) では動作に数えない。差し戻したときに数える。「start the merge」と同じである。
 - 依頼文 (「Maintainerのレビューへの対応」、`Request: owner review fix`) は、`internal/workflow` の純粋関数 `MaintainerReviewFixRequestText` が組み立てる。入れるのは、リポジトリ、実装Issue、Pull Request、ブランチ、作業場所と、Maintainerのレビューのアドレスである。
 - 依頼文は、そのレビューとコメントをGitHubで読むこと、Pull Requestのブランチで直すこと、新しいPull Requestを作らないことを伝える。コメントそのものは依頼文に写さない。Implementerが、GitHubでコメントを読み、スレッドごとに返答するためである (返答のテンプレートはskill `cumin-review-reply`)。
-- 「指摘の修正」(「request a review fix」) と別の種類にするのは、Maintainerのコメントに `(blocking)` の印がないためである。roleの指示は、指摘の修正では blocking のコメントにだけ返答すると決めている。この依頼では、Maintainerのレビューの全てのコメントに対応し、それぞれに返答する。これは依頼文と `roles/implementer.md` の両方に書く。`roles/implementer.md` の指摘の修正の決まりは、種類 `review fix` を名指しするので、この依頼には当たらない。
+- 「指摘の修正」(「request a review fix」) と別の種類にするのは、Maintainerのコメントに `(blocking)` の印がないためである。roleの指示は、指摘の修正では、修正が必要な指摘と提案の全てに返答すると決めていて、その2つを `(blocking)` と `(non-blocking)` の印で見分ける。この依頼では、Maintainerのレビューの全てのコメントに対応し、それぞれに返答する。これは依頼文と `roles/implementer.md` の両方に書く。`roles/implementer.md` の指摘の修正の決まりは、種類 `review fix` を名指しするので、この依頼には当たらない。
 - レビューの本文にも対応する。本文にはコメントのスレッドがないので、Implementerは、Pull Requestへのコメント1つで本文に答える。これも依頼文と `roles/implementer.md` の両方に書く。
 - セッションは、Implementerの直前のセッションの続きである (Implementerの要件の「いつ起動されるか」)。
 
