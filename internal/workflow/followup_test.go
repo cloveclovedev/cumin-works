@@ -412,6 +412,66 @@ func TestFollowUpItems_OfADescription(t *testing.T) {
 			"## Follow-up\n- One.\n\n```sh\n# build\n## twice\nmake\n```\n- Two.\n\n---\nsignature\n",
 			[]string{"- One.", "```sh\n# build\n## twice\nmake\n```", "- Two."},
 		},
+		{
+			"a code block in a block quote",
+			"## Follow-up\n> ```sh\n> make\n> ```\n- Two.\n\n---\nsignature\n",
+			[]string{"> ```sh\n> make\n> ```", "- Two."},
+		},
+		{
+			"a code block without a closing fence ends with its block quote",
+			"## Follow-up\n> ```sh\n> make\n- Two.\n\n---\nsignature\n",
+			[]string{"> ```sh\n> make", "- Two."},
+		},
+		{
+			"a code block without a closing fence ends with its list item",
+			"## Follow-up\n- ```sh\n  make\n- Two.\n\n---\nsignature\n",
+			[]string{"- ```sh\n  make", "- Two."},
+		},
+		{
+			"a code block after the first line of a list item ends with the list item",
+			"## Follow-up\n- One.\n\n  ```sh\n  make\n- Two.\n\n---\nsignature\n",
+			[]string{"- One.\n\n  ```sh\n  make", "- Two."},
+		},
+		{
+			"a heading after a code block without a closing fence ends the section",
+			"## Follow-up\n- ```sh\n  make\n\n## Next\n- Two.\n",
+			[]string{"- ```sh\n  make"},
+		},
+		{
+			"a fence with four spaces does not close a block",
+			"## Follow-up\n```\nmake\n    ```\n```\n- Two.\n\n---\nsignature\n",
+			[]string{"```\nmake\n    ```\n```", "- Two."},
+		},
+		{
+			"the indent of a fence counts from the content of the list item",
+			"## Follow-up\n1. One.\n\n    ```sh\n    make\n   ```\n2. Two.\n\n---\nsignature\n",
+			[]string{"1. One.\n\n    ```sh\n    make\n   ```", "2. Two."},
+		},
+		{
+			"a fence in an HTML comment opens no block",
+			"## Follow-up\n<!-- Example:\n```\n-->\n- One.\n\n## Next\n- Two.\n",
+			[]string{"- One."},
+		},
+		{
+			"text with an underline after a code block is no rule",
+			"## Follow-up\n- One.\n\n```\nmake\n```\nLater\n---\n- Two.\n\n---\nsignature\n",
+			[]string{"- One.", "```\nmake\n```\nLater\n---", "- Two."},
+		},
+		{
+			"text with an underline after a block quote with a code block is no rule",
+			"## Follow-up\n> ```\n> make\n> ```\nLater\n---\n- Two.\n\n---\nsignature\n",
+			[]string{"> ```\n> make\n> ```\nLater\n---", "- Two."},
+		},
+		{
+			"a rule under a list item that starts with a code block",
+			"## Follow-up\n- ```sh\n  make\n  ```\n  Run it.\n---\nsignature\n",
+			[]string{"- ```sh\n  make\n  ```\n  Run it."},
+		},
+		{
+			"a Follow-up heading in an earlier code block is no start",
+			"## Notes\n```\n## Follow-up\n- Example.\n```\n\n## Follow-up\n- One.\n\n---\nsignature\n",
+			[]string{"- One."},
+		},
 		{"None as the only bullet", "## Follow-up\n- None\n\n---\nsignature\n", nil},
 		{"None as the only bullet, with a period", "## Follow-up\n* none.\n", nil},
 		{"a bullet that starts with None is an item", "## Follow-up\n- None of the tests cover the timeout.\n", []string{"- None of the tests cover the timeout."}},

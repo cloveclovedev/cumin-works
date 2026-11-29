@@ -6,12 +6,12 @@ skinparam shadowing false
 skinparam defaultFontName sans-serif
 
 start
-:Find the line "## Follow-up";
+:Find the line "## Follow-up"\noutside a fenced code block;
 while (next line?) is (yes)
-  if (starts with "# " or "## "?) then (yes)
+  if (starts with "# " or "## ",\noutside a fenced code block?) then (yes)
     :End the section before the line;
     stop
-  elseif (only hyphens, three or more,\noutside a code block?) then (yes)
+  elseif (only hyphens, three or more,\noutside a fenced code block?) then (yes)
     if (the line before is a paragraph line?) then (yes)
       :Setext heading:
       keep the line in the section;
