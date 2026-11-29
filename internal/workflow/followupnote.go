@@ -26,8 +26,7 @@ import (
 // The snapshot holds open requirement issues only, so a closed requirement
 // issue gets nothing (principle 6). Whether a note exists is read from
 // GitHub each time, never kept on the Host: a pull request with nothing to
-// list leaves no marker, so it is read again at each poll while its
-// requirement issue is open. A failed read or write is logged, and the next
+// list gets a note with its marker too. A failed read or write is logged, and the next
 // poll tries again.
 func (s *Service) writeFollowUpNotes(ctx context.Context, log *slog.Logger, token string, target Target, snapshot *Snapshot) {
 	var logins *followUpLogins
@@ -86,9 +85,9 @@ func (s *Service) writeNotesOf(ctx context.Context, log *slog.Logger, token stri
 }
 
 // writeFollowUpNote writes the notes of one closed sub-issue: one for each
-// merged pull request that is linked to close it, has no note yet, and
-// leaves work. Who closed the sub-issue does not matter (the Note on #239).
-// It reads every pull request before it
+// merged pull request that is linked to close it and has no note yet, also
+// when it leaves nothing. Who closed the sub-issue does not matter (the
+// Note on #239). It reads every pull request before it
 // writes, and each marker names all the pull requests that need a note, so
 // that a write that fails halfway leaves the sub-issue to read again
 // (FollowUpCandidates). It returns the markers of the notes that it wrote.
@@ -105,8 +104,8 @@ func (s *Service) writeFollowUpNote(ctx context.Context, log *slog.Logger, token
 	if len(linked) == 0 {
 		log.Debug(string(ActionWriteTheFollowUpNote) + ": no pull request is linked to the issue")
 	}
-	// The pull requests that need a note: those with a note already, those
-	// that leave work now, and those that are still open.
+	// The pull requests that need a note: those with a note already, the
+	// merged ones without one, and those that are still open.
 	var notes []int
 	for _, m := range marks {
 		if m.Issue == sub.Number && !m.At.Before(sub.ClosedAt) {
@@ -133,10 +132,6 @@ func (s *Service) writeFollowUpNote(ctx context.Context, log *slog.Logger, token
 		if err != nil {
 			return nil, err
 		}
-		if _, ok := FollowUpNote(sub, pr, logins.reviewer, logins.implementer, nil); !ok {
-			log.Debug(string(ActionWriteTheFollowUpNote)+": nothing is left to copy", "pull_request", l.Number)
-			continue
-		}
 		toWrite = append(toWrite, pending{number: l.Number, pr: pr})
 		notes = append(notes, l.Number)
 	}
@@ -144,7 +139,7 @@ func (s *Service) writeFollowUpNote(ctx context.Context, log *slog.Logger, token
 	notes = slices.Compact(notes)
 	var written []FollowUpMark
 	for _, p := range toWrite {
-		note, _ := FollowUpNote(sub, p.pr, logins.reviewer, logins.implementer, notes)
+		note := FollowUpNote(sub, p.pr, logins.reviewer, logins.implementer, notes)
 		comment, err := s.GitHub.CreateIssueComment(ctx, token, owner, repo, requirement, note)
 		if err != nil {
 			log.Error(string(ActionWriteTheFollowUpNote)+": the follow-up note was not written", "pull_request", p.number, "error", err.Error())

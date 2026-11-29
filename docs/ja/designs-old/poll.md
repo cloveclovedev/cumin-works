@@ -265,7 +265,7 @@ checkの結果の読み方:
 - コメントは、「request the acceptance check」か「ask for the acceptance」が成り立ちうる要求Issueのときと、`cumin/status/planning` の出口を決めるときだけ、別の問い合わせで読む。成り立ちうるのは、要求Issueが `cumin/status/accepting` のときと、`cumin/status/implementing` または `cumin/status/awaiting-plan-review` で、sub-issueが1つ以上あり、全て閉じているときである (`NeedsComments`)。どちらでも、状態ラベルが数えないと読めたIssueでは読まない (「状態ラベルを付けたアカウントの確認」)。新しいほうから50件ずつ、最後のsub-issueが閉じた時刻に届くまで遡って読む (`comments(last: 50, before: ...)`)。ふつうは1ページで届き、コストは1ポイントだった (2026-09-30にcumin-worksで実測)。決まった件数だけを読むと、受け入れの確認のあとにコメントが多く付いたとき、確認のコメントが読む範囲から外れる。Plannerは同じ回の自分のコメントを書き直すだけで、書き直しても並び順と作成の時刻は変わらないので、「request the acceptance check」が依頼を繰り返してしまう。`cumin/status/planning` では、Plannerが動いていないときだけ読み (`SplitNeedsFacts`)、`cumin/status/planning` が付いた時刻まで遡る。その時刻を読めなかったときは、コメントを読まない。質問のコメントとして数えるのは、PlannerのAppか、cumin-coreのAppが書いた決定の依頼である。Plannerの `blocked_reason` は、cumin-coreがコメントに書くためである。
 - 数えるのは、作成者がPlannerのAppのbot (`<slug>[bot]`) で、1行目が `## Acceptance check` のコメントだけである。表の結果は読まない。同じ読み取りから、Plannerの質問のコメント (作成者が同じbotで、1行目が `## Decision needed` で始まる) の時刻も取る。botのloginは、AppのJWTで `GET /app` を1回読んで作り、覚えておく。
 - 読めなかったときは、ログに出して、その要求Issueでは「request the acceptance check」も「ask for the acceptance」も判定しない。次の定期確認で読み直す。
-- 「request the acceptance check」は、`cumin/status/implementing` からでも `cumin/status/awaiting-plan-review` からでも、閉じたsub-issueのフォローアップノート (write the follow-up note) を書き終えるまで待つ。「write the follow-up note」は判定の前に動き、要求Issueごとに「もう書くノートがない」ことを `FollowUpsDone` に残す。書くノートがないとは、閉じたsub-issueのそれぞれについて、ノートがあるか、mergeされずに閉じたか、拾うものがないことである。この定期確認で読めなかったり書けなかったりしたら、「request the acceptance check」は待ち、次の定期確認でやり直す。最後のsub-issueが閉じた回は、同じ定期確認の中で、ノートを書いてから受け入れの確認を依頼する。「ask for the acceptance」は待たない。受け入れの確認のコメントは、「request the acceptance check」が依頼したあとにしか書かれないので、ノートより先にならない。
+- 「request the acceptance check」は、`cumin/status/implementing` からでも `cumin/status/awaiting-plan-review` からでも、閉じたsub-issueのフォローアップノート (write the follow-up note) を書き終えるまで待つ。「write the follow-up note」は判定の前に動き、要求Issueごとに「もう書くノートがない」ことを `FollowUpsDone` に残す。書くノートがないとは、閉じたsub-issueのそれぞれについて、ノートがあるか、mergeされずに閉じたことである。この定期確認で読めなかったり書けなかったりしたら、「request the acceptance check」は待ち、次の定期確認でやり直す。最後のsub-issueが閉じた回は、同じ定期確認の中で、ノートを書いてから受け入れの確認を依頼する。「ask for the acceptance」は待たない。受け入れの確認のコメントは、「request the acceptance check」が依頼したあとにしか書かれないので、ノートより先にならない。
 
 ### 閉じたIssueの片付け
 
@@ -284,10 +284,9 @@ checkの結果の読み方:
 - 拾うものは2つである。1つは、説明の `## Follow-up` の見出しから、`---` だけの行か `## ` で始まる行の前までの文章で、テンプレートの `<!-- -->` を除いてそのままコピーする。`Follow-up` はテンプレートの最後の節なので、`---` の行がないと、CLIが説明の最後に足す署名までコピーしてしまう。空か `None` (`- None` も) なら、ないものとする。もう1つは、スレッドの最初のコメントが、ReviewerのAppのbotの `<ラベル> (non-blocking):` で始まるスレッドである。ラベルは問わない。そのうち、ImplementerのAppのbotの返答のどれも `Fixed` で始まらないものを拾う。ほかの人の返答は数えない。拾ったものを項目に分け、`F<Pull Requestの番号>-<連番>` のIDを付ける決まりは、[レビューの提案とフォローアップノートの項目の設計](../designs/review-follow-up/index.md) にある。
 - スレッドの行は、今の行 (`line`) を使う。コードが動いて今の行がないときは、書かれたときの行 (`originalLine`) を使う。どちらもなければ、ファイルの名前だけを書く。
 - レビューのスレッドか、1つのスレッドのコメントが100件を超えたら、読み取りの誤りとして記録し、ノートを書かない。一部だけを全体として写さないためである。
-- 拾うものがなければ、ノートを書かず、目印も残さない。そのPull Requestは、要求Issueが開いている間、定期確認のたびに読み直す。コストは、目印のない閉じたsub-issue1つにつき、一覧の1ポイントと、merge済みのPull Request1つにつき1ポイント、それに要求Issueのコメントの1ポイントである。手元に「読んだ」記録を持たず、GitHubの事実だけで決めるためである。
+- 拾うものがなければ、ないことを1行で書いたノートを書く。目印も同じに残すので、そのPull Requestは次の定期確認で読み直さない。コストは、目印のない閉じたsub-issue1つにつき、一覧の1ポイントと、merge済みのPull Request1つにつき1ポイント、それに要求Issueのコメントの1ポイントである。決めた理由は、[レビューの提案とフォローアップノートの項目の設計](../designs/review-follow-up/index.md) にある。
 - 読めなかったとき、書けなかったときは、ログに出して、次の定期確認でやり直す。その要求Issueの「request the acceptance check」は、それまで待つ (「要求Issueのコメントの読み取り」)。
 - 判定の純粋関数は `FollowUpCandidates`、`FollowUpNote` などで、`internal/workflow/followup.go` にある。
-- 採らなかった案: 拾うものがないPull Requestも、手元のメモリに覚えて読み直さない。cuminが再起動するまでの読み直しは減るが、手元の記録で判定することになる。コストが問題になったら、改めて考える。
 
 ### リポジトリの設定の読み取り
 
