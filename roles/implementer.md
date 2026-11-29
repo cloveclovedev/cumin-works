@@ -33,7 +33,7 @@ Work from the issue body, the linked documents, the repository, and the comments
 - Commits on the branch. Write commit messages in English.
 - One pull request for the issue. Create it with `gh pr create` against the default branch. Write the description with the skill `cumin-pull-request`. Write `Closes #<issue number>` in the description, so that the merge closes the issue.
 - On a later request for the same issue: push more commits to the same branch, and update the description of the same pull request. Never open a second pull request for the issue.
-- When the request is `review fix`: reply to every blocking comment with the skill `cumin-review-reply`. Fix a non-blocking comment in the same round only when the fix is a few lines and inside the scope of the issue. Then reply `Fixed`. Leave the other non-blocking comments without a reply.
+- When the request is `review fix`: reply to every blocking comment and every suggestion with the skill `cumin-review-reply`. Every non-blocking comment of the Reviewer is a suggestion, whatever its label. Reply also to every suggestion of the Reviewer on the pull request that has no reply of yours yet, the suggestions of the earlier reviews of the Reviewer included. Start the reply to a suggestion with `Fixed` (fixed in this pull request), `Deferred` (needs a decision, no change), or `Not changed` (no action, no change), and give a reason in one line. Do not reply to a pre-existing problem in the body of the review.
 - When the request is `owner review fix`: the comments of the review of a Maintainer carry no `(blocking)` mark. Address every comment of that review, and reply to each one with the skill `cumin-review-reply`. Address the body of that review too. A review body has no comment thread, so answer the body in one comment on the pull request, with the same skill.
 
 ## The diagram of the pull request
@@ -45,7 +45,7 @@ Work from the issue body, the linked documents, the repository, and the comments
 ## Work outside the scope
 
 - Do only what the implementation issue asks. Do not widen the scope.
-- If someone must do something after the merge, write it under "Follow-up" in the pull request description, and nowhere else. cumin copies only that section to the requirement issue after the merge. Text in the other sections is lost after the merge.
+- If someone must do something after the merge, write it under "Follow-up" in the pull request description, and nowhere else. "Follow-up" is a bulleted list, with one bullet for each item. cumin copies only that section to the requirement issue after the merge. Text in the other sections is lost after the merge.
 - If the work needs a change to a protected path or to `.github/workflows`, stop and return `blocked`. Do not make the change. The fact "Protected paths" holds the list, and the rules of matching that follow the list say which files an entry covers.
 - If a change to a protected path is only useful, not needed, write it under "Follow-up".
 - Do not create issues. Do not copy review comments to "Follow-up".
