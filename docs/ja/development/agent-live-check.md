@@ -24,6 +24,14 @@
 |---|
 | `skills` が、skillの名前の文字列の配列である。ログに出るのは形の名前だけで、skillの名前も、Hostのパスも、セッションの番号も出ない |
 
+テスト `TestLive_CodeReviewFindings` は、組み込みのskill `code-review` の指摘がReviewerに届くことを確かめる。誤りを2つ入れた使い捨てのリポジトリで、Reviewerの1ラウンド目の手順1だけを、本番と同じ指示と引数で動かす。GitHubは使わない。
+
+| 確かめること |
+|---|
+| Reviewerが、指摘の文章を1件以上受け取る |
+
+モデルの動きで結果が変わりうるので、Claude Codeを更新するときは3回動かす（`-count=3`）。1回でも届かなければ、Hostを更新しない。
+
 ## 動かし方
 
 利用枠を使う。Operatorに聞かずに動かしてよい。何時間もかかる実行だけは、先にOperatorに確かめる。
@@ -34,6 +42,8 @@ CUMIN_LIVE=1 go test -race -count=1 -run TestLive -v ./internal/agent/
 CUMIN_LIVE=1 go test -race -count=1 -run TestLive_ReadQuota -v ./internal/agent/
 # init の skills の形の確認だけ
 CUMIN_LIVE=1 go test -race -count=1 -run TestLive_InitSkillsShape -v ./internal/agent/
+# code-review の指摘が届くことの確認だけ
+CUMIN_LIVE=1 go test -count=3 -run TestLive_CodeReviewFindings -v ./internal/agent/
 ```
 
 - `claude` は `PATH` から探す。別の実行ファイルを使うときは、環境変数 `CUMIN_CLAUDE_PATH` にパスを書く。

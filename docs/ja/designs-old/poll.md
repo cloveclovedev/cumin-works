@@ -476,7 +476,7 @@ checkの結果の読み方:
 - 先頭のコミットに `REQUEST_CHANGES` が出ていたら、読み直したレビューからラウンドを数え直す。そのレビューのラウンドである。上限 (リポジトリの設定 `max_review_rounds`) 未満なら「request a review fix」、上限に達していれば「request the cause」である。判定は純粋関数 `ReviewEnd` の中にある (ラウンド < `max_review_rounds`)。
 - 「request a review fix」を適用する順は、Issue Ownerのログイン名を読む (定期確認が決めたときだけ)、状態ファイルに `cumin/status/implementing` の滞在の始まりを書く、ラベルを `cumin/status/implementing` に替える、依頼する、である。ラベルを替えられなければ依頼しない。ラベルが替わったあとは、Issueが `cumin/status/reviewing` ではないので、次の定期確認が同じ依頼を決めることはない。再起動のあとも、依頼は1回だけである。
 - 依頼は、状態ファイルにあるImplementerのセッションを `--resume` で再開する。Reviewerのセッションではない。worktree、ブランチ、実行の終わりの扱いは、checkの修正 (「request a check fix」) と同じである。`done` なら「wait for the checks」の検証をもう一度行い、通れば `cumin/status/checking` に戻る。そのあと「request the review」が、次のラウンドのレビューを依頼する。
-- 依頼文 (「指摘の修正」) に入れるのは、リポジトリ、実装Issue、Pull Request、ブランチ、作業場所と、レビューのアドレスである。指摘そのものは依頼文に写さない。Implementerが、GitHubで指摘を読み、スレッドごとに返答するためである (返答のテンプレートはskill `cumin-review-reply`)。
+- 依頼文 (「指摘の修正」) に入れるのは、リポジトリ、実装Issue、Pull Request、ブランチ、作業場所と、レビューのアドレスである。指摘そのものは依頼文に写さない。Implementerが、GitHubで指摘を読み、スレッドごとに返答するためである (返答のテンプレートはskill `cumin-review-reply`)。依頼文は、Reviewerの前のレビューの提案を含めて、Implementerの返答がまだないReviewerの提案の全てに返答することも伝える。ほかの人のコメントは、印が付いていても提案ではない。次のレビューは、前の提案を繰り返さないためである。
 - Implementerの依頼は、Reviewerの実行の終わりが決めたときは、同じgoroutineで続けて行う。定期確認が決めたときは、別のgoroutineで行う。どちらでも、同じIssueのAgentは、いつも1つだけである。
 - 上限に達していれば、Implementerには依頼せず、「上限での原因の整理 (request the cause、stop at the round limit)」に進む。
 
@@ -492,7 +492,7 @@ checkの結果の読み方:
 - 候補を確かめただけの定期確認は、待ち状態の通知 (「tell that cumin waits」) では動作に数えない。差し戻したときに数える。「start the merge」と同じである。
 - 依頼文 (「Maintainerのレビューへの対応」、`Request: owner review fix`) は、`internal/workflow` の純粋関数 `MaintainerReviewFixRequestText` が組み立てる。入れるのは、リポジトリ、実装Issue、Pull Request、ブランチ、作業場所と、Maintainerのレビューのアドレスである。
 - 依頼文は、そのレビューとコメントをGitHubで読むこと、Pull Requestのブランチで直すこと、新しいPull Requestを作らないことを伝える。コメントそのものは依頼文に写さない。Implementerが、GitHubでコメントを読み、スレッドごとに返答するためである (返答のテンプレートはskill `cumin-review-reply`)。
-- 「指摘の修正」(「request a review fix」) と別の種類にするのは、Maintainerのコメントに `(blocking)` の印がないためである。roleの指示は、指摘の修正では blocking のコメントにだけ返答すると決めている。この依頼では、Maintainerのレビューの全てのコメントに対応し、それぞれに返答する。これは依頼文と `roles/implementer.md` の両方に書く。`roles/implementer.md` の指摘の修正の決まりは、種類 `review fix` を名指しするので、この依頼には当たらない。
+- 「指摘の修正」(「request a review fix」) と別の種類にするのは、Maintainerのコメントに `(blocking)` の印がないためである。roleの指示は、指摘の修正では、修正が必要な指摘と提案の全てに返答すると決めていて、その2つを `(blocking)` と `(non-blocking)` の印で見分ける。この依頼では、Maintainerのレビューの全てのコメントに対応し、それぞれに返答する。これは依頼文と `roles/implementer.md` の両方に書く。`roles/implementer.md` の指摘の修正の決まりは、種類 `review fix` を名指しするので、この依頼には当たらない。
 - レビューの本文にも対応する。本文にはコメントのスレッドがないので、Implementerは、Pull Requestへのコメント1つで本文に答える。これも依頼文と `roles/implementer.md` の両方に書く。
 - セッションは、Implementerの直前のセッションの続きである (Implementerの要件の「いつ起動されるか」)。
 

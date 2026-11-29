@@ -152,6 +152,46 @@ func TestCheckFixRequestText(t *testing.T) {
 	}
 }
 
+// "request a review fix" (implementer.md, the request kind "review fix"):
+// the text names the pull request, its branch, and the address of the
+// review, asks for a fix of every blocking comment and for a reply to every
+// blocking comment and every suggestion, and keeps the work in the same
+// pull request.
+func TestReviewFixRequestText(t *testing.T) {
+	const review = "https://github.com/example-org/example-repo/pull/21#pullrequestreview-7"
+	text := ReviewFixRequestText("example-org/example-repo", 10, 21, "cumin/10-add-the-login-screen",
+		"/work/example-org/example-repo/10-implementer", review)
+	if !strings.HasPrefix(text, "Request: review fix\n") {
+		t.Errorf("the request text does not start with the kind \"review fix\":\n%s", text)
+	}
+	for _, want := range []string{
+		"Repository: example-org/example-repo\n",
+		"Implementation issue: #10\n",
+		"Pull request: #21\n",
+		"Branch: cumin/10-add-the-login-screen\n",
+		"Work directory: /work/example-org/example-repo/10-implementer\n",
+		"Review: " + review + "\n",
+		"The Reviewer requested changes on the pull request #21",
+		"Fix every blocking comment",
+		"Do not open a new pull request",
+		"Reply to every blocking comment and every suggestion with the skill cumin-review-reply",
+		"every non-blocking comment of the Reviewer is a suggestion, whatever its label",
+		"Reply also to every suggestion of the Reviewer on the pull request #21 that has no reply of yours yet, the suggestions of the earlier reviews of the Reviewer included",
+		"Do not reply to a pre-existing problem",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the request text does not hold %q:\n%s", want, text)
+		}
+	}
+	// No text allows a suggestion without a reply.
+	if strings.Contains(text, "without a reply") {
+		t.Errorf("the request text allows a comment without a reply:\n%s", text)
+	}
+	if strings.Contains(text, "**") {
+		t.Error("the request text uses bold text")
+	}
+}
+
 // "send back for changes" (implementer.md, the request kind "owner review
 // fix"): the text names
 // the pull request, its branch, and the address of the review of the Maintainer,

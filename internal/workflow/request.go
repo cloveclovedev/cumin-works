@@ -256,7 +256,7 @@ Branch: %[3]s
 Work directory: %[4]s
 Review: %[6]s
 
-The Reviewer requested changes on the pull request #%[5]d. Read that review and its comments on GitHub. Fix every blocking comment in the work directory, which is a git worktree already on the branch %[3]s of that pull request. Commit on that branch and push it. Do not open a new pull request. Reply to every blocking comment with the skill cumin-review-reply. When the fix changes what the description of #%[5]d says, invoke the skill cumin-pull-request and update the description. Then return the result.
+The Reviewer requested changes on the pull request #%[5]d. Read that review and its comments on GitHub. Fix every blocking comment in the work directory, which is a git worktree already on the branch %[3]s of that pull request. Commit on that branch and push it. Do not open a new pull request. Reply to every blocking comment and every suggestion with the skill cumin-review-reply; every non-blocking comment of the Reviewer is a suggestion, whatever its label. Reply also to every suggestion of the Reviewer on the pull request #%[5]d that has no reply of yours yet, the suggestions of the earlier reviews of the Reviewer included. Do not reply to a pre-existing problem. When the fix changes what the description of #%[5]d says, invoke the skill cumin-pull-request and update the description. Then return the result.
 `, repository, number, branch, workDir, pullRequest, review)
 }
 

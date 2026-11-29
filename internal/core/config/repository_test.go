@@ -37,8 +37,8 @@ func TestWithRepository_ThreeLevelsOfOneKey(t *testing.T) {
 		want int
 	}{
 		{"the default", "", "", defaultMaxReviewRounds},
-		{"the Host file", "max_review_rounds = 5\n", "", 5},
-		{"the repository file over the Host file", "max_review_rounds = 5\n", "max_review_rounds = 2\n", 2},
+		{"the Host file", "max_review_rounds = 4\n", "", 4},
+		{"the repository file over the Host file", "max_review_rounds = 4\n", "max_review_rounds = 2\n", 2},
 		{"the repository file over the default", "", "max_review_rounds = 2\n", 2},
 	}
 	for _, tt := range tests {
@@ -152,7 +152,7 @@ func TestWithRepository_SetsTheCLIAndTheModelOfOneRole(t *testing.T) {
 // replaces the default list. It does not add to it.
 func TestWithRepository_ProtectedPathsAreTheListOfTheFileOrTheDefaultList(t *testing.T) {
 	defaults := []string{".cumin/", "CLAUDE.md", "AGENTS.md", ".claude/"}
-	host := hostSettings(t, "max_review_rounds = 5\n")
+	host := hostSettings(t, "max_review_rounds = 4\n")
 	if got := host.ProtectedPathEntries(); !slices.Equal(got, defaults) {
 		t.Errorf("with no file, protected paths = %q, want %q", got, defaults)
 	}
@@ -179,7 +179,7 @@ func TestWithRepository_ProtectedPathsAreTheListOfTheFileOrTheDefaultList(t *tes
 	// other settings stay the ones of the Host, and the Host settings do
 	// not change.
 	s := withRepository(t, host, "protected_paths = [\".cumin/\"]\n")
-	if s.MaxReviewRounds != 5 || s.MergeMethod != MergeSquash {
+	if s.MaxReviewRounds != 4 || s.MergeMethod != MergeSquash {
 		t.Errorf("settings = %+v, want the Host values", s)
 	}
 	if host.ProtectedPaths != nil {
@@ -232,9 +232,9 @@ command = ["git", "--version"]
 }
 
 func TestWithRepository_EmptyFileKeepsTheHostSettings(t *testing.T) {
-	host := hostSettings(t, "max_review_rounds = 5\nmerge_method = \"merge\"\n")
+	host := hostSettings(t, "max_review_rounds = 4\nmerge_method = \"merge\"\n")
 	s := withRepository(t, host, "# nothing but a comment\n")
-	if s.MaxReviewRounds != 5 || s.MergeMethod != MergeMerge {
+	if s.MaxReviewRounds != 4 || s.MergeMethod != MergeMerge {
 		t.Errorf("settings = %+v, want the Host values", s)
 	}
 }
@@ -339,10 +339,10 @@ func TestWithRepository_SyntaxErrorIsAnError(t *testing.T) {
 }
 
 func TestWithRepository_DoesNotChangeTheHostSettings(t *testing.T) {
-	host := hostSettings(t, "max_review_rounds = 5\n[roles.implementer]\nmodel = \"opus\"\n")
+	host := hostSettings(t, "max_review_rounds = 4\n[roles.implementer]\nmodel = \"opus\"\n")
 	s := withRepository(t, host, "max_review_rounds = 2\nmerge_method = \"merge\"\n[roles.implementer]\nmodel = \"sonnet\"\n")
 
-	if host.MaxReviewRounds != 5 || host.MergeMethod != MergeSquash {
+	if host.MaxReviewRounds != 4 || host.MergeMethod != MergeSquash {
 		t.Errorf("the Host settings changed: %+v", host)
 	}
 	if host.Roles[RoleImplementer].Model != "opus" {

@@ -45,7 +45,7 @@ You and the Implementer do not share a session. Work only from what is on GitHub
 
 ## What you leave on GitHub for an explanation of the cause
 
-- One comment on the pull request, written with the skill `cumin-decision-request`, with the type "Unresolved after 3 review rounds". Write the limit of the request in place of 3. Post it with `gh pr comment <number> --body-file <file>`.
+- One comment on the pull request, written with the skill `cumin-decision-request`, with the type "Unresolved after 5 review rounds". Write the limit of the request in place of 5. Post it with `gh pr comment <number> --body-file <file>`.
 - List each open blocking comment under "Background", with your position and the position of the Implementer.
 - Submit no review. cumin checks that the comment exists, then hands the issue to a Maintainer.
 - Before you write it, look at the comments of your App on the pull request. When a decision request of yours is newer than your last review, you already wrote it for this request: do not write another, and return `done`.

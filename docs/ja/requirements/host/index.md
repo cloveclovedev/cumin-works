@@ -165,14 +165,17 @@ target = 85
 # 週間制限の前倒し。7日未満（CWK-LIMIT-007）（Host）
 lead = "24h"
 
-# roleごとの設定。implementerのほかに、plannerとreviewerがある
+# roleごとの設定。plannerとreviewerにも同じキーがある
 [roles.implementer]
 # Agentを動かすCLI。今はClaude Codeだけ（CWK-AGENT-023）（両方）
 cli = "claude-code"
 # AgentのCLIの実行ファイル（Host）
 cli_path = "claude"
-# Agentを動かすモデル。空ならCLIの既定（両方）
-model = ""
+# Agentを動かすモデル。空ならCLIの既定。plannerの初期値は"fable"（CWK-AGENT-027）（両方）
+model = "opus"
+# Agentのeffort。Claude Codeでは、low、medium、high、xhigh、maxのどれか。
+# 空ならCLIの既定（CWK-AGENT-027）（両方）
+effort = "high"
 # 実行の時間の上限。55分以下（CWK-AGENT-019）（Host）
 time_limit = "50m"
 
