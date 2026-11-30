@@ -10,6 +10,7 @@ package workflow
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -23,6 +24,14 @@ type MergedPullRequest struct {
 	// Body is the description of the pull request.
 	Body    string
 	Threads []ReviewThread
+	Reviews []ReviewBody
+}
+
+// ReviewBody is the body of one review of the pull request.
+type ReviewBody struct {
+	// Author is the login, "<slug>[bot]" for a GitHub App.
+	Author string
+	Body   string
 }
 
 // ReviewThread is one thread of review comments on a line, first comment
@@ -268,20 +277,76 @@ func UnfixedSuggestions(threads []ReviewThread, reviewer, implementer string) []
 	return unfixed
 }
 
+// reviewHeading matches a Markdown heading of any level in a review body.
+var reviewHeading = regexp.MustCompile(`^#{1,6}([ \t]|$)`)
+
+// PreExistingProblems returns the pre-existing problems that the Reviewer
+// App (reviewer, "<slug>[bot]") wrote in the bodies of its reviews, under
+// "### Pre-existing problems" (templates/review.md), in the order of the
+// reviews and without the "- " of the bullet. A line that starts with "- "
+// starts a problem, and the indented lines that follow belong to it. The
+// section ends at the next heading of any level, or at a line that is only
+// "---". The same text in two reviews is one problem.
+func PreExistingProblems(reviews []ReviewBody, reviewer string) []string {
+	var problems []string
+	for _, review := range reviews {
+		if reviewer == "" || review.Author != reviewer {
+			continue
+		}
+		var current []string
+		flush := func() {
+			problem := strings.TrimSpace(strings.Join(current, "\n"))
+			current = nil
+			if problem == "" || strings.EqualFold(strings.TrimSuffix(problem, "."), "None") || slices.Contains(problems, problem) {
+				return
+			}
+			problems = append(problems, problem)
+		}
+		in := false
+		for _, line := range strings.Split(review.Body, "\n") {
+			line = strings.TrimRight(line, " \t\r")
+			if line == "---" || reviewHeading.MatchString(line) {
+				flush()
+				in = line == "### Pre-existing problems"
+				continue
+			}
+			if !in || line == "" {
+				continue
+			}
+			bullet, starts := strings.CutPrefix(line, "- ")
+			switch {
+			case starts:
+				flush()
+				current = []string{bullet}
+			case strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t"):
+				if current != nil {
+					current = append(current, line)
+				}
+			default:
+				flush()
+			}
+		}
+		flush()
+	}
+	return problems
+}
+
 // FollowUpNote returns the follow-up note of a merged pull request that is
 // linked to close the sub-issue, in the form of
 // templates/follow-up-note.md. With nothing to list, the note says so in
 // one line. Each item has the ID "F<pull request>-<n>": n counts from 1
-// through the items of "Follow-up" and then through the suggestions, so the
-// same facts on GitHub always give the same IDs. notes are the pull requests
-// of the sub-issue that need a note, for the marker; nil means this one only.
+// through the items of "Follow-up", then through the suggestions, and then
+// through the pre-existing problems, so the same facts on GitHub always give
+// the same IDs. notes are the pull requests of the sub-issue that need a
+// note, for the marker; nil means this one only.
 func FollowUpNote(sub SubIssue, pr MergedPullRequest, reviewer, implementer string, notes []int) string {
 	if notes == nil {
 		notes = []int{pr.Number}
 	}
 	items := FollowUpItems(FollowUpSection(pr.Body))
 	suggestions := UnfixedSuggestions(pr.Threads, reviewer, implementer)
-	if len(items) == 0 && len(suggestions) == 0 {
+	problems := PreExistingProblems(pr.Reviews, reviewer)
+	if len(items) == 0 && len(suggestions) == 0 && len(problems) == 0 {
 		return fmt.Sprintf(`## Follow-up from #%d (%s)
 
 Nothing is left.
@@ -315,14 +380,23 @@ Nothing is left.
 		}
 		fmt.Fprintf(&list, "- %s: `%s` — %s (%s)\n", id(), place, c.FirstLine, c.URL)
 	}
+	var preExisting strings.Builder
+	if len(problems) == 0 {
+		preExisting.WriteString("None\n")
+	}
+	for _, p := range problems {
+		fmt.Fprintf(&preExisting, "- %s: %s\n", id(), p)
+	}
 	return fmt.Sprintf(`## Follow-up from #%d (%s)
 
 ### From the pull request description
 %s
 ### Suggestions that are not fixed
 %s
+### Pre-existing problems
+%s
 To do any of this work: write a new requirement issue that names the items. This list is only a record.
 
 %s
-`, pr.Number, sub.Title, followUp.String(), list.String(), FollowUpMarker(sub.Number, pr.Number, notes))
+`, pr.Number, sub.Title, followUp.String(), list.String(), preExisting.String(), FollowUpMarker(sub.Number, pr.Number, notes))
 }

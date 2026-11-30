@@ -713,6 +713,7 @@ Maintainer が merge した Pull Request の残りの作業が、フォローア
    | sub-issue #B | Planner | #A の sub-issue |
    | Pull Request #C | Implementer | `live/<日時>-follow-1.md` を足す。説明の `Follow-up` に1行、`Closes #B` |
    | 指摘2つ | Reviewer | 1行目に `suggestion (non-blocking)`、2行目に `nitpick (non-blocking)` |
+   | 元からある問題1つ | Reviewer | レビューの本文の `### Pre-existing problems` の下に1行 |
    | 返答1つ | Implementer | `nitpick` に `Fixed` で始まる返答 |
 
 ### 実行
@@ -730,6 +731,7 @@ Maintainer が merge した Pull Request の残りの作業が、フォローア
 | 1 | #A に、cumin-core の App のコメントがちょうど1つある。1行目が `## Follow-up from #C (<#B の題>)` である | #A のコメント |
 | 2 | コメントの見出し「From the pull request description」の下に、見出し `#### F<C>-1` があり、その下に #C の `Follow-up` の1行がそのままある | #A のコメント |
 | 3 | 見出し「Suggestions that are not fixed」の下に、`suggestion` の指摘だけが1行あり、`- F<C>-2:` で始まり、`<ファイル>:1` とリンクが付いている。Implementer の App の `Fixed` の返答が付いた `nitpick` はない | #A のコメント |
+| 3a | 見出し「Pre-existing problems」の下に、`- F<C>-3: issue (pre-existing):` で始まる1行だけがある | #A のコメント |
 | 4 | コメントの最後に、目に見えない目印 `<!-- cumin:follow-up-note issue=B pull-request=C notes=C -->` がある | #A のコメントを編集画面か API で読む |
 | 5 | 手順7のあとも、#A のフォローアップノートは1つのままである | #A のコメント |
 | 6 | Agent が起動していない (`agent start` の行がない)。ログに token と秘密鍵が出ていない | cumin のログ |
@@ -913,7 +915,7 @@ CUMIN_LIVE=1 CUMIN_LIVE_REPO=<owner>/<repo> go test -count=1 -timeout 4h -run Te
 | 5 | Reviewer の App の最後のレビューが、先頭のコミットへの `APPROVED` である | レビュー |
 | 6 | merge したのが cumin-core の App で、merge のコミットの親が1つである。merge の方法は squash である。実装Issueが `completed` で閉じた | Pull Request、コミット、Issue、ログの `merge_method` |
 | 7 | `risk/medium` の Pull Request は、Maintainer が承認するまで merge されず、merge は先頭のコミットへの Maintainer の承認のあとである | Pull Request、レビューの時刻 |
-| 8 | Pull Request ごとに、cumin-core の App のフォローアップノートが目印付きで1つあり、受け入れの確認より前に書かれている。ノートにあるのは `Follow-up` の1行だけで、CLI の署名は入っていない | 要求Issueのコメント |
+| 8 | Pull Request ごとに、cumin-core の App のフォローアップノートが目印付きで1つあり、受け入れの確認より前に書かれている。見出し「From the pull request description」の下にあるのは、IDの見出しと `Follow-up` の1行だけで、CLI の署名は入っていない | 要求Issueのコメント |
 | 8a | 分割の全体像、レビューの本文、受け入れの確認が、テンプレートの `###` の見出しを持っている | コメント、レビュー |
 | 9 | `## Acceptance check` で始まる Planner の App のコメントが1つあり、最後の実装Issueが閉じたあとに書かれている。要求Issueが `awaiting-acceptance` に移ったのは、そのあとである | 要求Issueのコメント、イベント |
 | 10 | cumin のログに、Issue ごとの動作の行がこの順にある | `~/.local/state/cumin/cumin.log` の、テストの開始よりあとの行 |
