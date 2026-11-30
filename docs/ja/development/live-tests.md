@@ -168,7 +168,7 @@ fixture の workflow は、sandbox の全ての Pull Request で動く。`live-f
 - sandbox に、`cumin/status/ready` の付いた Issue と、sub-issue が全て閉じた `cumin/status/implementing` の要求Issueが、確かめたいものだけある。ほかにあると、そちらにも着手する。
 - sandbox に、同時に進めるIssueの数に数えられるIssueが残っていない。`cumin/status/planning` の要求Issueと、`cumin/status/implementing`、`cumin/status/checking`、`cumin/status/reviewing` の開いている sub-issue である。前の実行が途中で止まって残っていると、上限 (初期値は1) が埋まり、着手しない。閉じるか、ラベルを外す。
 
-止めるときは SIGTERM を送る。動いている Agent の実行が終わるまで待つので、すぐには終わらない。実行を待たずに終わらせたいときは、もう一度 SIGTERM を送らずに、動いている role の実行の時間の上限 (`roles.implementer.time_limit` や `roles.planner.time_limit`) を短くした設定で動かし直す。
+止めるときは SIGTERM を送る。cumin は、動いている Agent も止めて、すぐに終わる。
 
 ## 実機の場面 Impl-1
 
@@ -561,7 +561,7 @@ Reviewer が1ラウンド目に `REQUEST_CHANGES` を出し、cumin が Implemen
 ### 実行
 
 5. `./cumin run --config <設定ファイル>` を起動し、実装Issueに `cumin/status/ready` を付ける。
-6. `wait for the checks: verified the pull request` が出たら、すぐに SIGTERM で止める。必須のcheckが通る前に止めれば、「request the review」はまだ起きていない。ログの行を1秒ごとに見て SIGTERM を送る小さなループを使うと、確実に間に合う。GitHub が紐づけを作らないときは、その前に場面 Review-1 の「GitHub が紐づけを作らないとき」の手順が入る。止める前に `request the review: the pull request is ready for review` が出てしまったら、その回の結果は使わない。SIGTERM で cumin を止めてから、後片付けをしてやり直す。
+6. `wait for the checks: verified the pull request` が出たら、すぐに SIGTERM で止める。必須のcheckが通る前に止めれば、「request the review」はまだ起きていない。ログの行を1秒ごとに見て SIGTERM を送る小さなループを使うと、確実に間に合う。GitHub が紐づけを作らないときは、その前に場面 Review-1 の「GitHub が紐づけを作らないとき」の手順が入る。止める前に `request the review: the pull request is ready for review` が出てしまったら、その回の結果は使わない。SIGTERM で cumin を止めてから、後片付けをして手順1からやり直す。
 7. Pull Request のブランチの `live/review-2.md` の最後に、次の2行を足すコミットを1つ作って push する。完了条件を破るのは1行目だけである。
    - 120文字を超える英語の1行。80文字の完了条件を破り、修正を求める指摘になる。
    - `This scenario checks the review. It checks the review.` の1行。同じことを2回書いているので、まとめる提案を誘う。
@@ -579,9 +579,9 @@ Reviewer が1ラウンド目に `REQUEST_CHANGES` を出し、cumin が Implemen
    | `request the review: requested the review` | `round` が2、`resumed` が `true` |
    | `ask for the merge decision: the Reviewer approved the head commit` | 2ラウンド目で承認された |
 
-   `request a review fix: the Reviewer requested changes; the issue goes back to the Implementer` が出たら、Reviewer の1つめのレビューのコメントを見る。`(non-blocking)` のコメントが1つもなければ、提案の行 (下の表の3、6、7) を確かめられないので、その回の結果は使わない。SIGTERM で cumin を止めてから、後片付けをしてやり直す。
+   `request a review fix: the Reviewer requested changes; the issue goes back to the Implementer` が出たら、Reviewer の1つめのレビューのコメントを見る。`(non-blocking)` のコメントが1つもなければ、提案の行 (下の表の3、6、7) を確かめられないので、その回の結果は使わない。SIGTERM で cumin を止めてから、後片付けをして手順1からやり直す。
 
-   2ラウンド目のレビューが `REQUEST_CHANGES` で、その理由が行12の範囲で新しく付いたコメントだけなら、その回の結果は使わない。SIGTERM で cumin を止めてから、後片付けをしてやり直す。ほかの理由なら、失敗と記録する。
+   同じログの行が `round` 2で出たら、すぐに SIGTERM で cumin を止める。行12の範囲の新しいコメントが1つ以上あり、行11と行13のほかに失敗した行がなければ、その回の結果は使わず、後片付けをして手順1からやり直す。それ以外は、失敗と記録する。
 
 10. `ask for the merge decision: the Reviewer approved the head commit` のあと、もう1回定期確認が回ったら、SIGTERM で止める。
 
