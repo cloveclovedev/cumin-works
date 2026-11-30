@@ -10,8 +10,8 @@ cuminは、Hostのユーザアカウントで常駐し、自分からGitHubを�
 
 図の元ファイル: [overview.puml](overview.puml)
 
-- 設定: Operatorが書く。秘密の値は含めない。
-- 秘密の値: macOSのKeychainに置く
+- 設定: Operatorが書く。シークレットは含めない。
+- シークレット: macOSのKeychainに置く
 - cuminがローカルに持つ情報: cuminが書く。失っても作業を失わない（[定期確認](../poll/index.md)の`CWK-POLL-003`）。
 - モニターファイル: cuminが書き、cuminを外から見る道具が読む
 
@@ -29,7 +29,7 @@ cuminは、HostのユーザアカウントのlaunchdのLaunchAgentとして常�
 
 #### `CWK-HOST-002` ログ
 
-cuminは、ログをJSONの構造化ログとして標準出力に出す。秘密の値（token、秘密鍵、webhookのアドレス）は、どのレベルのログにも出さない。
+cuminは、ログをJSONの構造化ログとして標準出力に出す。シークレット（token、秘密鍵、webhookのアドレス）は、どのレベルのログにも出さない。
 
 - 検証: `test` GitHub mockとCLI mockでテスト
 
@@ -248,9 +248,9 @@ Operatorは、リリースのバイナリ（[リリース](../release/index.md)�
 
 ---
 
-### 秘密の値と外から見るためのファイル
+### シークレットと外から見るためのファイル
 
-#### `CWK-HOST-012` 秘密の値
+#### `CWK-HOST-012` シークレット
 
 GitHub Appの秘密鍵と、通知のwebhookのアドレスは、HostのmacOSのKeychainに置く。設定ファイルとリポジトリには書かない。cuminは起動のときに読み、メモリにだけ持ち、ローカルに持つ情報にもログにも書かない。
 
