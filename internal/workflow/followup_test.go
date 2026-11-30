@@ -342,14 +342,31 @@ func TestFollowUpNote_FollowsTheTemplate(t *testing.T) {
 	if strings.Contains(note, "**") {
 		t.Error("the note uses bold text")
 	}
-	nothing := workflow.FollowUpNote(workflow.SubIssue{Number: 10, Title: "Title"}, workflow.MergedPullRequest{Number: 21, Merged: true}, "r[bot]", "i[bot]", nil)
-	for _, field := range []string{"## Follow-up from #", "\nNothing is left.\n", "<!-- cumin:follow-up-note issue="} {
-		if !strings.Contains(template, field) {
-			t.Errorf("the template has no %q", field)
-		}
-		if !strings.Contains(nothing, field) {
-			t.Errorf("the note of a pull request with nothing left has no %q:\n%s", field, nothing)
-		}
+}
+
+// The note of a pull request that leaves nothing follows the block "Template:
+// nothing is left" of templates/follow-up-note.md. The test reads that block
+// alone, because the block above it has the same heading and marker line.
+func TestFollowUpNote_NothingLeftFollowsItsTemplateBlock(t *testing.T) {
+	t.Parallel()
+	template, err := templates.Read("follow-up-note.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, block, found := strings.Cut(template, "## Template: nothing is left\n\n```markdown\n")
+	block, _, closed := strings.Cut(block, "```")
+	if !found || !closed {
+		t.Fatalf("the template has no block \"Template: nothing is left\":\n%s", template)
+	}
+	want := strings.NewReplacer(
+		"<pull request>", "21",
+		"<implementation issue title>", "Title",
+		"<implementation issue>", "10",
+		"<the pull requests of the issue that need a note, comma-separated>", "21,22",
+	).Replace(block)
+	note := workflow.FollowUpNote(workflow.SubIssue{Number: 10, Title: "Title"}, workflow.MergedPullRequest{Number: 21, Merged: true}, "r[bot]", "i[bot]", []int{21, 22})
+	if note != want {
+		t.Errorf("the note:\n%s\nwant the block of the template:\n%s", note, want)
 	}
 }
 
@@ -805,6 +822,36 @@ func TestANoteThatFailsHalfwayIsWrittenAtTheNextPoll(t *testing.T) {
 	for i, pr := range []string{"#21", "#22"} {
 		if !strings.HasPrefix(notes[i].Body, "## Follow-up from "+pr) || !strings.Contains(notes[i].Body, "notes=21,22 -->") {
 			t.Errorf("note %d:\n%s", i, notes[i].Body)
+		}
+	}
+}
+
+// CWK-MERGE-016 and CWK-MERGE-018: two merged pull requests close the same
+// sub-issue, and one leaves nothing. Each gets one note, and each marker
+// names both, so a later poll adds no note.
+func TestTwoPullRequestsOfWhichOneLeavesNothingGetOneNoteEach(t *testing.T) {
+	sc := newFollowUpScene(t, followUpBody, nil)
+	sc.fake.AddPullRequest(sc.repo, &githubtest.PullRequest{
+		Number: 22, Closed: true, Merged: true, Closes: []int{10}, Body: "## Follow-up\nNone\n",
+	})
+	service := sc.service()
+	for poll := 1; poll <= 2; poll++ {
+		sc.pollAndWait(t, service)
+		notes := followUpNotes(sc)
+		if len(notes) != 2 {
+			t.Fatalf("%d follow-up notes after poll %d, want 2", len(notes), poll)
+		}
+		for i, want := range []struct {
+			pr      string
+			nothing bool
+		}{{"21", false}, {"22", true}} {
+			body := notes[i].Body
+			if !strings.HasPrefix(body, "## Follow-up from #"+want.pr+" ") || !strings.HasSuffix(body, " pull-request="+want.pr+" notes=21,22 -->\n") {
+				t.Errorf("note %d after poll %d, want a note of #%s with notes=21,22:\n%s", i, poll, want.pr, body)
+			}
+			if got := strings.Contains(body, "\nNothing is left.\n"); got != want.nothing {
+				t.Errorf("note %d after poll %d: \"Nothing is left.\" = %t, want %t:\n%s", i, poll, got, want.nothing, body)
+			}
 		}
 	}
 }
