@@ -277,34 +277,56 @@ func UnfixedSuggestions(threads []ReviewThread, reviewer, implementer string) []
 	return unfixed
 }
 
+// reviewHeading matches a Markdown heading of any level in a review body.
+var reviewHeading = regexp.MustCompile(`^#{1,6}([ \t]|$)`)
+
 // PreExistingProblems returns the pre-existing problems that the Reviewer
 // App (reviewer, "<slug>[bot]") wrote in the bodies of its reviews, under
-// "### Pre-existing problems" (templates/review.md), one line for each, in
-// the order of the reviews and without the "- " of the bullet. The section
-// ends at the next heading, or at a line that is only "---". The same text
-// in two reviews is one problem.
+// "### Pre-existing problems" (templates/review.md), in the order of the
+// reviews and without the "- " of the bullet. A line that starts with "- "
+// starts a problem, and the indented lines that follow belong to it. The
+// section ends at the next heading of any level, or at a line that is only
+// "---". The same text in two reviews is one problem.
 func PreExistingProblems(reviews []ReviewBody, reviewer string) []string {
 	var problems []string
 	for _, review := range reviews {
 		if reviewer == "" || review.Author != reviewer {
 			continue
 		}
+		var current []string
+		flush := func() {
+			problem := strings.TrimSpace(strings.Join(current, "\n"))
+			current = nil
+			if problem == "" || strings.EqualFold(strings.TrimSuffix(problem, "."), "None") || slices.Contains(problems, problem) {
+				return
+			}
+			problems = append(problems, problem)
+		}
 		in := false
 		for _, line := range strings.Split(review.Body, "\n") {
 			line = strings.TrimRight(line, " \t\r")
-			if line == "---" || strings.HasPrefix(line, "## ") || strings.HasPrefix(line, "### ") {
+			if line == "---" || reviewHeading.MatchString(line) {
+				flush()
 				in = line == "### Pre-existing problems"
 				continue
 			}
-			bullet, ok := strings.CutPrefix(line, "- ")
-			problem := strings.TrimSpace(bullet)
-			if !in || !ok || problem == "" || strings.EqualFold(strings.TrimSuffix(problem, "."), "None") {
+			if !in || line == "" {
 				continue
 			}
-			if !slices.Contains(problems, problem) {
-				problems = append(problems, problem)
+			bullet, starts := strings.CutPrefix(line, "- ")
+			switch {
+			case starts:
+				flush()
+				current = []string{bullet}
+			case strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t"):
+				if current != nil {
+					current = append(current, line)
+				}
+			default:
+				flush()
 			}
 		}
+		flush()
 	}
 	return problems
 }

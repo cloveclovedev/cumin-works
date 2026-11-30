@@ -378,7 +378,7 @@ func TestFollowUpNote_AnEmptyPartSaysNone(t *testing.T) {
 // account is not read.
 func TestPreExistingProblemsAreItemsAfterTheSuggestions(t *testing.T) {
 	first := "Result: Changes requested (round 1 of 5)\r\n\r\n### Acceptance criteria\r\n- None\r\n\r\n### Pre-existing problems\r\n" +
-		"- issue (pre-existing): `lib/api.dart:7` The error is lost.\r\n- todo (pre-existing): `lib/api.dart:9` No test covers the timeout.\r\n"
+		"- issue (pre-existing): `lib/api.dart:7` The error is lost.\r\n- todo (pre-existing): `lib/api.dart:9` No test covers the timeout,\r\n  which is 30 seconds.\r\n"
 	threads := []githubtest.ReviewThread{{Path: "lib/login.dart", Line: 12, Comments: []githubtest.ReviewComment{
 		reviewComment("suggestion (non-blocking): Move the validation.", "https://example.test/c1"),
 	}}}
@@ -397,7 +397,7 @@ func TestPreExistingProblemsAreItemsAfterTheSuggestions(t *testing.T) {
 	want := "- F21-2: `lib/login.dart:12` — suggestion (non-blocking): Move the validation. (https://example.test/c1)\n\n" +
 		"### Pre-existing problems\n" +
 		"- F21-3: issue (pre-existing): `lib/api.dart:7` The error is lost.\n" +
-		"- F21-4: todo (pre-existing): `lib/api.dart:9` No test covers the timeout.\n\n" +
+		"- F21-4: todo (pre-existing): `lib/api.dart:9` No test covers the timeout,\n  which is 30 seconds.\n\n" +
 		"To do any of this work"
 	if !strings.Contains(notes[0].Body, want) {
 		t.Errorf("the note:\n%s\nwant the part:\n%s", notes[0].Body, want)
@@ -432,8 +432,13 @@ func TestPreExistingProblems(t *testing.T) {
 		{"None", "### Pre-existing problems\nNone", nil},
 		{"None as a bullet", "### Pre-existing problems\n- None.", nil},
 		{"the next heading ends the section", "### Pre-existing problems\n- One.\n\n### Other\n- No.", []string{"One."}},
+		{"a heading of level 1 ends the section", "### Pre-existing problems\n- One.\n# Other\n- No.", []string{"One."}},
+		{"a heading of level 4 ends the section", "### Pre-existing problems\nNone\n#### Long checks\n- Ran 10 of 50.", nil},
+		{"a line that starts with # and a number is no heading", "### Pre-existing problems\n#12 is open.\n- One.", []string{"One."}},
 		{"a rule ends the section", "### Pre-existing problems\n- One.\n\n---\n- No.", []string{"One."}},
-		{"a line that starts no bullet is no item", "### Pre-existing problems\n- One.\nNo.\n  - No.\n- Two.", []string{"One.", "Two."}},
+		{"an indented line belongs to the item above", "### Pre-existing problems\r\n- One,\r\n  continued.\r\n  - Nested.\r\n- Two.", []string{"One,\n  continued.\n  - Nested.", "Two."}},
+		{"a line without an indent ends the item", "### Pre-existing problems\n- One.\nNo.\n  No.\n- Two.", []string{"One.", "Two."}},
+		{"a bullet in another form is an item", "### Pre-existing problems\n- The error is lost.", []string{"The error is lost."}},
 		{"the same text twice", "### Pre-existing problems\n- One.\n- One. ", []string{"One."}},
 	}
 	for _, tt := range tests {
