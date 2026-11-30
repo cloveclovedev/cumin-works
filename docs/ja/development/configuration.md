@@ -8,7 +8,7 @@ Hostの設定ファイルと、対象のリポジトリの設定ファイルに�
 
 - 既定の場所は `~/.config/cumin/config.toml` である。
 - `cumin run --config <path>` で、別のファイルを指定できる。
-- 秘密の値 (GitHub Appの秘密鍵、Discordのwebhookのアドレス) は、このファイルに書かない。
+- シークレット (GitHub Appの秘密鍵、Discordのwebhookのアドレス) は、このファイルに書かない。
 
 ## 読み込みの決まり
 

@@ -47,7 +47,7 @@
 
 ### Keychainの項目
 
-秘密の値は、macOS の Keychain の generic password に置く。
+シークレットは、macOS の Keychain の generic password に置く。
 
 | 値 | service | account |
 |---|---|---|
