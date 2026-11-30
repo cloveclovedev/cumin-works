@@ -828,7 +828,7 @@ func TestANoteThatFailsHalfwayIsWrittenAtTheNextPoll(t *testing.T) {
 
 // CWK-MERGE-016 and CWK-MERGE-018: two merged pull requests close the same
 // sub-issue, and one leaves nothing. Each gets one note, and each marker
-// names both, so a later poll adds no note.
+// names both, so a later poll reads no pull request again and adds no note.
 func TestTwoPullRequestsOfWhichOneLeavesNothingGetOneNoteEach(t *testing.T) {
 	sc := newFollowUpScene(t, followUpBody, nil)
 	sc.fake.AddPullRequest(sc.repo, &githubtest.PullRequest{
@@ -852,6 +852,11 @@ func TestTwoPullRequestsOfWhichOneLeavesNothingGetOneNoteEach(t *testing.T) {
 			if got := strings.Contains(body, "\nNothing is left.\n"); got != want.nothing {
 				t.Errorf("note %d after poll %d: \"Nothing is left.\" = %t, want %t:\n%s", i, poll, got, want.nothing, body)
 			}
+		}
+		// One read of the linked pull requests, and one of each of #21
+		// and #22, in the first poll.
+		if n := closerReads(t, sc); n != 3 {
+			t.Errorf("%d reads of pull requests after poll %d, want 3", n, poll)
 		}
 	}
 }

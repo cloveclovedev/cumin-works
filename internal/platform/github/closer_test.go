@@ -48,6 +48,7 @@ func TestReadPullRequestNote_ReadsTheBodiesOfAllReviews(t *testing.T) {
 		t.Errorf("%d threads and the description %q, want 1 thread and the description", len(pr.Threads), pr.Body)
 	}
 	var firstPages []bool
+	var query string
 	for _, r := range fake.Requests() {
 		var body struct {
 			Query     string `json:"query"`
@@ -59,13 +60,14 @@ func TestReadPullRequestNote_ReadsTheBodiesOfAllReviews(t *testing.T) {
 			t.Fatal(err)
 		}
 		firstPages = append(firstPages, body.Variables.FirstPage)
-		for _, field := range []string{"body", "reviewThreads(first: $threads)"} {
-			if want := "\n      " + field + " @include(if: $firstPage)"; !strings.Contains(body.Query, want) {
-				t.Errorf("the query has no %q:\n%s", want, body.Query)
-			}
-		}
+		query = strings.Join(strings.Fields(body.Query), " ")
 	}
 	if !slices.Equal(firstPages, []bool{true, false, false}) {
 		t.Errorf("firstPage of the requests = %v, want true, false, false", firstPages)
+	}
+	for _, want := range []string{"merged body @include(if: $firstPage)", "reviewThreads(first: $threads) @include(if: $firstPage)"} {
+		if !strings.Contains(query, want) {
+			t.Errorf("the query of the last page has no %q:\n%s", want, query)
+		}
 	}
 }
