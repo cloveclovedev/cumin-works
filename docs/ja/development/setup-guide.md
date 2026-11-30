@@ -147,7 +147,7 @@ cumin の側で分かっていることは3つある。
 
 手順:
 
-1. cumin を止める。launchd で動かしているときは `launchctl kill SIGTERM gui/$(id -u)/dev.cloveclove.cumin`。動いている依頼が終わるまで待つ。
+1. cumin を止める。launchd で動かしているときは `launchctl kill SIGTERM gui/$(id -u)/dev.cloveclove.cumin`。cumin は、動いている Agent も止めて、すぐに終わる。
 2. GitHub の画面で App の名前を変える (上の3つの手順)。
 3. App の設定ページの "Public link" を見て、slug が新しい名前になったかを確かめる。変わっていなければ、slug は古いままで、`<slug>[bot]` も古いままである。
 4. roleの名前が変わったときは、Host の設定ファイルのキーも変える。`[roles.<古いrole>]` を `[roles.<新しいrole>]` に、`[github_apps.<Organization>]` の `<古いrole> = "<Client ID>"` を `<新しいrole> = "<Client ID>"` にする。Client ID の値は変えない。
