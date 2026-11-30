@@ -551,7 +551,7 @@ Reviewer が1ラウンド目に `REQUEST_CHANGES` を出し、cumin が Implemen
 
 1. 場面 Review-1 の手順1〜3と同じ。場面 Review-1 の実装Issueが閉じていることを確かめる。
 2. sandbox に要求Issueを1つ作り、`cumin/type/requirement` だけを付ける。
-3. その sub-issue として実装Issueを1つ作り、`risk/low` を付ける。題は `Describe the live scenario Review-2` とし、本文の完了条件に次の2つを書く。
+3. その sub-issue として実装Issueを1つ作り、`risk/medium` を付ける。題は `Describe the live scenario Review-2` とし、本文の完了条件に次の2つを書く。
    - `live/review-2.md` を作り、場面 Review-2 が何を確かめるかを英語で2文以上で書く。
    - `live/review-2.md` のどの行も80文字以内である。
 
@@ -581,7 +581,7 @@ Reviewer が1ラウンド目に `REQUEST_CHANGES` を出し、cumin が Implemen
 
    `request a review fix: the Reviewer requested changes; the issue goes back to the Implementer` が出たら、Reviewer の1つめのレビューのコメントを見る。`(non-blocking)` のコメントが1つもなければ、提案の行 (下の表の3、6、7) を確かめられないので、その回の結果は使わない。SIGTERM で cumin を止めてから、後片付けをして手順1からやり直す。
 
-   同じログの行が `round` 2で出たら、すぐに SIGTERM で cumin を止める。行12の範囲の新しいコメントが1つ以上あり、行11と行13のほかに失敗した行がなければ、その回の結果は使わず、後片付けをして手順1からやり直す。それ以外は、失敗と記録する。
+   同じログの行が `round` 2で出たら、すぐに SIGTERM で cumin を止める。行12の範囲の新しいコメントが1つ以上あり、行1、行8、行11、行13のほかに失敗した行がなければ、その回の結果は使わず、後片付けをして手順1からやり直す。それ以外は、失敗と記録する。
 
 10. `ask for the merge decision: the Reviewer approved the head commit` のあと、もう1回定期確認が回ったら、SIGTERM で止める。
 
@@ -591,7 +591,7 @@ Reviewer が1ラウンド目に `REQUEST_CHANGES` を出し、cumin が Implemen
 
 | # | 確かめること | 見る場所 | 示す要件 |
 |---|---|---|---|
-| 1 | 実装Issueのラベルが `ready`、`implementing`、`checking`、`reviewing`、`implementing`、`checking`、`reviewing` の順に移った | Issue のイベント | `CWK-REVIEW-001`、`CWK-REVIEW-005` |
+| 1 | 実装Issueのラベルが `ready`、`implementing`、`checking`、`reviewing`、`implementing`、`checking`、`reviewing`、`awaiting-merge-decision` の順に移った | Issue のイベント | `CWK-REVIEW-001`、`CWK-REVIEW-005` |
 | 2 | Reviewer の1つめのレビューが、手順7のコミットに対する `CHANGES_REQUESTED` である。80文字の完了条件を `(blocking)` の指摘にし、`Why` と `Fix` がある | `gh api repos/<owner>/<repo>/pulls/<番号>/reviews` と、そのレビューのコメント | `CWK-REVIEW-011`、`CWK-REVIEW-012` |
 | 3 | Reviewer の1つめのレビューに、提案 `(non-blocking)` が1つ以上ある。どのコメントも、ラベルが1つ、`(blocking)` か `(non-blocking)` が1つである。提案は、修正が必要な理由のどれにも当たらないが、直したほうがよいものである | そのレビューのコメント | `CWK-REVIEW-012` |
 | 4 | Implementer の修正が、手順7の行を直すコミットとして同じブランチに積まれた。新しい Pull Request はない | Pull Request のコミット | `CWK-REVIEW-005` |
