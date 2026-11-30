@@ -93,8 +93,8 @@ GitHubに残す文章は、平易な英語で書く。読み手は、英語を�
 
 ### フォローアップノート
 
-- Implementerが`Follow-up`に書いた範囲の外の作業と、対応されなかった`(non-blocking)`の指摘は、mergeされるとPull Requestの中に埋もれる。cuminがこれを、フォローアップノートとして要求Issueに転記する。
-- cuminはAIの判断を使わない。機械的に拾えるのは、指摘に必ず`(blocking)`か`(non-blocking)`が付き、返答が`Fixed`などの決まった言葉で始まるからである。テンプレートの形式は、このためにも守らせる。
+- Implementerが`Follow-up`に書いた範囲の外の作業、対応されなかった`(non-blocking)`の指摘、Reviewerがレビューの本文に書いた元からある問題は、mergeされるとPull Requestの中に埋もれる。cuminがこれを、フォローアップノートとして要求Issueに転記する。
+- cuminはAIの判断を使わない。機械的に拾えるのは、指摘に必ず`(blocking)`か`(non-blocking)`が付き、返答が`Fixed`などの決まった言葉で始まり、元からある問題は決まった見出しの下に1行ずつ書かれるからである。テンプレートの形式は、このためにも守らせる。
 - フォローアップノートは記録であり、Issueにはしない。Maintainerがやりたいものを新しい要求Issueに書けば、通常のフローで実装Issueになる。
 
 ## 長さと図

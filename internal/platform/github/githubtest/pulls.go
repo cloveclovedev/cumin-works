@@ -87,6 +87,7 @@ type Review struct {
 	// SubmittedAt is zero for a pending review, which answers null.
 	SubmittedAt time.Time
 	URL         string
+	Body        string
 }
 
 // CloseIssuesOnMerge makes a merge close the issues that the pull request
@@ -265,7 +266,7 @@ func (f *Fake) serveCreateReview(w http.ResponseWriter, body []byte, owner, name
 		commit = pr.HeadCommit
 	}
 	f.lastCommentID++
-	review := Review{Author: f.app.Slug, AuthorIsBot: true, State: state, Commit: commit,
+	review := Review{Author: f.app.Slug, AuthorIsBot: true, State: state, Commit: commit, Body: request.Body,
 		URL: fmt.Sprintf("https://github.com/%s/%s/pull/%d#pullrequestreview-%d", repo.Owner, repo.Name, number, f.lastCommentID)}
 	if state != "PENDING" {
 		// Each review is later than the one before, even within the same

@@ -153,6 +153,7 @@ func TestANoteInTheFixedFormOnceAcrossRestarts(t *testing.T) {
 		"### Suggestions that are not fixed\n" +
 		"- F21-2: `lib/login.dart:12` — suggestion (non-blocking): Move the validation into its own function. (https://example.test/c1)\n" +
 		"- F21-3: `lib/login.dart:40` — praise (non-blocking): Clear tests. (https://example.test/c3)\n\n" +
+		"### Pre-existing problems\nNone\n\n" +
 		"To do any of this work: write a new requirement issue that names the items. This list is only a record.\n\n" +
 		"<!-- cumin:follow-up-note issue=10 pull-request=21 notes=21 -->\n"
 	if notes[0].Body != want {
@@ -320,9 +321,9 @@ func TestFollowUpNote_FollowsTheTemplate(t *testing.T) {
 	}
 	pr := workflow.MergedPullRequest{Number: 21, Merged: true, Body: followUpBody, Threads: []workflow.ReviewThread{
 		{Path: "a.go", Line: 3, Comments: []workflow.ReviewComment{{Author: "r[bot]", Body: "todo (non-blocking): Add a test.", URL: "https://example.test/c"}}},
-	}}
+	}, Reviews: []workflow.ReviewBody{{Author: "r[bot]", Body: "### Pre-existing problems\n- issue (pre-existing): `b.go:7` The error is lost."}}}
 	note := workflow.FollowUpNote(workflow.SubIssue{Number: 10, Title: "Title"}, pr, "r[bot]", "i[bot]", nil)
-	fields := []string{"## Follow-up from #", "### From the pull request description", "#### F", "### Suggestions that are not fixed", "- F", ": `", "To do any of this work: write a new requirement issue that names the items. This list is only a record.", "<!-- cumin:follow-up-note issue="}
+	fields := []string{"## Follow-up from #", "### From the pull request description", "#### F", "### Suggestions that are not fixed", "- F", ": `", "### Pre-existing problems", " (pre-existing): `", "To do any of this work: write a new requirement issue that names the items. This list is only a record.", "<!-- cumin:follow-up-note issue="}
 	at := -1
 	for _, field := range fields {
 		if !strings.Contains(template, field) {
@@ -368,6 +369,81 @@ func TestFollowUpNote_AnEmptyPartSaysNone(t *testing.T) {
 	// A thread without a line names the file only.
 	if !strings.Contains(onlyComments, "- F21-1: `a.go` — todo (non-blocking): Add a test. (u)") {
 		t.Errorf("a comment without a line:\n%s", onlyComments)
+	}
+}
+
+// CWK-MERGE-017 and CWK-REVIEW-013: each pre-existing problem of a review of
+// the Reviewer App is one item, with the next IDs after the suggestions. The
+// same text in a later review is the same item, and a review of another
+// account is not read.
+func TestPreExistingProblemsAreItemsAfterTheSuggestions(t *testing.T) {
+	first := "Result: Changes requested (round 1 of 5)\r\n\r\n### Acceptance criteria\r\n- None\r\n\r\n### Pre-existing problems\r\n" +
+		"- issue (pre-existing): `lib/api.dart:7` The error is lost.\r\n- todo (pre-existing): `lib/api.dart:9` No test covers the timeout.\r\n"
+	threads := []githubtest.ReviewThread{{Path: "lib/login.dart", Line: 12, Comments: []githubtest.ReviewComment{
+		reviewComment("suggestion (non-blocking): Move the validation.", "https://example.test/c1"),
+	}}}
+	sc := newFollowUpScene(t, followUpBody, threads)
+	sc.repo.PullRequests[21].Reviews = []githubtest.Review{
+		{Author: "octocat", State: "COMMENTED", Body: "### Pre-existing problems\n- issue (pre-existing): `a.dart:1` Of another account."},
+		{Author: reviewerSlug, AuthorIsBot: true, State: "CHANGES_REQUESTED", Body: first},
+		{Author: reviewerSlug, AuthorIsBot: true, State: "APPROVED", Body: "### Pre-existing problems\n- issue (pre-existing): `lib/api.dart:7` The error is lost."},
+	}
+	sc.pollAndWait(t, sc.service())
+
+	notes := followUpNotes(sc)
+	if len(notes) != 1 {
+		t.Fatalf("%d follow-up notes, want 1", len(notes))
+	}
+	want := "- F21-2: `lib/login.dart:12` — suggestion (non-blocking): Move the validation. (https://example.test/c1)\n\n" +
+		"### Pre-existing problems\n" +
+		"- F21-3: issue (pre-existing): `lib/api.dart:7` The error is lost.\n" +
+		"- F21-4: todo (pre-existing): `lib/api.dart:9` No test covers the timeout.\n\n" +
+		"To do any of this work"
+	if !strings.Contains(notes[0].Body, want) {
+		t.Errorf("the note:\n%s\nwant the part:\n%s", notes[0].Body, want)
+	}
+}
+
+// CWK-MERGE-017: a pull request with only a pre-existing problem gets a note
+// with that item.
+func TestOnlyAPreExistingProblemGivesANoteWithThatItem(t *testing.T) {
+	sc := newFollowUpScene(t, "## Follow-up\nNone\n", nil)
+	sc.repo.PullRequests[21].Reviews = []githubtest.Review{{Author: reviewerSlug, AuthorIsBot: true, State: "APPROVED",
+		Body: "### Pre-existing problems\n- issue (pre-existing): `lib/api.dart:7` The error is lost.\n"}}
+	sc.pollAndWait(t, sc.service())
+
+	notes := followUpNotes(sc)
+	want := "### From the pull request description\nNone\n\n### Suggestions that are not fixed\nNone\n\n" +
+		"### Pre-existing problems\n- F21-1: issue (pre-existing): `lib/api.dart:7` The error is lost.\n"
+	if len(notes) != 1 || !strings.Contains(notes[0].Body, want) {
+		t.Errorf("the notes: %v\nwant one with the part:\n%s", notes, want)
+	}
+}
+
+// The section of the pre-existing problems in the body of a review, in the
+// form of templates/review.md.
+func TestPreExistingProblems(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, body string
+		want       []string
+	}{
+		{"no section", "Result: Approved (round 1 of 5)\n- One.", nil},
+		{"None", "### Pre-existing problems\nNone", nil},
+		{"None as a bullet", "### Pre-existing problems\n- None.", nil},
+		{"the next heading ends the section", "### Pre-existing problems\n- One.\n\n### Other\n- No.", []string{"One."}},
+		{"a rule ends the section", "### Pre-existing problems\n- One.\n\n---\n- No.", []string{"One."}},
+		{"a line that starts no bullet is no item", "### Pre-existing problems\n- One.\nNo.\n  - No.\n- Two.", []string{"One.", "Two."}},
+		{"the same text twice", "### Pre-existing problems\n- One.\n- One. ", []string{"One."}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			reviews := []workflow.ReviewBody{{Author: "r[bot]", Body: tt.body}}
+			if got := workflow.PreExistingProblems(reviews, "r[bot]"); !slices.Equal(got, tt.want) {
+				t.Errorf("PreExistingProblems = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }
 

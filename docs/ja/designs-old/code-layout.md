@@ -61,7 +61,7 @@
 | | `issuecomments.go` | IssueかPull Requestの最新のコメントの読み取り (受け入れの確認のコメント、原因の説明のコメントを探す) |
 | | `labeltimes.go` | 要求Issueとsub-issueに、ラベルが付いた時刻の読み取り (「mark the requirement as in work」: sub-issueに `cumin/status/ready` が付いたか) |
 | | `labelactor.go` | Issueにラベルを付けたアカウントの読み取り。答えるイベントの決まりは `labeltimes.go` の `puttingLabelEvents` にある。Issueにイベントがなければsub-issueから読む (「request the split」と「request the implementation」のMaintainerのreadyの確認、起動の依頼の事実: Issue Ownerのログイン名) |
-| | `closer.go` | Issueに結び付いたPull Requestの一覧と、1つのPull Requestの説明とレビューのスレッドの読み取り (「write the follow-up note」) |
+| | `closer.go` | Issueに結び付いたPull Requestの一覧と、1つのPull Requestの説明、レビューのスレッド、レビューの本文の読み取り (「write the follow-up note」) |
 | | `snapshot.go` | 定期確認の読み取り (`Read...`) と、その結果の型。既定のブランチの `.cumin/` のファイルも読む。実行終了のあとに1つのIssueだけを読む読み取りも持つ |
 | | `snapshotquery.go` | `snapshot.go` が送るGraphQLの問い合わせの文と、応答のノードの型。ノードを結果の型に変える。1つのIssueだけを読む問い合わせも、同じ項目で持つ |
 | | `checks.go` | 必須のcheckの一覧の読み取り (`rules/branches`) |

@@ -149,7 +149,7 @@ func (f *Fake) serveGraphQL(w http.ResponseWriter, body []byte) {
 		return
 	}
 	if v.Number != 0 && v.Threads != 0 {
-		f.servePullRequestNote(w, repo, v.Number, v.Threads)
+		f.servePullRequestNote(w, repo, v.Number, v.Threads, v.After)
 		return
 	}
 	if v.Number != 0 && v.Last != 0 {
@@ -356,9 +356,10 @@ func (f *Fake) serveLinked(w http.ResponseWriter, repo *Repository, number, firs
 }
 
 // servePullRequestNote answers the query of one pull request for the
-// follow-up note: the description and the review threads. Official:
-// PullRequest.reviewThreads.
-func (f *Fake) servePullRequestNote(w http.ResponseWriter, repo *Repository, number, threads int) {
+// follow-up note: the description, the review threads, and one page of the
+// reviews. The cursor is the index of the first review of the next page.
+// Official: PullRequest.reviewThreads and PullRequest.reviews.
+func (f *Fake) servePullRequestNote(w http.ResponseWriter, repo *Repository, number, threads int, after *string) {
 	pr, ok := repo.PullRequests[number]
 	if !ok {
 		writeJSON(w, http.StatusOK, map[string]any{
@@ -393,6 +394,13 @@ func (f *Fake) servePullRequestNote(w http.ResponseWriter, repo *Repository, num
 			return thread
 		}),
 	}
+	start := 0
+	if after != nil {
+		start, _ = strconv.Atoi(*after)
+	}
+	reviews := connection(pr.Reviews[start:], threads, reviewNode)
+	reviews["pageInfo"].(map[string]any)["endCursor"] = strconv.Itoa(start + threads)
+	node["reviews"] = reviews
 	writeJSON(w, http.StatusOK, map[string]any{
 		"data": map[string]any{"repository": map[string]any{"pullRequest": node}, "rateLimit": rateLimit(1)},
 	})
@@ -603,7 +611,7 @@ func pullRequestNode(pr *PullRequest, labels, checks, reviews int) map[string]an
 
 // reviewNode is one review as GraphQL returns it.
 func reviewNode(review Review) any {
-	node := map[string]any{"author": nil, "state": review.State, "submittedAt": nil, "url": review.URL, "commit": nil}
+	node := map[string]any{"author": nil, "state": review.State, "submittedAt": nil, "url": review.URL, "commit": nil, "body": review.Body}
 	if review.Author != "" {
 		typeName := "User"
 		if review.AuthorIsBot {

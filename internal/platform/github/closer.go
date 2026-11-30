@@ -7,9 +7,11 @@ import (
 	"strings"
 )
 
-// closerPageSize is the page size of the review threads of a pull request
-// and of the comments of one thread. A connection over it is an error, so
-// that the follow-up note never lists a part of the comments as all of them.
+// closerPageSize is the page size of the review threads of a pull request,
+// of the comments of one thread, and of the reviews. Threads or comments
+// over it are an error, so that the follow-up note never lists a part of
+// the comments as all of them. The reviews are read page by page: GitHub
+// makes a review of each reply in a thread too.
 const closerPageSize = 100
 
 // linkedLimit is the page size of the linked pull requests of one issue.
@@ -37,11 +39,13 @@ const linkedQuery = `query($owner: String!, $name: String!, $number: Int!, $link
 }`
 
 // The query of what the follow-up note copies from one pull request: the
-// description and the review threads. Official, GraphQL schema:
-// PullRequest.reviewThreads and PullRequestReviewThread.comments are
-// connections. Checked by introspection on 2026-09-30; one query cost 1
-// point.
-const pullRequestNoteQuery = `query($owner: String!, $name: String!, $number: Int!, $threads: Int!) {
+// description, the review threads, and the bodies of the reviews. Official,
+// GraphQL schema: PullRequest.reviewThreads and
+// PullRequestReviewThread.comments are connections. Checked by introspection
+// on 2026-09-30; one query cost 1 point. PullRequest.reviews is a connection
+// of PullRequestReview, whose body is a String!. Checked in the public schema
+// on 2026-11-30.
+const pullRequestNoteQuery = `query($owner: String!, $name: String!, $number: Int!, $threads: Int!, $after: String) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       number
@@ -58,6 +62,10 @@ const pullRequestNoteQuery = `query($owner: String!, $name: String!, $number: In
             nodes { body url author { __typename login } }
           }
         }
+      }
+      reviews(first: $threads, after: $after) {
+        pageInfo { hasNextPage endCursor }
+        nodes { body author { __typename login } }
       }
     }
   }
@@ -109,6 +117,16 @@ type ClosingPullRequest struct {
 	// Body is the description of the pull request.
 	Body    string
 	Threads []ReviewThread
+	// Reviews are the reviews of the pull request, in the order of GitHub.
+	Reviews []ReviewBody
+}
+
+// ReviewBody is the body of one review of a pull request.
+type ReviewBody struct {
+	// Author is the login as the REST API shows it: a GitHub App is
+	// "<slug>[bot]". Empty when the author is gone.
+	Author string
+	Body   string
 }
 
 // ReviewThread is one thread of review comments on a line of a pull
@@ -130,26 +148,35 @@ type ReviewComment struct {
 	URL    string
 }
 
-// ReadPullRequestNote reads the description and the review threads of one
-// pull request, as much as the follow-up note needs.
+// ReadPullRequestNote reads the description, the review threads, and the
+// bodies of all reviews of one pull request, as much as the follow-up note
+// needs.
 func (c *AppClient) ReadPullRequestNote(ctx context.Context, token, owner, repo string, number int) (*ClosingPullRequest, RateLimit, error) {
-	variables := map[string]any{"owner": owner, "name": repo, "number": number, "threads": closerPageSize}
-	var resp pullRequestNoteResponse
-	request := map[string]any{"query": pullRequestNoteQuery, "variables": variables}
 	fail := func(err error) (*ClosingPullRequest, RateLimit, error) {
 		return nil, RateLimit{}, fmt.Errorf("github: read pull request %s/%s#%d: %w", owner, repo, number, err)
 	}
-	if err := c.do(ctx, token, http.MethodPost, "/graphql", "/graphql", request, http.StatusOK, &resp); err != nil {
+	var rate RateLimit
+	readPage := func(after *string) (*pullRequestNoteNode, error) {
+		variables := map[string]any{"owner": owner, "name": repo, "number": number, "threads": closerPageSize, "after": after}
+		var resp pullRequestNoteResponse
+		request := map[string]any{"query": pullRequestNoteQuery, "variables": variables}
+		if err := c.do(ctx, token, http.MethodPost, "/graphql", "/graphql", request, http.StatusOK, &resp); err != nil {
+			return nil, err
+		}
+		if len(resp.Errors) > 0 {
+			return nil, graphQLErrors(resp.Errors)
+		}
+		rate.Cost += resp.Data.RateLimit.Cost
+		rate.Remaining = resp.Data.RateLimit.Remaining
+		if resp.Data.Repository == nil || resp.Data.Repository.PullRequest == nil {
+			return nil, fmt.Errorf("the response has no pull request")
+		}
+		return resp.Data.Repository.PullRequest, nil
+	}
+	closer, err := readPage(nil)
+	if err != nil {
 		return fail(err)
 	}
-	if len(resp.Errors) > 0 {
-		return fail(graphQLErrors(resp.Errors))
-	}
-	rate := RateLimit{Cost: resp.Data.RateLimit.Cost, Remaining: resp.Data.RateLimit.Remaining}
-	if resp.Data.Repository == nil || resp.Data.Repository.PullRequest == nil {
-		return fail(fmt.Errorf("the response has no pull request"))
-	}
-	closer := resp.Data.Repository.PullRequest
 	if closer.ReviewThreads.PageInfo.HasNextPage {
 		return fail(fmt.Errorf("more than %d review threads", closerPageSize))
 	}
@@ -174,7 +201,21 @@ func (c *AppClient) ReadPullRequestNote(ctx context.Context, token, owner, repo 
 		}
 		pr.Threads = append(pr.Threads, thread)
 	}
-	return pr, rate, nil
+	for page := closer; ; {
+		for _, n := range page.Reviews.Nodes {
+			review := ReviewBody{Body: n.Body}
+			if n.Author != nil {
+				review.Author = restLogin(n.Author.TypeName, n.Author.Login)
+			}
+			pr.Reviews = append(pr.Reviews, review)
+		}
+		if !page.Reviews.PageInfo.HasNextPage {
+			return pr, rate, nil
+		}
+		if page, err = readPage(&page.Reviews.PageInfo.EndCursor); err != nil {
+			return fail(err)
+		}
+	}
 }
 
 // graphQLErrors joins the messages of a GraphQL response.
@@ -218,34 +259,7 @@ type linkedResponse struct {
 type pullRequestNoteResponse struct {
 	Data struct {
 		Repository *struct {
-			PullRequest *struct {
-				Number        int    `json:"number"`
-				Merged        bool   `json:"merged"`
-				Body          string `json:"body"`
-				ReviewThreads struct {
-					PageInfo struct {
-						HasNextPage bool `json:"hasNextPage"`
-					} `json:"pageInfo"`
-					Nodes []struct {
-						Path         string `json:"path"`
-						Line         *int   `json:"line"`
-						OriginalLine *int   `json:"originalLine"`
-						Comments     struct {
-							PageInfo struct {
-								HasNextPage bool `json:"hasNextPage"`
-							} `json:"pageInfo"`
-							Nodes []struct {
-								Body   string `json:"body"`
-								URL    string `json:"url"`
-								Author *struct {
-									TypeName string `json:"__typename"`
-									Login    string `json:"login"`
-								} `json:"author"`
-							} `json:"nodes"`
-						} `json:"comments"`
-					} `json:"nodes"`
-				} `json:"reviewThreads"`
-			} `json:"pullRequest"`
+			PullRequest *pullRequestNoteNode `json:"pullRequest"`
 		} `json:"repository"`
 		RateLimit struct {
 			Cost      int `json:"cost"`
@@ -255,4 +269,46 @@ type pullRequestNoteResponse struct {
 	Errors []struct {
 		Message string `json:"message"`
 	} `json:"errors"`
+}
+
+type pullRequestNoteNode struct {
+	Number        int    `json:"number"`
+	Merged        bool   `json:"merged"`
+	Body          string `json:"body"`
+	ReviewThreads struct {
+		PageInfo struct {
+			HasNextPage bool `json:"hasNextPage"`
+		} `json:"pageInfo"`
+		Nodes []struct {
+			Path         string `json:"path"`
+			Line         *int   `json:"line"`
+			OriginalLine *int   `json:"originalLine"`
+			Comments     struct {
+				PageInfo struct {
+					HasNextPage bool `json:"hasNextPage"`
+				} `json:"pageInfo"`
+				Nodes []struct {
+					Body   string `json:"body"`
+					URL    string `json:"url"`
+					Author *struct {
+						TypeName string `json:"__typename"`
+						Login    string `json:"login"`
+					} `json:"author"`
+				} `json:"nodes"`
+			} `json:"comments"`
+		} `json:"nodes"`
+	} `json:"reviewThreads"`
+	Reviews struct {
+		PageInfo struct {
+			HasNextPage bool   `json:"hasNextPage"`
+			EndCursor   string `json:"endCursor"`
+		} `json:"pageInfo"`
+		Nodes []struct {
+			Body   string `json:"body"`
+			Author *struct {
+				TypeName string `json:"__typename"`
+				Login    string `json:"login"`
+			} `json:"author"`
+		} `json:"nodes"`
+	} `json:"reviews"`
 }

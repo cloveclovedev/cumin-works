@@ -42,7 +42,7 @@ func (s *Service) writeFollowUpNotes(ctx context.Context, log *slog.Logger, toke
 
 // followUpLogins are the logins that "write the follow-up note" needs:
 // cumin-core knows its own notes, the Reviewer App writes the review
-// comments, and the Implementer App writes the replies that count.
+// comments and the reviews, and the Implementer App writes the replies that count.
 type followUpLogins struct {
 	cumin, reviewer, implementer string
 }
@@ -151,8 +151,8 @@ func (s *Service) writeFollowUpNote(ctx context.Context, log *slog.Logger, token
 	return written, nil
 }
 
-// readPullRequestNote reads the description and the review threads of one
-// pull request.
+// readPullRequestNote reads the description, the review threads, and the
+// bodies of the reviews of one pull request.
 func (s *Service) readPullRequestNote(ctx context.Context, log *slog.Logger, token string, target Target, number int) (MergedPullRequest, error) {
 	read, rate, err := s.GitHub.ReadPullRequestNote(ctx, token, target.Repository.Owner, target.Repository.Name, number)
 	if err != nil {
@@ -168,12 +168,15 @@ func (s *Service) readPullRequestNote(ctx context.Context, log *slog.Logger, tok
 		}
 		pr.Threads = append(pr.Threads, thread)
 	}
+	for _, r := range read.Reviews {
+		pr.Reviews = append(pr.Reviews, ReviewBody{Author: r.Author, Body: r.Body})
+	}
 	return pr, nil
 }
 
 // followUpLogins returns the logins of cumin-core, of the Reviewer App, and
 // of the Implementer App. cumin knows its own notes by the first, the
-// review comments of the Reviewer by the second, and the replies of the
+// review comments and the reviews of the Reviewer by the second, and the replies of the
 // Implementer by the third.
 func (s *Service) followUpLogins(ctx context.Context, log *slog.Logger, target Target) (followUpLogins, bool) {
 	if target.Login == nil || s.Agents == nil {
