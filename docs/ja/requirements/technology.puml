@@ -1,0 +1,38 @@
+@startuml technology
+' cumin-works - the processes on the Host and the services that they call.
+' An arrow points from the caller to what it calls. Nothing calls into cumin.
+' Render: run scripts/render-diagrams.sh at the root of the repository.
+
+title Processes on the Host and the services they call
+skinparam shadowing false
+skinparam componentStyle rectangle
+
+node "Host (macOS)" {
+  [launchd] as launchd
+  [cumin run\none process] as cumin
+  [agent CLI\none process for each request] as agentcli
+  [git] as git
+  [other cumin commands\nstatus, stop, quota, setup] as commands
+  [menu bar app] as menubar
+  database "Keychain" as keychain
+  folder "files of cumin\nstate, monitor file, stop request" as files
+}
+
+cloud "GitHub" as github
+cloud "Discord" as discord
+cloud "model provider" as provider
+
+launchd --> cumin : starts, restarts after a failure
+cumin --> keychain : reads the keys at start
+cumin --> github : polls and writes (GraphQL, REST)
+cumin --> git : clone, fetch, worktree
+cumin --> agentcli : starts, reads its output
+cumin --> discord : webhook
+cumin --> files : writes
+agentcli --> github : git and gh, token of its own App
+agentcli --> provider
+commands --> files : read and write
+commands --> keychain : status reads, setup writes
+commands --> github : status reads, setup registers the Apps
+menubar --> files : reads
+@enduml

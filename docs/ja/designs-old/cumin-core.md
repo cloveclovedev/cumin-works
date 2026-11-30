@@ -4,7 +4,7 @@
 - 要件: [cumin本体の要件](../requirements/cumin-core.md)、[Issueのラベルと状態遷移](../requirements/workflow/issue-states.md)
 - 事実の出どころ: [調査・実測で確定した制約](../evidence/measured-constraints.md) の行の番号 (「実測 N」と書く) か、公式ドキュメントのページの名前で示す。
 
-上の2つの要件を実装するときに、プログラム全体にまたがる設計上の決定を書く。定期確認の1回分 (読む内容、判定、依頼、実行の終わり) は [定期確認の設計](poll.md) に、1回のAgentの実行は [Agentの実行の設計](agent-run.md) に、パッケージとファイルの受け持ちは [コードの構成の設計](code-layout.md) にある。
+上の2つの要件を実装するときに、プログラム全体にまたがる設計上の決定を書く。定期確認の1回分 (読む内容、判定、依頼、実行の終わり) は [定期確認の設計](poll.md) に、1回のAgentの実行は [Agentの実行の設計](agent-run.md) に、パッケージの役割と依存の向きは [ソースコード全体構成](../architecture/overview.md) にある。
 
 ## 範囲
 
@@ -68,7 +68,7 @@
 
 - 通知は `internal/notify` の1か所を通る。ほかのパッケージが渡すのは、動作の名前 (`stop the implementation` など。下の「動作の名前」)、理由の1行、リポジトリ、対象 (`issue #12`)、リンクだけで、どの手段で届くかを知らない。
 - 手段は `internal/platform/discord` が受け持つ。webhookのアドレス、JSONの本文、応答、1つのメッセージの上限 (2000文字。公式: Execute Webhook) は、ここで止まる。
-- 境界を越える値は、文章1つである (`Send(ctx, text)`)。1行目を要約にする。構造体を `internal/notify` に置いて渡すと、`internal/platform/*` がfeatureのパッケージをimportすることになり、依存の向きに反する ([コードの構成の設計](code-layout.md))。題と本文を分けて扱う手段が要るようになったら、型を共有の場所に移す。
+- 境界を越える値は、文章1つである (`Send(ctx, text)`)。1行目を要約にする。構造体を `internal/notify` に置いて渡すと、`internal/platform/*` がfeatureのパッケージをimportすることになり、依存の向きに反する ([ソースコード全体構成](../architecture/overview.md))。題と本文を分けて扱う手段が要るようになったら、型を共有の場所に移す。
 - 呼び出しには `wait=true` を付ける。付けないと、APIは受け取った時点で204を返し、公式ドキュメントのとおり「保存に失敗してもエラーにならない」ので、届かなかった通知を成功として扱ってしまう。
 - webhookのアドレスは秘密である。`cumin setup notify --discord-webhook` が標準入力から受け取って上の表のKeychainの項目に入れ、`cumin run` が起動時に1回読み、メモリにだけ持つ。チャンネルを旗で表すのは、Discordのwebhookが通知の手段の1つだからである。ログ、エラーの文章、戻り値、手元の状態に入れない。エラーに入れるのは、状態コードとAPIの `message` だけである。
 - 通知を出すかどうかは、設定 `notify.discord.enabled` で決まる。対象のリポジトリの `.cumin/config.toml` で上書きできる。リポジトリが選べるのは出すかどうかだけで、宛先はHostのもの1つである。
