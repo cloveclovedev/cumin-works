@@ -330,24 +330,33 @@ func TestRun_ModelAndEffort(t *testing.T) {
 	}
 }
 
-// cumin does not check the model name. Claude Code ends with exit code 1
-// before any event on a name that it does not accept.
+// cumin does not check the model name. On a name that it does not accept,
+// Claude Code sends no request and ends with exit code 1 (measured, #885).
+// The end is the same whether the output holds events or not.
 func TestRun_AModelThatTheCLIDoesNotAcceptIsAnAbnormalEnd(t *testing.T) {
 	const model = "no such model"
-	path, record := fakeCLI(t, "no-events.jsonl", 1)
-	req := request(t)
-	req.Model = model
-	_, err := quiet(path).Run(context.Background(), req)
-	end := abnormalEnd(t, err)
-	if end.Kind != EndProcessFailed || !strings.Contains(end.Detail, "exit code 1") {
-		t.Errorf("AbnormalEnd = %+v, want the kind %s with exit code 1", end, EndProcessFailed)
+	tests := []struct{ name, fixture, wantSessionID string }{
+		{"no event", "no-events.jsonl", ""},
+		{"init and a result with is_error", "is-error.jsonl", fixtureSessionID},
 	}
-	if end.SessionID != "" {
-		t.Errorf("SessionID = %q, want none", end.SessionID)
-	}
-	args := recordedArgs(t, record)
-	if i := slices.Index(args, "--model"); i < 0 || i+1 >= len(args) || args[i+1] != model {
-		t.Errorf("args have no --model %q: %q", model, args)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path, record := fakeCLI(t, tt.fixture, 1)
+			req := request(t)
+			req.Model = model
+			_, err := quiet(path).Run(context.Background(), req)
+			end := abnormalEnd(t, err)
+			if end.Kind != EndProcessFailed || !strings.Contains(end.Detail, "exit code 1") {
+				t.Errorf("AbnormalEnd = %+v, want the kind %s with exit code 1", end, EndProcessFailed)
+			}
+			if end.SessionID != tt.wantSessionID {
+				t.Errorf("SessionID = %q, want %q", end.SessionID, tt.wantSessionID)
+			}
+			args := recordedArgs(t, record)
+			if i := slices.Index(args, "--model"); i < 0 || i+1 >= len(args) || args[i+1] != model {
+				t.Errorf("args have no --model %q: %q", model, args)
+			}
+		})
 	}
 }
 
