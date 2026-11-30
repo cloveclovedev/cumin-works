@@ -64,7 +64,7 @@ type reviewerRequest struct {
 // the last Reviewer run of the issue, and name the commit of the last
 // review, so that the Reviewer checks the fixes since then
 // (issue-states.md, the sessions of an agent;
-// disciplines/software-engineering/reviewer.md, the scope of each round).
+// disciplines/software-engineering/reviewer.md, "Round 2 and later").
 func (s *Service) startReview(ctx context.Context, token string, target Target, snapshot Snapshot, settings *RepositorySettings, a StartReview) error {
 	repository := target.Repository.String()
 	sub, ok := snapshot.SubIssue(a.Number)
