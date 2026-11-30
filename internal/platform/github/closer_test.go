@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/cloveclovedev/cumin-works/internal/platform/github"
@@ -14,7 +15,8 @@ import (
 // All reviews are read, over as many pages as they fill, with the author as
 // the REST API shows it. GitHub makes a review of each reply in a thread, so
 // one pull request can have more reviews than a page. Only the first page
-// asks for the description and the threads.
+// asks for the description and the threads: the fake reads the variable
+// firstPage and not the query, so the test checks the query too.
 func TestReadPullRequestNote_ReadsTheBodiesOfAllReviews(t *testing.T) {
 	fake, server := githubtest.New(t)
 	repo := fake.AddRepository("example-org", "example-repo")
@@ -46,8 +48,10 @@ func TestReadPullRequestNote_ReadsTheBodiesOfAllReviews(t *testing.T) {
 		t.Errorf("%d threads and the description %q, want 1 thread and the description", len(pr.Threads), pr.Body)
 	}
 	var firstPages []bool
+	var query string
 	for _, r := range fake.Requests() {
 		var body struct {
+			Query     string `json:"query"`
 			Variables struct {
 				FirstPage bool `json:"firstPage"`
 			} `json:"variables"`
@@ -56,8 +60,14 @@ func TestReadPullRequestNote_ReadsTheBodiesOfAllReviews(t *testing.T) {
 			t.Fatal(err)
 		}
 		firstPages = append(firstPages, body.Variables.FirstPage)
+		query = strings.Join(strings.Fields(body.Query), " ")
 	}
 	if !slices.Equal(firstPages, []bool{true, false, false}) {
 		t.Errorf("firstPage of the requests = %v, want true, false, false", firstPages)
+	}
+	for _, want := range []string{"merged body @include(if: $firstPage)", "reviewThreads(first: $threads) @include(if: $firstPage)"} {
+		if !strings.Contains(query, want) {
+			t.Errorf("the query of the last page has no %q:\n%s", want, query)
+		}
 	}
 }

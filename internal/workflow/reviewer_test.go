@@ -188,9 +188,10 @@ func TestAnApprovalOfTheHeadCommitIsNotNamed(t *testing.T) {
 	}
 }
 
-// The check after done (agents/reviewer.md, completion): a run that left no
-// review on the head commit with APPROVE or REQUEST_CHANGES is asked once
-// more, in the same session. A review with COMMENT only does not count.
+// The check after done (roles/reviewer.md, "Before you return done"): a run
+// that left no review on the head commit with APPROVE or REQUEST_CHANGES is
+// asked once more, in the same session. A review with COMMENT only does not
+// count.
 func TestAReviewThatIsNotOnTheHeadCommitIsRequestedOnceMore(t *testing.T) {
 	sc := newScene(t, cliOptions{reviews: []string{"COMMENT", "APPROVE"}})
 	service := sc.service()

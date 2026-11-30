@@ -77,8 +77,9 @@ func TestReviewRounds_CountsTheReviewsOfTheReviewerSinceTheStart(t *testing.T) {
 	}
 }
 
-// The approved commit of the request (agents/reviewer.md, round 1 after an
-// approval): the commit of the newest APPROVED review of the Reviewer.
+// The approved commit of the request (disciplines/software-engineering/reviewer.md,
+// "Round 1 after your approval"): the commit of the newest APPROVED review of
+// the Reviewer.
 func TestLastApprovedCommit_IsTheCommitOfTheNewestApprovalOfTheReviewer(t *testing.T) {
 	const reviewer = "example-reviewer[bot]"
 	at := func(minute int) time.Time { return time.Date(2026, 9, 30, 10, minute, 0, 0, time.UTC) }
