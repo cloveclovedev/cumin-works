@@ -24,7 +24,7 @@ cloud "model provider" as provider
 
 launchd --> cumin : starts, restarts after a failure
 cumin --> keychain : reads the keys at start
-cumin --> github : polls (GraphQL), writes (REST)
+cumin --> github : polls and writes (GraphQL, REST)
 cumin --> git : clone, fetch, worktree
 cumin --> agentcli : starts, reads its output
 cumin --> discord : webhook
@@ -32,5 +32,7 @@ cumin --> files : writes
 agentcli --> github : git and gh, token of its own App
 agentcli --> provider
 commands --> files : read and write
+commands --> keychain : status reads, setup writes
+commands --> github : status reads, setup registers the Apps
 menubar --> files : reads
 @enduml

@@ -9,13 +9,13 @@ cumin-worksのコードの全体構成である。機能ごとの設計文書の
 図の元ファイル: [overview.puml](overview.puml)
 
 - 依存は、図の矢印の向きにだけ持つ
-- `cmd/cumin`が、全てのパッケージを組み立てる。ほかのパッケージは、互いの実装をつながない。図では、`cmd/cumin`の矢印を省いている
-- `internal/core/`は`internal/platform/`を使わない。`internal/platform/`は`internal/core/`を使ってよい
+- `cmd/cumin`が、全てのパッケージを組み立てる。ほかのパッケージは、互いの実装をつながない。図では、`cmd/cumin`の矢印を省いている。
+- `internal/core/`は`internal/platform/`を使わない。`internal/platform/`は`internal/core/`を使ってよい。
 - `internal/platform/`は、機能のパッケージ（`internal/workflow`、`internal/agent`、`internal/quota`、`internal/notify`、`internal/setup`）を使わない
-- GitHubの型（RESTの本文、GraphQLの応答）は、`internal/platform/github`の中で止める。ほかのパッケージには、cuminの型だけを渡す
+- GitHubの型（RESTの本文、GraphQLの応答）は、`internal/platform/github`の中で止める。ほかのパッケージには、cuminの型だけを渡す。
 - 判定のファイルは、HTTPのクライアント、`os/exec`、GitHubの型を使わない
-- `roles`、`disciplines`、`templates`は、自分のMarkdownを読み出すだけで、互いを使わない。Agentに渡す指示にまとめるのは、`internal/agent`だけである
-- `internal/notify`は、送る手段を外から受け取る。`internal/platform/discord`はその手段の1つで、`internal/notify`を使わない。2つをつなぐのは`cmd/cumin`である
+- `roles`、`disciplines`、`templates`は、自分のMarkdownを読み出すだけで、互いを使わない。Agentに渡す指示にまとめるのは、`internal/agent`だけである。
+- `internal/notify`は、送る手段を外から受け取る。`internal/platform/discord`はその手段の1つで、`internal/notify`を使わない。2つをつなぐのは`cmd/cumin`である。
 
 ## パッケージ
 
@@ -40,6 +40,8 @@ cumin-worksのコードの全体構成である。機能ごとの設計文書の
 | `plugins/cumin-maintainer` | 人が使うClaude Codeのplugin | なし |
 | `tools/status-bar` | モニターファイルを読むメニューバーのアプリ | なし |
 | `scripts` | Hostと対象のリポジトリの道具 | なし |
+
+文書のサイト（`site`）、図を描く道具（`tools/plantuml`）、リポジトリの設定（`.cumin`、`.claude`、`.claude-plugin`、`.github`）は、この表に載せない。
 
 ## ファイルの役割
 
