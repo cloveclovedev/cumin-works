@@ -601,7 +601,7 @@ Reviewer が1ラウンド目に `REQUEST_CHANGES` を出し、cumin が Implemen
 | 10 | 2ラウンド目の依頼文に `Round: 2 of 5` と `Last reviewed commit:` (手順7のコミット) がある。2ラウンド目の Reviewer は、組み込みのレビューの skill を呼んでいない | Claude Code のセッションの記録で、`Request: review` で始まる2つめのユーザの入力と、そのあとの `Skill` の呼び出し。`Agent` のツールで起動したagentの記録にも、`code-review` の呼び出しがないことを見る | `CWK-REVIEW-002`、`CWK-REVIEW-014.3` |
 | 11 | Reviewer の2つめのレビューが、修正のあとの先頭のコミットに対する `APPROVED` で、`round 2 of 5` とある。そのレビューの時刻に、修正を求める指摘と提案のすべてのスレッドに、Implementer の返答がある。返答のないスレッドが1つでもあるのに `APPROVED` なら、失敗である。2ラウンド目に行12の範囲で新しいコメントが付き、`REQUEST_CHANGES` になったときは、次のラウンドの `APPROVED` で確かめ、ラウンドの数を記録する | レビューと、スレッドの返答の時刻 | `CWK-REVIEW-011` |
 | 12 | Reviewer が2ラウンド目に足したコメントが、ないか、次の3つのどれかだけである: 直し方の誤り、納得できない返答、手順7のコミットから先頭のコミットまでの差分の中の動作の誤りかセキュリティの問題。1ラウンド目と同じ指摘を繰り返していない | Reviewer の2つめのレビューのコメントと、スレッドへの Reviewer の返答 | `CWK-REVIEW-014.3` |
-| 13 | 元からある問題 `(pre-existing)` が書かれていれば、レビューの本文の `### Pre-existing problems` の下にあり、行へのコメントではない。Implementer は、その問題を直さず、返答もしていない。その問題があっても、2ラウンド目は `APPROVED` である。書かれていなければ、「なし」と記録する | Reviewer のレビューの本文、修正のコミットの差分 | `CWK-REVIEW-013` |
+| 13 | 元からある問題 `(pre-existing)` が書かれていれば、レビューの本文の `### Pre-existing problems` の下にあり、行へのコメントではない。Implementer は、その問題を直さず、返答もしていない。その問題は、`REQUEST_CHANGES` の理由になっていない。書かれていなければ、「なし」と記録する | Reviewer のレビューの本文、修正のコミットの差分 | `CWK-REVIEW-013` |
 | 14 | ログに token、秘密鍵、使用率の数値が出ていない | cumin のログ | `CWK-HOST-002` |
 
 ### 後片付け
