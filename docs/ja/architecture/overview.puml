@@ -9,7 +9,7 @@ skinparam shadowing false
 skinparam componentStyle rectangle
 
 package "cmd/" {
-  [cmd/cumin\nwires everything] as cmd
+  [cmd/cumin\nimports and wires every package below\n(its arrows are left out)] as cmd
 }
 
 package "features" {
@@ -37,11 +37,8 @@ package "text for agents" {
   [templates] as templates
 }
 
-note right of cmd
-  cmd/cumin imports every package below,
-  and wires discord into notify.
-  Its arrows are left out.
-end note
+' Keep cmd/cumin above the features without drawing its arrows.
+cmd -[hidden]-> workflow
 
 workflow --> agent
 workflow --> quota
