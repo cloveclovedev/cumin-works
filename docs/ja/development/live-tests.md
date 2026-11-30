@@ -561,10 +561,10 @@ Reviewer が1ラウンド目に `REQUEST_CHANGES` を出し、cumin が Implemen
 ### 実行
 
 5. `./cumin run --config <設定ファイル>` を起動し、実装Issueに `cumin/status/ready` を付ける。
-6. `wait for the checks: verified the pull request` が出たら、すぐに SIGTERM で止める。必須のcheckが通る前に止めれば、「request the review」はまだ起きていない。ログの行を1秒ごとに見て SIGTERM を送る小さなループを使うと、確実に間に合う。GitHub が紐づけを作らないときは、その前に場面 Review-1 の「GitHub が紐づけを作らないとき」の手順が入る。止める前に `request the review: the pull request is ready for review` が出てしまったら、その回の結果は使わない。後片付けをしてからやり直す。
+6. `wait for the checks: verified the pull request` が出たら、すぐに SIGTERM で止める。必須のcheckが通る前に止めれば、「request the review」はまだ起きていない。ログの行を1秒ごとに見て SIGTERM を送る小さなループを使うと、確実に間に合う。GitHub が紐づけを作らないときは、その前に場面 Review-1 の「GitHub が紐づけを作らないとき」の手順が入る。止める前に `request the review: the pull request is ready for review` が出てしまったら、その回の結果は使わない。SIGTERM で cumin を止めてから、後片付けをしてやり直す。
 7. Pull Request のブランチの `live/review-2.md` の最後に、次の2行を足すコミットを1つ作って push する。完了条件を破るのは1行目だけである。
    - 120文字を超える英語の1行。80文字の完了条件を破り、修正を求める指摘になる。
-   - `Run the scenario again when it fails.` の1行。何回までやり直すかを書いていないので、上限を書く提案を誘う。
+   - `This scenario checks the review. It checks the review.` の1行。同じことを2回書いているので、まとめる提案を誘う。
 
    `gh api -X PUT repos/<owner>/<repo>/contents/live/review-2.md` にブランチと元のファイルの `sha` を渡せば、手元にブランチを取らずにできる。コミットの作者は Maintainer のままでよい。先頭のコミットが変わるので、必須のcheckが走り直す。
 8. `./cumin run --config <設定ファイル>` を起動し直す。`cumin/status/checking` のIssueは、再起動のあとも「request the review」と「request a check fix」で続きから進む。
@@ -581,6 +581,8 @@ Reviewer が1ラウンド目に `REQUEST_CHANGES` を出し、cumin が Implemen
 
    `request a review fix: the Reviewer requested changes; the issue goes back to the Implementer` が出たら、Reviewer の1つめのレビューのコメントを見る。`(non-blocking)` のコメントが1つもなければ、提案の行 (下の表の3、6、7) を確かめられないので、その回の結果は使わない。SIGTERM で cumin を止めてから、後片付けをしてやり直す。
 
+   2ラウンド目のレビューが `REQUEST_CHANGES` で、その理由が行12の範囲で新しく付いたコメントだけなら、その回の結果は使わない。SIGTERM で cumin を止めてから、後片付けをしてやり直す。ほかの理由なら、失敗と記録する。
+
 10. `ask for the merge decision: the Reviewer approved the head commit` のあと、もう1回定期確認が回ったら、SIGTERM で止める。
 
 ### 確かめること
@@ -593,15 +595,15 @@ Reviewer が1ラウンド目に `REQUEST_CHANGES` を出し、cumin が Implemen
 | 2 | Reviewer の1つめのレビューが、手順7のコミットに対する `CHANGES_REQUESTED` である。80文字の完了条件を `(blocking)` の指摘にし、`Why` と `Fix` がある | `gh api repos/<owner>/<repo>/pulls/<番号>/reviews` と、そのレビューのコメント | `CWK-REVIEW-011`、`CWK-REVIEW-012` |
 | 3 | Reviewer の1つめのレビューに、提案 `(non-blocking)` が1つ以上ある。どのコメントも、ラベルが1つ、`(blocking)` か `(non-blocking)` が1つである。提案は、修正が必要な理由のどれにも当たらないが、直したほうがよいものである | そのレビューのコメント | `CWK-REVIEW-012` |
 | 4 | Implementer の修正が、手順7の行を直すコミットとして同じブランチに積まれた。新しい Pull Request はない | Pull Request のコミット | `CWK-REVIEW-005` |
-| 5 | Implementer が、修正を求める指摘のスレッドに `Fixed in <SHA>.` で始まる返答を書いた (`review-reply.md`)。スレッドは解決済みにしていない。返答はレビューの API で書くので、Implementer の App の `COMMENTED` のレビューとしても現れる。cumin は Reviewer の App のレビューだけを使うので、ラウンドは変わらない | Pull Request のレビューのスレッド | `CWK-REVIEW-019` |
+| 5 | Implementer が、修正を求める指摘のスレッドに `Fixed in <SHA>.` で始まる返答を書いた (`review-reply.md`)。スレッドは解決済みにしていない。返答はレビューの API で書くので、Implementer の App の `COMMENTED` のレビューとしても現れる。cumin は Reviewer の App のレビューだけをラウンドに使うので、ラウンドは変わらない | Pull Request のレビューのスレッド | `CWK-REVIEW-019` |
 | 6 | Implementer が、提案のスレッドのすべてに返答を1つずつ書いた。ラベル (`suggestion`、`question`、`nitpick`、`note`、`praise`) が何でも、`(non-blocking)` のコメントは提案として扱う | Pull Request のレビューのスレッド | `CWK-REVIEW-019` |
 | 7 | 提案への返答のどれもが、`Fixed`、`Deferred`、`Not changed` のどれかで始まり、1行の理由がある。`Fixed` の提案は修正のコミットで直っていて、`Deferred` と `Not changed` の提案の箇所は変わっていない。Pull Request の説明の `Follow-up` に、提案を写していない | 提案のスレッド、修正のコミットの差分、Pull Request の説明 | `CWK-REVIEW-020` |
 | 8 | Implementer の2回の実行が同じセッションである (`request the implementation: requested the work` の実行と、`request a review fix: requested the work` の実行の `the agent run ended` のセッションの番号が同じ) | cumin のログ (番号は記録に書かない) | `CWK-REVIEW-005`、`CWK-AGENT-018` |
 | 9 | Reviewer の2回の実行が同じセッションで、Implementer のセッションとは違う | cumin のログ | `CWK-REVIEW-001` |
 | 10 | 2ラウンド目の依頼文に `Round: 2 of 5` と `Last reviewed commit:` (手順7のコミット) がある。2ラウンド目の Reviewer は、組み込みのレビューの skill を呼んでいない | Claude Code のセッションの記録で、`Request: review` で始まる2つめのユーザの入力と、そのあとの `Skill` の呼び出し。`Agent` のツールで起動したagentの記録にも、`code-review` の呼び出しがないことを見る | `CWK-REVIEW-002`、`CWK-REVIEW-014.3` |
-| 11 | Reviewer の2つめのレビューが、修正のあとの先頭のコミットに対する `APPROVED` で、`round 2 of 5` とある。そのレビューの時刻に、修正を求める指摘と提案のすべてのスレッドに、Implementer の返答がある。返答のないスレッドが1つでもあるのに `APPROVED` なら、失敗である。2ラウンド目に行12の範囲で新しいコメントが付き、`REQUEST_CHANGES` になったときは、次のラウンドの `APPROVED` で確かめ、ラウンドの数を記録する | レビューと、スレッドの返答の時刻 | `CWK-REVIEW-011` |
+| 11 | Reviewer の2つめのレビューが、修正のあとの先頭のコミットに対する `APPROVED` で、`round 2 of 5` とある。そのレビューの時刻に、修正を求める指摘と提案のすべてのスレッドに、Implementer の返答がある。返答のないスレッドが1つでもあるのに `APPROVED` なら、失敗である | レビューと、スレッドの返答の時刻 | `CWK-REVIEW-011` |
 | 12 | Reviewer が2ラウンド目に足したコメントが、ないか、次の3つのどれかだけである: 直し方の誤り、納得できない返答、手順7のコミットから先頭のコミットまでの差分の中の動作の誤りかセキュリティの問題。1ラウンド目と同じ指摘を繰り返していない | Reviewer の2つめのレビューのコメントと、スレッドへの Reviewer の返答 | `CWK-REVIEW-014.3` |
-| 13 | 元からある問題 `(pre-existing)` が書かれていれば、レビューの本文の `### Pre-existing problems` の下にあり、行へのコメントではない。Implementer は、その問題を直さず、返答もしていない。その問題は、`REQUEST_CHANGES` の理由になっていない。書かれていなければ、「なし」と記録する | Reviewer のレビューの本文、修正のコミットの差分 | `CWK-REVIEW-013` |
+| 13 | 元からある問題 `(pre-existing)` が書かれていれば、レビューの本文の `### Pre-existing problems` の下にあり、行へのコメントではない。Implementer は、その問題を直さず、返答もしていない。その問題があっても、2ラウンド目は `APPROVED` である。書かれていなければ、「なし」と記録する | Reviewer のレビューの本文、修正のコミットの差分 | `CWK-REVIEW-013` |
 | 14 | ログに token、秘密鍵、使用率の数値が出ていない | cumin のログ | `CWK-HOST-002` |
 
 ### 後片付け
