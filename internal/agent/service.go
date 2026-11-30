@@ -115,7 +115,7 @@ type StartRequest struct {
 	WorkDir string
 	// Settings replace the settings of the role for this request. The poll
 	// passes the settings of the target repository, because its
-	// .cumin/config.toml may set the CLI and the model of a role
+	// .cumin/config.toml may set the CLI, the model, and the effort of a role
 	// (cumin-core.md, the topic on settings). Nil uses the settings of the
 	// Service, which are the ones of the Host.
 	Settings *config.RoleSettings
@@ -209,6 +209,7 @@ func (s *Service) Start(ctx context.Context, req StartRequest) (*Run, error) {
 		SessionID:       req.SessionID,
 		SkillsDir:       s.skillsDir(req.Role),
 		Model:           settings.Model,
+		Effort:          settings.Effort,
 		TimeLimit:       settings.TimeLimit,
 		Credentials:     Credentials{Token: token.Token, AuthorName: id.name, AuthorEmail: id.email},
 	})

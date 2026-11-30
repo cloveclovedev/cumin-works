@@ -93,7 +93,8 @@ Agentを1回起動して結果を受け取るまでの、Host側の設計をま�
   - `--permission-mode bypassPermissions`: 全てのツールを許可する。headlessの実行では、許可を求められても答える人がいない。`--dangerously-skip-permissions` と同じ意味である (CLI reference)。
   - `--json-schema <結果のスキーマ>`: 結果を [共通の形式](../requirements/agents/common.md) に従わせる。スキーマの文字列は、コードの側で要件文書と同じに保つ。
   - `--output-format stream-json --verbose`: イベントを1行ずつ読む。`--json-schema` と併用できる (実測 26)。
-  - `--model <モデル>`: 設定 `roles.<role>.model` が空でないときだけ付ける。
+  - `--model <モデル>`: 設定 `roles.<role>.model` が空でないときだけ付ける。続きの依頼でも付ける。モデルの名前は確かめない。CLIが受け付けない名前は、プロセスの失敗の異常終了になる。
+  - `--effort <effort>`: 設定 `roles.<role>.effort` が空でないときだけ付ける。続きの依頼でも付ける。CLIは知らない値でも既定のeffortで動き続けるので、値は設定の読み込みで確かめる。
   - `--resume <セッションの番号>`: 続きの依頼のときだけ付ける (実測 31)。roleの指示と依頼文は、続きの依頼でも改めて渡す。
 - 採らなかった案: `--bare`。サブスクリプションのログインが使えない (実測 6a)。
 - 採らなかった案: `--allowedTools` でツールを列挙する。roleごとの制限は、GitHub Appの権限とrulesetで行う (cumin本体の要件)。

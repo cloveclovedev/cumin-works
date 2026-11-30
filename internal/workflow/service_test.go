@@ -288,7 +288,7 @@ func TestRun_RejectsAnIntervalOfZero(t *testing.T) {
 func TestPoll_AppliesTheSettingsOfTheRepository(t *testing.T) {
 	sc := newScene(t)
 	sc.fake.SetFile(sc.repo, ".cumin/config.toml", githubtest.File{
-		Content: "max_review_rounds = 2\nmerge_method = \"rebase\"\nprotected_paths = [\".cumin/\"]\n\n[roles.implementer]\nmodel = \"sonnet\"\n",
+		Content: "max_review_rounds = 2\nmerge_method = \"rebase\"\nprotected_paths = [\".cumin/\"]\n\n[roles.implementer]\nmodel = \"sonnet\"\neffort = \"max\"\n",
 	})
 	service := sc.service()
 
@@ -300,10 +300,13 @@ func TestPoll_AppliesTheSettingsOfTheRepository(t *testing.T) {
 	if n := sc.agentRuns(t); n != 2 {
 		t.Fatalf("%d agent runs, want 2 (the request and the second request)", n)
 	}
-	// The model of the repository reached the CLI of the agent. The
-	// arguments are separated by NUL.
+	// The model and the effort of the repository reached the CLI of the
+	// agent. The arguments are separated by NUL.
 	if args := sc.record(t, "agent.args"); !strings.Contains(args, "--model\x00sonnet\x00") {
 		t.Errorf("the agent did not run with the model of the repository:\n%q", args)
+	}
+	if args := sc.record(t, "agent.args"); !strings.Contains(args, "--effort\x00max\x00") {
+		t.Errorf("the agent did not run with the effort of the repository:\n%q", args)
 	}
 	logs := sc.logs.String()
 	for _, want := range []string{`"settings":"repository"`, `"risk_criteria":"default"`} {

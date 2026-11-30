@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -103,6 +104,7 @@ merge_method = "rebase"
 time_limit = "55m"
 cli_path = "/opt/example/bin/claude"
 model = "example-model"
+effort = "xhigh"
 
 [github_apps.example-org]
 cumin-core = "client-id-core"
@@ -122,7 +124,7 @@ reviewer = "client-id-reviewer"
 		s.MergeMethod != MergeRebase {
 		t.Errorf("top-level settings = %+v", s)
 	}
-	want := RoleSettings{TimeLimit: 55 * time.Minute, CLI: CLIClaudeCode, CLIPath: "/opt/example/bin/claude", Model: "example-model"}
+	want := RoleSettings{TimeLimit: 55 * time.Minute, CLI: CLIClaudeCode, CLIPath: "/opt/example/bin/claude", Model: "example-model", Effort: "xhigh"}
 	if got := s.Roles[RoleImplementer]; got != want {
 		t.Errorf("Roles[implementer] = %+v, want %+v", got, want)
 	}
@@ -181,6 +183,8 @@ func TestLoadRejectsInvalidValues(t *testing.T) {
 		{"time_limit over 55 minutes", required + "[roles.implementer]\n" + `time_limit = "56m"`, "roles.implementer.time_limit:"},
 		{"time_limit zero", required + "[roles.reviewer]\n" + `time_limit = "0s"`, "roles.reviewer.time_limit:"},
 		{"cli not supported", required + "[roles.planner]\n" + `cli = "codex"`, "roles.planner.cli:"},
+		{"effort unknown", required + "[roles.implementer]\n" + `effort = "bogus"`, "roles.implementer.effort:"},
+		{"effort in upper case", required + "[roles.planner]\n" + `effort = "High"`, "roles.planner.effort:"},
 		{"empty cli_path", required + "[roles.implementer]\n" + `cli_path = ""`, "roles.implementer.cli_path:"},
 		{"empty client ID", required + "[github_apps.example-org]\n" + `implementer = ""`, "github_apps.example-org.implementer:"},
 		{"unknown GitHub App", required + "[github_apps.example-org]\n" + `tester = "client-id"`, "github_apps.example-org.tester:"},
@@ -212,6 +216,22 @@ func TestLoadAcceptsTimeLimitOf55Minutes(t *testing.T) {
 	}
 	if got := s.Roles[RoleImplementer].TimeLimit; got != 55*time.Minute {
 		t.Errorf("TimeLimit = %v, want 55m", got)
+	}
+}
+
+// Each value that the settings table allows loads for every role.
+func TestLoadAcceptsEveryEffortOfEveryRole(t *testing.T) {
+	for _, role := range allRoles {
+		for _, effort := range []string{"", "low", "medium", "high", "xhigh", "max"} {
+			s, err := Load(writeFile(t, fmt.Sprintf("%s[roles.%s]\neffort = %q\n", required, role, effort)))
+			if err != nil {
+				t.Errorf("Load with the effort %q of the %s: %v", effort, role, err)
+				continue
+			}
+			if got := s.Roles[role].Effort; got != effort {
+				t.Errorf("Roles[%s].Effort = %q, want %q", role, got, effort)
+			}
+		}
 	}
 }
 

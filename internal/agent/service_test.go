@@ -93,7 +93,7 @@ func newService(t *testing.T, cliPath string, client *github.AppClient, logs *by
 	}
 	return &Service{
 		Roles: map[config.Role]config.RoleSettings{
-			config.RoleImplementer: {TimeLimit: time.Minute, CLI: config.CLIClaudeCode, CLIPath: cliPath, Model: "example-model"},
+			config.RoleImplementer: {TimeLimit: time.Minute, CLI: config.CLIClaudeCode, CLIPath: cliPath, Model: "example-model", Effort: "low"},
 		},
 		Apps: map[string]map[config.Role]github.AppCredentials{
 			"example-org": {config.RoleImplementer: {ClientID: "Iv23liEXAMPLE", PrivateKey: serviceKey()}},
@@ -153,6 +153,9 @@ func TestStart_TokenThenIdentityThenRunWithoutAQuotaRun(t *testing.T) {
 	args := recordedArgs(t, filepath.Join(dir, "agent.args"))
 	if i := indexOf(args, "--model"); i < 0 || args[i+1] != "example-model" {
 		t.Errorf("the agent run has no --model example-model: %q", args)
+	}
+	if i := indexOf(args, "--effort"); i < 0 || args[i+1] != "low" {
+		t.Errorf("the agent run has no --effort low: %q", args)
 	}
 
 	// The token is limited to the repository and to the permissions of
@@ -383,14 +386,14 @@ func TestHostWarnings_EmptyForClaudeCode(t *testing.T) {
 
 // The settings of a request replace the settings of the role. The poll
 // passes the settings of the target repository, whose .cumin/config.toml
-// may set the CLI and the model of a role.
+// may set the CLI, the model, and the effort of a role.
 func TestStart_TheSettingsOfTheRequestReplaceTheOnesOfTheRole(t *testing.T) {
 	_, client := newFakeGitHub(t)
 	path, dir := serviceCLI(t, "quota-run.jsonl", "done.jsonl")
 	s := newService(t, path, client, nil)
 
 	settings := s.Roles[config.RoleImplementer]
-	settings.Model = "model-of-the-repository"
+	settings.Model, settings.Effort = "model-of-the-repository", "max"
 	request := startRequest(t)
 	request.Settings = &settings
 
@@ -401,8 +404,11 @@ func TestStart_TheSettingsOfTheRequestReplaceTheOnesOfTheRole(t *testing.T) {
 	if i := indexOf(args, "--model"); i < 0 || args[i+1] != "model-of-the-repository" {
 		t.Errorf("the agent run does not use the model of the request: %q", args)
 	}
+	if i := indexOf(args, "--effort"); i < 0 || args[i+1] != "max" {
+		t.Errorf("the agent run does not use the effort of the request: %q", args)
+	}
 	// The settings of the Service are not changed by a request.
-	if s.Roles[config.RoleImplementer].Model != "example-model" {
+	if role := s.Roles[config.RoleImplementer]; role.Model != "example-model" || role.Effort != "low" {
 		t.Errorf("the settings of the role changed: %+v", s.Roles[config.RoleImplementer])
 	}
 }

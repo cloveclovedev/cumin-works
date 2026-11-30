@@ -74,8 +74,9 @@ type repositoryNotifyDiscord struct {
 }
 
 type repositoryRole struct {
-	CLI   *string `toml:"cli"`
-	Model *string `toml:"model"`
+	CLI    *string `toml:"cli"`
+	Model  *string `toml:"model"`
+	Effort *string `toml:"effort"`
 }
 
 // WithRepository returns the effective settings of one target repository:
@@ -102,7 +103,8 @@ func (s *Settings) WithRepository(data []byte) (*Settings, error) {
 	}
 
 	// The copy shares what a repository cannot change; only the roles are
-	// cloned, because a repository may set the CLI and the model of a role.
+	// cloned, because a repository may set the CLI, the model, and the
+	// effort of a role.
 	effective := *s
 	effective.Roles = maps.Clone(s.Roles)
 
@@ -186,6 +188,13 @@ func (s *Settings) WithRepository(data []byte) (*Settings, error) {
 		}
 		if model := f.Roles[name].Model; model != nil {
 			settings.Model = *model
+		}
+		if effort := f.Roles[name].Effort; effort != nil {
+			if !slices.Contains(claudeCodeEfforts, *effort) {
+				fail(key+".effort", limitEffort, *effort)
+			} else {
+				settings.Effort = *effort
+			}
 		}
 		effective.Roles[role] = settings
 	}

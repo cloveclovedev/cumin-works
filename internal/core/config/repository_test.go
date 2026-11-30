@@ -147,6 +147,33 @@ func TestWithRepository_SetsTheCLIAndTheModelOfOneRole(t *testing.T) {
 	}
 }
 
+// The effort of the repository file wins over the one of the Host file, for
+// every role and every value. An empty effort is a value: it means the
+// default effort of the CLI.
+func TestWithRepository_SetsTheEffortOfEachRole(t *testing.T) {
+	for _, role := range allRoles {
+		table := "[roles." + string(role) + "]\n"
+		for _, hostEffort := range []string{"low", "max"} {
+			host := hostSettings(t, table+"effort = \""+hostEffort+"\"\n")
+			for _, effort := range []string{"", "low", "medium", "high", "xhigh", "max"} {
+				s := withRepository(t, host, table+"effort = \""+effort+"\"\n")
+				if got := s.Roles[role].Effort; got != effort {
+					t.Errorf("effort of the %s = %q, want %q", role, got, effort)
+				}
+			}
+			// A file without the key keeps the effort of the Host.
+			s := withRepository(t, host, table+"model = \"sonnet\"\n")
+			if got := s.Roles[role].Effort; got != hostEffort {
+				t.Errorf("effort of the %s = %q, want %q of the Host", role, got, hostEffort)
+			}
+			// The Host settings do not change.
+			if got := host.Roles[role].Effort; got != hostEffort {
+				t.Errorf("the Host effort of the %s changed to %q", role, got)
+			}
+		}
+	}
+}
+
 // The protected paths that apply are the list of protected_paths, or the
 // default list when the file or the key does not exist. A list of the file
 // replaces the default list. It does not add to it.
@@ -301,12 +328,18 @@ func TestWithRepository_AValueOutsideItsLimitGivesTheErrorOfTheHostFile(t *testi
 		{"checks_wait_time", "checks_wait_time = \"0s\"\n"},
 		{"merge_method", "merge_method = \"fast-forward\"\n"},
 		{"roles.implementer.cli", "[roles.implementer]\ncli = \"codex\"\n"},
+		{"roles.planner.effort", "[roles.planner]\neffort = \"High\"\n"},
+		{"roles.implementer.effort", "[roles.implementer]\neffort = \"bogus\"\n"},
+		{"roles.reviewer.effort", "[roles.reviewer]\neffort = \"bogus\"\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_, repositoryErr := hostSettings(t, "").WithRepository([]byte(tt.file))
 			if repositoryErr == nil {
 				t.Fatal("WithRepository accepted the value")
+			}
+			if !strings.Contains(repositoryErr.Error(), tt.name+": ") {
+				t.Errorf("the repository error does not name %s:\n%v", tt.name, repositoryErr)
 			}
 			_, hostErr := Load(writeFile(t, required+tt.file))
 			if hostErr == nil {

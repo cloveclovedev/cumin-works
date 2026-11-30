@@ -34,6 +34,7 @@ Hostの設定ファイルと、対象のリポジトリの設定ファイルに�
 | `roles.<role>.cli` | Agentを動かすCLI | `"claude-code"` | v0.1では `"claude-code"` だけ |
 | `roles.<role>.cli_path` | CLIの実行ファイル。ディレクトリを含まない名前は、`PATH` から探す。受け入れテストは、偽のCLIの実行ファイルを指す | `"claude"` | 空にできない |
 | `roles.<role>.model` | Agentを動かすモデル。空なら、CLIの既定のモデルを使う | 空 | なし |
+| `roles.<role>.effort` | Agentのeffort。空なら、CLIの既定のeffortを使う | 空 | 空、`"low"`、`"medium"`、`"high"`、`"xhigh"`、`"max"` のどれか |
 | `quota.five_hour.threshold` | 5h枠のしきい値 (%)。どの時間帯にも入らない時刻に使われる | `85` | 1〜100 |
 | `quota.five_hour.bands` | 5h枠の時間帯ごとのしきい値。下の「時間帯」を参照 | なし | 時間帯どうしは、重ねられない |
 | `quota.weekly.target` | weekly枠のペースの上限の式の目標 (%) | `85` | 1〜100 |
@@ -84,6 +85,7 @@ time_limit = "50m"
 cli = "claude-code"
 cli_path = "claude"
 model = ""
+effort = ""
 
 [quota.five_hour]
 threshold = 85
@@ -140,6 +142,7 @@ priority_labels = ["priority/P0", "priority/P1", "priority/P2", "priority/P3"]
 | `priority_labels` | 着手の順番を決める優先度のラベルの一覧。優先度の高い順に書く。リポジトリの設定ファイルにだけ書ける。下の「優先度のラベル」を参照 |
 | `roles.<role>.cli` | Hostの設定と同じ |
 | `roles.<role>.model` | Hostの設定と同じ |
+| `roles.<role>.effort` | Hostの設定と同じ |
 | `notify.discord.enabled` | Hostの設定と同じ。そのリポジトリのIssueと、そのリポジトリの道具の確認の失敗について、通知を出すかどうかを、リポジトリが選ぶ。webhookのアドレスはHostのもの1つで、リポジトリからは変えられない |
 | `protected_paths` | Agentに変更させないパスの一覧。リポジトリの設定ファイルにだけ書ける。書かなければ、またはファイルがなければ、初期値 (`.cumin/`、`CLAUDE.md`、`AGENTS.md`、`.claude/`) になる。書いた一覧は、初期値に足されるのではなく、初期値を置き換える。cuminはこの一覧を読み、照合の決まりとともに、起動の依頼のデータとしてどのroleのAgentにも渡す。cuminは一覧の中身を確かめない。確かめて強制するのは、GitHub Actionsのcheck (`cumin-protected-paths`) だけである |
 | `tool_checks` | このリポジトリのAgentが使う道具が、Hostで使えることを確かめるコマンドの一覧。リポジトリの設定ファイルにだけ書ける。書かなければ、確認しない。下の「道具の確認」を参照 |
