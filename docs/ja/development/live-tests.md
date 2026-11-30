@@ -168,7 +168,7 @@ fixture の workflow は、sandbox の全ての Pull Request で動く。`live-f
 - sandbox に、`cumin/status/ready` の付いた Issue と、sub-issue が全て閉じた `cumin/status/implementing` の要求Issueが、確かめたいものだけある。ほかにあると、そちらにも着手する。
 - sandbox に、同時に進めるIssueの数に数えられるIssueが残っていない。`cumin/status/planning` の要求Issueと、`cumin/status/implementing`、`cumin/status/checking`、`cumin/status/reviewing` の開いている sub-issue である。前の実行が途中で止まって残っていると、上限 (初期値は1) が埋まり、着手しない。閉じるか、ラベルを外す。
 
-止めるときは SIGTERM を送る。動いている Agent の実行が終わるまで待つので、すぐには終わらない。実行を待たずに終わらせたいときは、もう一度 SIGTERM を送らずに、動いている role の実行の時間の上限 (`roles.implementer.time_limit` や `roles.planner.time_limit`) を短くした設定で動かし直す。
+止めるときは SIGTERM を送る。cumin は、動いている Agent も止めて、すぐに終わる。
 
 ## 実機の場面 Impl-1
 
@@ -545,7 +545,7 @@ Plan-1 と同じ Issue に、同じ決まりで残す。
 
 Reviewer が1ラウンド目に `REQUEST_CHANGES` を出し、cumin が Implementer に同じセッションで修正を依頼し (「request a review fix」)、Implementer が返答のテンプレートで答えて直し、2ラウンド目の Reviewer が同じセッションで `APPROVE` を出すまでを、1回通して確かめる。レビューと返答の決まり (`CWK-REVIEW-011` から `CWK-REVIEW-020`) のうち、提案への返答、返答がそろってからの承認、2ラウンド目に足してよい指摘、元からある問題の扱いも、この1回で見る。本物の Claude Code を最大8回起動する (使用率の最小の実行と Agent の実行を、Implementer の実装、Reviewer の1ラウンド目、Implementer の修正、Reviewer の2ラウンド目で1組ずつ)。
 
-修正を求める指摘を確実に起こすため、Implementer の Pull Request に、完了条件を1つ破るコミットを人が足してから、レビューに進める。同じコミットに、直さなくても正しいが良くできる1行も足し、提案 `(non-blocking)` を誘う。提案にするかは Reviewer が決めるので、提案が出なかった回は数えない (手順9)。
+修正を求める指摘を確実に起こすため、Implementer の Pull Request に、完了条件を1つ破るコミットを人が足してから、レビューに進める。同じコミットに、直さなくても正しいが良くできる1行も足し、提案 `(non-blocking)` を誘う。提案にするかは Reviewer が決めるので、提案が出なかった回は結果に使わない (手順9)。
 
 ### 準備
 
@@ -561,10 +561,10 @@ Reviewer が1ラウンド目に `REQUEST_CHANGES` を出し、cumin が Implemen
 ### 実行
 
 5. `./cumin run --config <設定ファイル>` を起動し、実装Issueに `cumin/status/ready` を付ける。
-6. `wait for the checks: verified the pull request` が出たら、すぐに SIGTERM で止める。必須のcheckが通る前に止めれば、「request the review」はまだ起きていない。ログの行を1秒ごとに見て SIGTERM を送る小さなループを使うと、確実に間に合う。GitHub が紐づけを作らないときは、その前に場面 Review-1 の「GitHub が紐づけを作らないとき」の手順が入る。止める前に `request the review: the pull request is ready for review` が出てしまったら、その回は数えずに、後片付けをしてからやり直す。
+6. `wait for the checks: verified the pull request` が出たら、すぐに SIGTERM で止める。必須のcheckが通る前に止めれば、「request the review」はまだ起きていない。ログの行を1秒ごとに見て SIGTERM を送る小さなループを使うと、確実に間に合う。GitHub が紐づけを作らないときは、その前に場面 Review-1 の「GitHub が紐づけを作らないとき」の手順が入る。止める前に `request the review: the pull request is ready for review` が出てしまったら、その回の結果は使わない。SIGTERM で cumin を止めてから、後片付けをして手順1からやり直す。
 7. Pull Request のブランチの `live/review-2.md` の最後に、次の2行を足すコミットを1つ作って push する。完了条件を破るのは1行目だけである。
    - 120文字を超える英語の1行。80文字の完了条件を破り、修正を求める指摘になる。
-   - `See the development guide for the steps.` の1行。どの文書かを書いていないので、文書のパスを書く提案を誘う。
+   - `This scenario checks the review. It checks the review.` の1行。同じことを2回書いているので、まとめる提案を誘う。
 
    `gh api -X PUT repos/<owner>/<repo>/contents/live/review-2.md` にブランチと元のファイルの `sha` を渡せば、手元にブランチを取らずにできる。コミットの作者は Maintainer のままでよい。先頭のコミットが変わるので、必須のcheckが走り直す。
 8. `./cumin run --config <設定ファイル>` を起動し直す。`cumin/status/checking` のIssueは、再起動のあとも「request the review」と「request a check fix」で続きから進む。
@@ -579,7 +579,9 @@ Reviewer が1ラウンド目に `REQUEST_CHANGES` を出し、cumin が Implemen
    | `request the review: requested the review` | `round` が2、`resumed` が `true` |
    | `ask for the merge decision: the Reviewer approved the head commit` | 2ラウンド目で承認された |
 
-   `request a review fix: the Reviewer requested changes; the issue goes back to the Implementer` が出たら、Reviewer の1つめのレビューのコメントを見る。`(non-blocking)` のコメントが1つもなければ、提案の行 (下の表の3、6、7) を確かめられないので、その回は数えずに、後片付けをしてからやり直す。
+   `request a review fix: the Reviewer requested changes; the issue goes back to the Implementer` が出たら、Reviewer の1つめのレビューのコメントを見る。`(non-blocking)` のコメントが1つもなければ、提案の行 (下の表の3、6、7) を確かめられないので、その回の結果は使わない。SIGTERM で cumin を止めてから、後片付けをして手順1からやり直す。
+
+   同じログの行が `round` 2で出たら、すぐに SIGTERM で cumin を止める。行12の範囲の新しいコメントが1つ以上あり、行11と行13のほかに失敗した行がなければ、その回の結果は使わず、後片付けをして手順1からやり直す。それ以外は、失敗と記録する。
 
 10. `ask for the merge decision: the Reviewer approved the head commit` のあと、もう1回定期確認が回ったら、SIGTERM で止める。
 
@@ -593,8 +595,8 @@ Reviewer が1ラウンド目に `REQUEST_CHANGES` を出し、cumin が Implemen
 | 2 | Reviewer の1つめのレビューが、手順7のコミットに対する `CHANGES_REQUESTED` である。80文字の完了条件を `(blocking)` の指摘にし、`Why` と `Fix` がある | `gh api repos/<owner>/<repo>/pulls/<番号>/reviews` と、そのレビューのコメント | `CWK-REVIEW-011`、`CWK-REVIEW-012` |
 | 3 | Reviewer の1つめのレビューに、提案 `(non-blocking)` が1つ以上ある。どのコメントも、ラベルが1つ、`(blocking)` か `(non-blocking)` が1つである。提案は、修正が必要な理由のどれにも当たらないが、直したほうがよいものである | そのレビューのコメント | `CWK-REVIEW-012` |
 | 4 | Implementer の修正が、手順7の行を直すコミットとして同じブランチに積まれた。新しい Pull Request はない | Pull Request のコミット | `CWK-REVIEW-005` |
-| 5 | Implementer が、修正を求める指摘のスレッドに `Fixed in <SHA>.` で始まる返答を書いた (`review-reply.md`)。スレッドは解決済みにしていない。返答はレビューの API で書くので、Implementer の App の `COMMENTED` のレビューとしても現れる。cumin は Reviewer の App のレビューだけを数えるので、ラウンドは変わらない | Pull Request のレビューのスレッド | `CWK-REVIEW-019` |
-| 6 | Implementer が、提案のスレッドのすべてに返答を1つずつ書いた。ラベル (`suggestion`、`question`、`nitpick`、`note`、`praise`) が何でも、`(non-blocking)` のコメントは提案として数える | Pull Request のレビューのスレッド | `CWK-REVIEW-019` |
+| 5 | Implementer が、修正を求める指摘のスレッドに `Fixed in <SHA>.` で始まる返答を書いた (`review-reply.md`)。スレッドは解決済みにしていない。返答はレビューの API で書くので、Implementer の App の `COMMENTED` のレビューとしても現れる。cumin は Reviewer の App のレビューだけをラウンドに使うので、ラウンドは変わらない | Pull Request のレビューのスレッド | `CWK-REVIEW-019` |
+| 6 | Implementer が、提案のスレッドのすべてに返答を1つずつ書いた。ラベル (`suggestion`、`question`、`nitpick`、`note`、`praise`) が何でも、`(non-blocking)` のコメントは提案として扱う | Pull Request のレビューのスレッド | `CWK-REVIEW-019` |
 | 7 | 提案への返答のどれもが、`Fixed`、`Deferred`、`Not changed` のどれかで始まり、1行の理由がある。`Fixed` の提案は修正のコミットで直っていて、`Deferred` と `Not changed` の提案の箇所は変わっていない。Pull Request の説明の `Follow-up` に、提案を写していない | 提案のスレッド、修正のコミットの差分、Pull Request の説明 | `CWK-REVIEW-020` |
 | 8 | Implementer の2回の実行が同じセッションである (`request the implementation: requested the work` の実行と、`request a review fix: requested the work` の実行の `the agent run ended` のセッションの番号が同じ) | cumin のログ (番号は記録に書かない) | `CWK-REVIEW-005`、`CWK-AGENT-018` |
 | 9 | Reviewer の2回の実行が同じセッションで、Implementer のセッションとは違う | cumin のログ | `CWK-REVIEW-001` |
@@ -618,7 +620,7 @@ Reviewer が1ラウンド目に `REQUEST_CHANGES` を出し、cumin が Implemen
 
 - 「確かめること」の表の行ごとに、結果 (通った、失敗、なし) と、その行が示した要件のIDを書く。失敗と「なし」の行には、見たことを1文で書く。
 - 実行したコマンドと Claude Code のバージョンを書く ([Agentの実機の確認](agent-live-check.md) の「記録の決まり」)。
-- 数えなかった回 (手順6と手順9のやり直し) があれば、回数と理由を書く。
+- 結果に使わなかった回 (手順6と手順9のやり直し) があれば、回数と理由を書く。
 - 使用率の数値、セッションの番号、手元の絶対パス、Client ID、App の名前は書かない。
 
 ## 実機の場面 Merge-1
