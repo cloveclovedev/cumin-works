@@ -63,6 +63,7 @@ Operatorは、次のコマンドを使う。
 
 - 作業中のAgentと、`awaiting-`で始まる状態のIssue
 - 5時間制限と週間制限の使用率、読んだ時刻、今の上限、Agent起動を止めているかとその原因
+- 今週と直近の`status.weeks`週（初期値は4）の、週間制限の使用率、目標、Agentを起動できなかった時間（原因ごと）
 - cuminの停止予約があるか
 - 失敗しているツール動作確認と、異常な状態のIssueとその理由
 - 最後の定期確認の時刻と、そのエラー。モニターファイルがないとき、または最後の定期確認が`poll.interval`の3倍より古いときは、そのこと
@@ -165,6 +166,10 @@ target = 85
 # 週間制限の前倒し。7日未満（CWK-LIMIT-007）（Host）
 lead = "24h"
 
+[status]
+# cumin statusに表示する、今週より前の週の数。0以上（CWK-HOST-004）（Host）
+weeks = 4
+
 # roleごとの設定。plannerとreviewerにも同じキーがある
 [roles.implementer]
 # Agentを動かすCLI。今はClaude Codeだけ（CWK-AGENT-023）（両方）
@@ -232,7 +237,7 @@ disciplines = ["software-engineering"]
 
 - 時間は、`"60s"`や`"50m"`のように、単位を付けて書く
 - リポジトリだけのキーは、Hostの設定ファイルに書くと、知らないキーの誤りになる
-- 次の値は設定にせず、固定の値とする: GitHubの読み取りのやり直しの回数と間隔（`CWK-POLL-007`）、sub-issueを読む数（`CWK-POLL-011`）、続けて失敗したら知らせる回数（`CWK-POLL-010`）、1回の定期確認で2つ以上マージするときの間に待つ秒数（`CWK-MERGE-009`）
+- 次の値は設定にせず、固定の値とする: GitHubの読み取りのやり直しの回数と間隔（`CWK-POLL-007`）、sub-issueを読む数（`CWK-POLL-011`）、続けて失敗したら知らせる回数（`CWK-POLL-010`）、1回の定期確認で2つ以上マージするときの間に待つ秒数（`CWK-MERGE-009`）、リセットの前に使用率を取得する時間（`CWK-LIMIT-010`）
 
 - 検証: `test` 設定の読み込みを単体テスト
 
