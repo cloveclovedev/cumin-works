@@ -50,9 +50,9 @@ type FollowUpMark struct {
 	PullRequest int
 	At          time.Time
 	// Notes are the pull requests of the sub-issue that need a note: the
-	// merged ones that leave work, this one included, and the linked ones
-	// that were still open. The sub-issue is done when each of them has a
-	// note. A marker without the list names its own pull request only.
+	// merged ones, this one included, and the linked ones that were still
+	// open. The sub-issue is done when each of them has a note. A marker
+	// without the list names its own pull request only.
 	Notes []int
 }
 
@@ -270,20 +270,24 @@ func UnfixedSuggestions(threads []ReviewThread, reviewer, implementer string) []
 
 // FollowUpNote returns the follow-up note of a merged pull request that is
 // linked to close the sub-issue, in the form of
-// templates/follow-up-note.md, and whether there is anything to list. With
-// nothing to list, cumin writes no note ("write the follow-up note"). Each
-// item has the ID "F<pull request>-<n>": n counts from 1 through the items
-// of "Follow-up" and then through the suggestions, so the same facts on
-// GitHub always give the same IDs. notes are the pull requests of the
-// sub-issue that need a note, for the marker; nil means this one only.
-func FollowUpNote(sub SubIssue, pr MergedPullRequest, reviewer, implementer string, notes []int) (string, bool) {
+// templates/follow-up-note.md. With nothing to list, the note says so in
+// one line. Each item has the ID "F<pull request>-<n>": n counts from 1
+// through the items of "Follow-up" and then through the suggestions, so the
+// same facts on GitHub always give the same IDs. notes are the pull requests
+// of the sub-issue that need a note, for the marker; nil means this one only.
+func FollowUpNote(sub SubIssue, pr MergedPullRequest, reviewer, implementer string, notes []int) string {
 	if notes == nil {
 		notes = []int{pr.Number}
 	}
 	items := FollowUpItems(FollowUpSection(pr.Body))
 	suggestions := UnfixedSuggestions(pr.Threads, reviewer, implementer)
 	if len(items) == 0 && len(suggestions) == 0 {
-		return "", false
+		return fmt.Sprintf(`## Follow-up from #%d (%s)
+
+Nothing is left.
+
+%s
+`, pr.Number, sub.Title, FollowUpMarker(sub.Number, pr.Number, notes))
 	}
 	n := 0
 	id := func() string {
@@ -320,5 +324,5 @@ func FollowUpNote(sub SubIssue, pr MergedPullRequest, reviewer, implementer stri
 To do any of this work: write a new requirement issue that names the items. This list is only a record.
 
 %s
-`, pr.Number, sub.Title, followUp.String(), list.String(), FollowUpMarker(sub.Number, pr.Number, notes)), true
+`, pr.Number, sub.Title, followUp.String(), list.String(), FollowUpMarker(sub.Number, pr.Number, notes))
 }

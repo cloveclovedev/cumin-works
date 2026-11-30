@@ -7,7 +7,7 @@ cumin writes this comment after a pull request of an implementation issue is mer
 
 ## Rules
 
-- Write the comment only if there is something to list.
+- Write the comment for every merged pull request. If there is no item to list, write the form "Nothing is left" below.
 - Write at most one comment for each pull request. End the comment with the hidden marker line, which names the implementation issue, the pull request, and every pull request of the issue that needs a note. cumin finds its notes by the marker after a restart.
 - Give each item the ID `F<pull request>-<n>`. Count `<n>` from 1 through the whole note: first the items of "Follow-up", then the suggestions.
 - Copy each item of "Follow-up" from the pull request description as it is, under a heading with its ID. Do not change the text. A line that starts with `- ` starts an item, and every other line belongs to the item above. Text before the first such line is one item.
@@ -30,6 +30,16 @@ cumin writes this comment after a pull request of an implementation issue is mer
 - ...
 
 To do any of this work: write a new requirement issue that names the items. This list is only a record.
+
+<!-- cumin:follow-up-note issue=<implementation issue> pull-request=<pull request> notes=<the pull requests of the issue that need a note, comma-separated> -->
+```
+
+## Template: nothing is left
+
+```markdown
+## Follow-up from #<pull request> (<implementation issue title>)
+
+Nothing is left.
 
 <!-- cumin:follow-up-note issue=<implementation issue> pull-request=<pull request> notes=<the pull requests of the issue that need a note, comma-separated> -->
 ```

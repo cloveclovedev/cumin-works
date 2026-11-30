@@ -184,8 +184,8 @@ type RequirementIssue struct {
 	// It is false when another account added it, and when it was not read.
 	StatusCounts bool
 	// FollowUpsDone says that no closed sub-issue needs a follow-up note
-	// any more: each one has its note, was closed without a merge, or
-	// left nothing to copy. The poll sets it after "write the follow-up
+	// any more: each one has its note, or was closed without a merge.
+	// The poll sets it after "write the follow-up
 	// note", and "request the acceptance check" waits for it.
 	FollowUpsDone bool
 }

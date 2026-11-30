@@ -172,10 +172,11 @@ func TestANoteInTheFixedFormOnceAcrossRestarts(t *testing.T) {
 	}
 }
 
-// The test of a top-level requirement in cumin-core.md: "Follow-up" is None
-// and every non-blocking
-// comment is Fixed, so no note is written.
-func TestNothingLeftGivesNoNote(t *testing.T) {
+// CWK-MERGE-016 and CWK-MERGE-017: "Follow-up" is None and every suggestion
+// is Fixed, so the note says in one line that nothing is left. A restart of
+// cumin adds no second note and reads no pull request again, and the
+// acceptance check does not wait.
+func TestNothingLeftGivesOneNoteOfOneLineAcrossRestarts(t *testing.T) {
 	body := "## What\nAdd the login screen.\n\n## Follow-up\n<!-- Work outside the scope. Or \"None\". -->\nNone\n"
 	threads := []githubtest.ReviewThread{
 		{Path: "lib/login.dart", Line: 12, Comments: []githubtest.ReviewComment{
@@ -189,8 +190,55 @@ func TestNothingLeftGivesNoNote(t *testing.T) {
 	sc := newFollowUpScene(t, body, threads)
 	sc.pollAndWait(t, sc.service())
 
-	if n := len(followUpNotes(sc)); n != 0 {
-		t.Errorf("%d follow-up notes, want none", n)
+	notes := followUpNotes(sc)
+	if len(notes) != 1 {
+		t.Fatalf("%d follow-up notes, want 1", len(notes))
+	}
+	want := "## Follow-up from #21 (" + subIssueTitle + ")\n\n" +
+		"Nothing is left.\n\n" +
+		"<!-- cumin:follow-up-note issue=10 pull-request=21 notes=21 -->\n"
+	if notes[0].Body != want {
+		t.Errorf("the note:\n%s\nwant:\n%s", notes[0].Body, want)
+	}
+	// The fake Planner leaves no comment, so the acceptance check runs a
+	// second time.
+	if n := sc.agentRuns(t); n != 2 {
+		t.Errorf("%d agent runs, want 2", n)
+	}
+
+	service := sc.service()
+	sc.pollAndWait(t, service)
+	sc.pollAndWait(t, service)
+	if n := len(followUpNotes(sc)); n != 1 {
+		t.Errorf("%d follow-up notes after a restart, want 1", n)
+	}
+	if n := closerReads(t, sc); n != 2 {
+		t.Errorf("%d reads of pull requests, want 2", n)
+	}
+}
+
+// CWK-MERGE-020: cumin creates no issue after it wrote a follow-up note,
+// through REST or GraphQL, also in the polls that follow.
+func TestAFollowUpNoteCreatesNoIssue(t *testing.T) {
+	for _, body := range []string{followUpBody, "## Follow-up\nNone\n"} {
+		t.Run(body, func(t *testing.T) {
+			sc := newFollowUpScene(t, body, nil)
+			service := sc.service()
+			sc.pollAndWait(t, service)
+			sc.pollAndWait(t, service)
+
+			if n := len(followUpNotes(sc)); n != 1 {
+				t.Fatalf("%d follow-up notes, want 1", n)
+			}
+			for _, r := range sc.fake.Requests() {
+				if r.Method == "POST" && strings.HasSuffix(r.Path, "/issues") {
+					t.Errorf("a request to create an issue: %s %s", r.Method, r.Path)
+				}
+				if r.Path == "/graphql" && strings.Contains(string(r.Body), "createIssue") {
+					t.Errorf("a GraphQL request to create an issue: %s", r.Body)
+				}
+			}
+		})
 	}
 }
 
@@ -273,10 +321,7 @@ func TestFollowUpNote_FollowsTheTemplate(t *testing.T) {
 	pr := workflow.MergedPullRequest{Number: 21, Merged: true, Body: followUpBody, Threads: []workflow.ReviewThread{
 		{Path: "a.go", Line: 3, Comments: []workflow.ReviewComment{{Author: "r[bot]", Body: "todo (non-blocking): Add a test.", URL: "https://example.test/c"}}},
 	}}
-	note, ok := workflow.FollowUpNote(workflow.SubIssue{Number: 10, Title: "Title"}, pr, "r[bot]", "i[bot]", nil)
-	if !ok {
-		t.Fatal("no note")
-	}
+	note := workflow.FollowUpNote(workflow.SubIssue{Number: 10, Title: "Title"}, pr, "r[bot]", "i[bot]", nil)
 	fields := []string{"## Follow-up from #", "### From the pull request description", "#### F", "### Suggestions that are not fixed", "- F", ": `", "To do any of this work: write a new requirement issue that names the items. This list is only a record.", "<!-- cumin:follow-up-note issue="}
 	at := -1
 	for _, field := range fields {
@@ -296,19 +341,28 @@ func TestFollowUpNote_FollowsTheTemplate(t *testing.T) {
 	if strings.Contains(note, "**") {
 		t.Error("the note uses bold text")
 	}
+	nothing := workflow.FollowUpNote(workflow.SubIssue{Number: 10, Title: "Title"}, workflow.MergedPullRequest{Number: 21, Merged: true}, "r[bot]", "i[bot]", nil)
+	for _, field := range []string{"## Follow-up from #", "\nNothing is left.\n", "<!-- cumin:follow-up-note issue="} {
+		if !strings.Contains(template, field) {
+			t.Errorf("the template has no %q", field)
+		}
+		if !strings.Contains(nothing, field) {
+			t.Errorf("the note of a pull request with nothing left has no %q:\n%s", field, nothing)
+		}
+	}
 }
 
 // Either part may be empty; the empty part says None.
 func TestFollowUpNote_AnEmptyPartSaysNone(t *testing.T) {
 	t.Parallel()
 	sub := workflow.SubIssue{Number: 10, Title: "Title"}
-	onlyText, ok := workflow.FollowUpNote(sub, workflow.MergedPullRequest{Number: 21, Body: followUpBody}, "r[bot]", "i[bot]", nil)
-	if !ok || !strings.Contains(onlyText, "### Suggestions that are not fixed\nNone\n") {
+	onlyText := workflow.FollowUpNote(sub, workflow.MergedPullRequest{Number: 21, Body: followUpBody}, "r[bot]", "i[bot]", nil)
+	if !strings.Contains(onlyText, "### Suggestions that are not fixed\nNone\n") {
 		t.Errorf("a note without suggestions:\n%s", onlyText)
 	}
 	threads := []workflow.ReviewThread{{Path: "a.go", Comments: []workflow.ReviewComment{{Author: "r[bot]", Body: "todo (non-blocking): Add a test.", URL: "u"}}}}
-	onlyComments, ok := workflow.FollowUpNote(sub, workflow.MergedPullRequest{Number: 21, Threads: threads}, "r[bot]", "i[bot]", nil)
-	if !ok || !strings.Contains(onlyComments, "### From the pull request description\nNone\n") {
+	onlyComments := workflow.FollowUpNote(sub, workflow.MergedPullRequest{Number: 21, Threads: threads}, "r[bot]", "i[bot]", nil)
+	if !strings.Contains(onlyComments, "### From the pull request description\nNone\n") {
 		t.Errorf("a note without follow-up text:\n%s", onlyComments)
 	}
 	// A thread without a line names the file only.
@@ -323,14 +377,14 @@ func TestFollowUpNote_EachBulletIsOneItemWithAnID(t *testing.T) {
 	t.Parallel()
 	body := "## Follow-up\n- Translate the error text.\n- Add the password reset.\n- Remove the old screen.\n\n---\nsignature\n"
 	threads := []workflow.ReviewThread{{Path: "a.go", Line: 3, Comments: []workflow.ReviewComment{{Author: "r[bot]", Body: "todo (non-blocking): Add a test.", URL: "u"}}}}
-	note, ok := workflow.FollowUpNote(workflow.SubIssue{Number: 10, Title: "Title"}, workflow.MergedPullRequest{Number: 21, Body: body, Threads: threads}, "r[bot]", "i[bot]", nil)
+	note := workflow.FollowUpNote(workflow.SubIssue{Number: 10, Title: "Title"}, workflow.MergedPullRequest{Number: 21, Body: body, Threads: threads}, "r[bot]", "i[bot]", nil)
 	want := "### From the pull request description\n" +
 		"#### F21-1\n- Translate the error text.\n\n" +
 		"#### F21-2\n- Add the password reset.\n\n" +
 		"#### F21-3\n- Remove the old screen.\n\n" +
 		"### Suggestions that are not fixed\n" +
 		"- F21-4: `a.go:3` — todo (non-blocking): Add a test. (u)\n\n"
-	if !ok || !strings.Contains(note, want) {
+	if !strings.Contains(note, want) {
 		t.Errorf("the note:\n%s\nwant the part:\n%s", note, want)
 	}
 }
@@ -410,7 +464,7 @@ func TestFollowUpMarks_ReadsTheMarkerOfANoteInTheOldForm(t *testing.T) {
 		t.Errorf("the marks of a note in the old form: %+v", marks)
 	}
 	// The marker line of a new note is the same line.
-	note, _ := workflow.FollowUpNote(workflow.SubIssue{Number: 10, Title: "Title"}, workflow.MergedPullRequest{Number: 21, Body: followUpBody}, "r[bot]", "i[bot]", []int{21, 22})
+	note := workflow.FollowUpNote(workflow.SubIssue{Number: 10, Title: "Title"}, workflow.MergedPullRequest{Number: 21, Body: followUpBody}, "r[bot]", "i[bot]", []int{21, 22})
 	if !strings.HasSuffix(note, "\n<!-- cumin:follow-up-note issue=10 pull-request=21 notes=21,22 -->\n") {
 		t.Errorf("the marker line of a new note:\n%s", note)
 	}
@@ -597,21 +651,19 @@ func TestAwaitingPlanReview_AFailedNoteKeepsTheAcceptanceCheckWaiting(t *testing
 	}
 }
 
-// A pull request with nothing to list, and a sub-issue closed without a
-// merge, need no note, so "request the acceptance check" does not wait for them.
+// A sub-issue closed without a merge needs no note, so "request the
+// acceptance check" does not wait for one.
 func TestNoNoteNeededDoesNotKeepTheAcceptanceCheckWaiting(t *testing.T) {
 	tests := []struct {
 		name  string
-		body  string
 		scene followUpScene
 	}{
-		{"nothing to list", "## Follow-up\nNone\n", followUpScene{}},
-		{"no linked pull request", followUpBody, followUpScene{notLinked: true}},
-		{"a linked pull request that was not merged", followUpBody, followUpScene{notMerged: true}},
+		{"no linked pull request", followUpScene{notLinked: true}},
+		{"a linked pull request that was not merged", followUpScene{notMerged: true}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			sc := newFollowUpScene(t, tt.body, nil, tt.scene)
+			sc := newFollowUpScene(t, followUpBody, nil, tt.scene)
 			sc.pollAndWait(t, sc.service())
 
 			// The fake Planner leaves no comment, so the acceptance
