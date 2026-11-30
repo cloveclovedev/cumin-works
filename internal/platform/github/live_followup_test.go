@@ -19,11 +19,19 @@ Closes #%d
 - Follow-1 left this line on purpose. The note must copy it as it is.
 `
 
+// followUpLiveReview is the body of the review of Follow-1, with one
+// pre-existing problem in the form of templates/review.md.
+const followUpLiveReview = `Result: Approved (round 1 of 5)
+
+### Pre-existing problems
+- issue (pre-existing): ` + "`README.md:1`" + ` Follow-1 left this problem on purpose.
+`
+
 // TestLiveFollowUpFixture prepares the live scenario Follow-1
 // (docs/ja/development/live-tests.md): a requirement issue with only
 // cumin/type/requirement, its sub-issue, and a pull request of the
 // Implementer App that closes the sub-issue. The Reviewer App leaves two
-// non-blocking comments; the Implementer App answers one with "Fixed". The
+// non-blocking comments and one pre-existing problem; the Implementer App answers one with "Fixed". The
 // Maintainer merges the pull request by hand, then runs cumin. Nothing is closed
 // at the end of the test: the procedure says how to clean up.
 //
@@ -63,7 +71,7 @@ func TestLiveFollowUpFixture(t *testing.T) {
 	// Official: REST "Create a review for a pull request". COMMENT needs a
 	// body; each comment names a line of the diff.
 	review := map[string]any{
-		"commit_id": head, "event": "COMMENT", "body": "Result: Approved (round 1 of 3)",
+		"commit_id": head, "event": "COMMENT", "body": followUpLiveReview,
 		"comments": []map[string]any{
 			{"path": path, "line": 1, "side": "RIGHT", "body": "suggestion (non-blocking): Say in the file which scenario wrote it.\n\nWhy: a reader of main does not know.\nFix: add one line."},
 			{"path": path, "line": 2, "side": "RIGHT", "body": "nitpick (non-blocking): End the file with a period.\n\nWhy: style.\nFix: add a period."},
