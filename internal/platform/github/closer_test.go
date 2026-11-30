@@ -2,7 +2,9 @@ package github_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/cloveclovedev/cumin-works/internal/platform/github"
@@ -11,7 +13,8 @@ import (
 
 // All reviews are read, over as many pages as they fill, with the author as
 // the REST API shows it. GitHub makes a review of each reply in a thread, so
-// one pull request can have more reviews than a page.
+// one pull request can have more reviews than a page. Only the first page
+// asks for the description and the threads.
 func TestReadPullRequestNote_ReadsTheBodiesOfAllReviews(t *testing.T) {
 	fake, server := githubtest.New(t)
 	repo := fake.AddRepository("example-org", "example-repo")
@@ -20,7 +23,7 @@ func TestReadPullRequestNote_ReadsTheBodiesOfAllReviews(t *testing.T) {
 		reviews = append(reviews, githubtest.Review{Author: "example-reviewer", AuthorIsBot: true, State: "COMMENTED", Body: fmt.Sprintf("body %d", i)})
 	}
 	threads := []githubtest.ReviewThread{{Path: "a.go", Line: 1}}
-	fake.AddPullRequest(repo, &githubtest.PullRequest{Number: 21, Closed: true, Merged: true, Threads: threads, Reviews: reviews})
+	fake.AddPullRequest(repo, &githubtest.PullRequest{Number: 21, Closed: true, Merged: true, Body: "the description", Threads: threads, Reviews: reviews})
 	client := github.NewAppClient(server.URL, server.Client())
 
 	pr, _, err := client.ReadPullRequestNote(context.Background(), githubtest.Token, "example-org", "example-repo", 21)
@@ -39,10 +42,22 @@ func TestReadPullRequestNote_ReadsTheBodiesOfAllReviews(t *testing.T) {
 			t.Errorf("review %d = %+v, want body %d of %s", i, review, i, author)
 		}
 	}
-	if len(pr.Threads) != 1 {
-		t.Errorf("%d threads, want 1", len(pr.Threads))
+	if len(pr.Threads) != 1 || pr.Body != "the description" {
+		t.Errorf("%d threads and the description %q, want 1 thread and the description", len(pr.Threads), pr.Body)
 	}
-	if n := fake.CountRequests("POST", "/graphql"); n != 3 {
-		t.Errorf("%d GraphQL requests, want 3", n)
+	var firstPages []bool
+	for _, r := range fake.Requests() {
+		var body struct {
+			Variables struct {
+				FirstPage bool `json:"firstPage"`
+			} `json:"variables"`
+		}
+		if err := json.Unmarshal(r.Body, &body); err != nil {
+			t.Fatal(err)
+		}
+		firstPages = append(firstPages, body.Variables.FirstPage)
+	}
+	if !slices.Equal(firstPages, []bool{true, false, false}) {
+		t.Errorf("firstPage of the requests = %v, want true, false, false", firstPages)
 	}
 }

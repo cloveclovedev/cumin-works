@@ -111,6 +111,9 @@ func (f *Fake) serveGraphQL(w http.ResponseWriter, body []byte) {
 			// the follow-up note.
 			Linked  int `json:"linked"`
 			Threads int `json:"threads"`
+			// FirstPage asks for the description and the threads beside
+			// the reviews.
+			FirstPage bool `json:"firstPage"`
 			// IssueID and PullRequestIDs belong to the closing link.
 			IssueID        string   `json:"issueId"`
 			PullRequestIDs []string `json:"pullRequestIds"`
@@ -149,7 +152,7 @@ func (f *Fake) serveGraphQL(w http.ResponseWriter, body []byte) {
 		return
 	}
 	if v.Number != 0 && v.Threads != 0 {
-		f.servePullRequestNote(w, repo, v.Number, v.Threads, v.After)
+		f.servePullRequestNote(w, repo, v.Number, v.Threads, v.After, v.FirstPage)
 		return
 	}
 	if v.Number != 0 && v.Last != 0 {
@@ -356,10 +359,10 @@ func (f *Fake) serveLinked(w http.ResponseWriter, repo *Repository, number, firs
 }
 
 // servePullRequestNote answers the query of one pull request for the
-// follow-up note: the description, the review threads, and one page of the
-// reviews. The cursor is the index of the first review of the next page.
+// follow-up note: the description and the review threads on the first page, and one
+// page of the reviews. The cursor is the index of the first review of the next page.
 // Official: PullRequest.reviewThreads and PullRequest.reviews.
-func (f *Fake) servePullRequestNote(w http.ResponseWriter, repo *Repository, number, threads int, after *string) {
+func (f *Fake) servePullRequestNote(w http.ResponseWriter, repo *Repository, number, threads int, after *string, firstPage bool) {
 	pr, ok := repo.PullRequests[number]
 	if !ok {
 		writeJSON(w, http.StatusOK, map[string]any{
@@ -393,6 +396,10 @@ func (f *Fake) servePullRequestNote(w http.ResponseWriter, repo *Repository, num
 			})
 			return thread
 		}),
+	}
+	if !firstPage {
+		delete(node, "body")
+		delete(node, "reviewThreads")
 	}
 	start := 0
 	if after != nil {

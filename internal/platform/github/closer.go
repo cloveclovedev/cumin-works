@@ -42,16 +42,18 @@ const linkedQuery = `query($owner: String!, $name: String!, $number: Int!, $link
 // description, the review threads, and the bodies of the reviews. Official,
 // GraphQL schema: PullRequest.reviewThreads and
 // PullRequestReviewThread.comments are connections. Checked by introspection
-// on 2026-09-30; one query cost 1 point. PullRequest.reviews is a connection
-// of PullRequestReview, whose body is a String!. Checked in the public schema
-// on 2026-11-30.
-const pullRequestNoteQuery = `query($owner: String!, $name: String!, $number: Int!, $threads: Int!, $after: String) {
+// on 2026-09-30. PullRequest.reviews is a connection of PullRequestReview,
+// whose body is a String!. Checked in the public schema on 2026-11-30. From
+// the second page of the reviews on, the query reads only the reviews
+// (@include). On 2026-11-30 the first page and a later page cost 1 point
+// each.
+const pullRequestNoteQuery = `query($owner: String!, $name: String!, $number: Int!, $threads: Int!, $after: String, $firstPage: Boolean!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       number
       merged
-      body
-      reviewThreads(first: $threads) {
+      body @include(if: $firstPage)
+      reviewThreads(first: $threads) @include(if: $firstPage) {
         pageInfo { hasNextPage }
         nodes {
           path
@@ -157,7 +159,7 @@ func (c *AppClient) ReadPullRequestNote(ctx context.Context, token, owner, repo 
 	}
 	var rate RateLimit
 	readPage := func(after *string) (*pullRequestNoteNode, error) {
-		variables := map[string]any{"owner": owner, "name": repo, "number": number, "threads": closerPageSize, "after": after}
+		variables := map[string]any{"owner": owner, "name": repo, "number": number, "threads": closerPageSize, "after": after, "firstPage": after == nil}
 		var resp pullRequestNoteResponse
 		request := map[string]any{"query": pullRequestNoteQuery, "variables": variables}
 		if err := c.do(ctx, token, http.MethodPost, "/graphql", "/graphql", request, http.StatusOK, &resp); err != nil {
