@@ -11,8 +11,8 @@ import (
 // Sender takes the finished text of one notification to one channel.
 // internal/platform/discord implements it. The value is plain text, not a
 // type of this package, so that a provider package never imports a feature
-// package (docs/ja/designs/code-layout.md, the topic on the direction of
-// the dependencies).
+// package (docs/ja/architecture/overview.md, the direction of the
+// dependencies).
 type Sender interface {
 	Send(ctx context.Context, text string) error
 }

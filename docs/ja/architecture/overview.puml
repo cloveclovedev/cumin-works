@@ -1,0 +1,69 @@
+@startuml overview
+' cumin-works - the packages and the direction of their dependencies.
+' An arrow means "imports". The arrows come from the imports of the code, tests left out.
+' The arrows of cmd/cumin are left out: it imports every package.
+' Render: run scripts/render-diagrams.sh at the root of the repository.
+
+title Packages and the direction of dependencies
+skinparam shadowing false
+skinparam componentStyle rectangle
+
+package "cmd/" {
+  [cmd/cumin\nwires everything] as cmd
+}
+
+package "features" {
+  [internal/workflow\ndecide and apply the next action] as workflow
+  [internal/agent\none agent run] as agent
+  [internal/quota\nusage limit rules] as quota
+  [internal/notify\nnotification text and entry] as notify
+  [internal/setup\ncumin setup] as setup
+}
+
+package "internal/platform/" {
+  [github] as github
+  [discord] as discord
+  [keychain] as keychain
+}
+
+package "internal/core/" {
+  [config] as config
+  [state] as state
+}
+
+package "text for agents" {
+  [roles] as roles
+  [disciplines] as disciplines
+  [templates] as templates
+}
+
+note right of cmd
+  cmd/cumin imports every package below,
+  and wires discord into notify.
+  Its arrows are left out.
+end note
+
+workflow --> agent
+workflow --> quota
+workflow --> notify
+workflow --> github
+workflow --> config
+workflow --> state
+
+agent --> github
+agent --> config
+agent --> roles
+agent --> disciplines
+agent --> templates
+
+quota --> config
+quota --> state
+
+setup --> github
+setup --> keychain
+setup --> config
+
+github --> config
+config --> disciplines
+roles --> config
+@enduml

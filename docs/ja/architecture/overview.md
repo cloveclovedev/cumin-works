@@ -1,16 +1,52 @@
 # ソースコード全体構成
 
-<!-- このプロダクトのコードの地図である。機能ごとの設計文書の全体像は、このページを指す。 -->
+cumin-worksのコードの全体構成である。機能ごとの設計文書の全体像は、このページを指す。コードの構成の方針と理由は、[技術要素](../requirements/technology.md)に書く。
 
-<!-- コードの全体を図で示す。図はPlantUMLで書き、このページと同じディレクトリにoverview.pumlと描画したoverview.svgを置き、次の2行で示す。図のラベルは英語で書く。
+## 依存の向き
 
-![パッケージ](overview.svg)
+![パッケージと依存の向き](overview.svg)
 
 図の元ファイル: [overview.puml](overview.puml)
 
--->
+- 依存は、図の矢印の向きにだけ持つ
+- `cmd/cumin`が、全てのパッケージを組み立てる。ほかのパッケージは、互いの実装をつながない。図では、`cmd/cumin`の矢印を省いている
+- `internal/core/`は`internal/platform/`を使わない。`internal/platform/`は`internal/core/`を使ってよい
+- `internal/platform/`は、機能のパッケージ（`internal/workflow`、`internal/agent`、`internal/quota`、`internal/notify`、`internal/setup`）を使わない
+- GitHubの型（RESTの本文、GraphQLの応答）は、`internal/platform/github`の中で止める。ほかのパッケージには、cuminの型だけを渡す
+- 判定のファイルは、HTTPのクライアント、`os/exec`、GitHubの型を使わない
+- `roles`、`disciplines`、`templates`は、自分のMarkdownを読み出すだけで、互いを使わない。Agentに渡す指示にまとめるのは、`internal/agent`だけである
+- `internal/notify`は、送る手段を外から受け取る。`internal/platform/discord`はその手段の1つで、`internal/notify`を使わない。2つをつなぐのは`cmd/cumin`である
 
-<!-- 1つのパッケージを1行に書く。「設計」には、そのパッケージを持つ設計文書へのリンクを書く。設計文書がなければ「なし」と書く。 -->
+## パッケージ
 
 | パッケージ | 役割 | 設計 |
 |---|---|---|
+| `cmd/cumin` | サブコマンドを振り分け、設定と鍵を読み、全てのパッケージを組み立てて動かす | なし |
+| `internal/workflow` | GitHubの事実から次のアクションを決める判定と、それを適用する定期確認 | [レビューの提案とフォローアップノートの項目](../designs/review-follow-up/index.md) |
+| `internal/agent` | 1回のAgent起動。指示の合成、作業ディレクトリ、Claude CodeのCLIの実行、使用率の読み取り | なし |
+| `internal/quota` | 利用制限の判定 | なし |
+| `internal/notify` | 通知の内容と文章、送る入口 | なし |
+| `internal/setup` | `cumin setup`の手順 | なし |
+| `internal/core/config` | Hostの設定とリポジトリの設定の読み込み、初期値 | なし |
+| `internal/core/state` | Hostのローカルのファイルの形と読み書き | なし |
+| `internal/core/testenv` | テストだけが使う補助 | なし |
+| `internal/platform/github` | GitHubのRESTとGraphQLの呼び出し、GitHub Appの認証 | [レビューの提案とフォローアップノートの項目](../designs/review-follow-up/index.md) |
+| `internal/platform/github/githubtest` | 受け入れテストの偽のGitHub | なし |
+| `internal/platform/discord` | Discordのwebhookで文章を送る | なし |
+| `internal/platform/keychain` | macOSのKeychainの読み書き | なし |
+| `roles` | roleごとの契約の文章と、その読み出し | [レビューの提案とフォローアップノートの項目](../designs/review-follow-up/index.md) |
+| `disciplines` | 専門知識ごとの基準と、リスクの基準の初期値 | [レビューの提案とフォローアップノートの項目](../designs/review-follow-up/index.md) |
+| `templates` | GitHubに残す文章のテンプレート | [レビューの提案とフォローアップノートの項目](../designs/review-follow-up/index.md) |
+| `plugins/cumin-maintainer` | 人が使うClaude Codeのplugin | なし |
+| `tools/status-bar` | モニターファイルを読むメニューバーのアプリ | なし |
+| `scripts` | Hostと対象のリポジトリの道具 | なし |
+
+## ファイルの役割
+
+機能のパッケージの中は、役割ごとのファイルに分ける。
+
+| ファイル | 役割 |
+|---|---|
+| `domain.go`と、判定を主題ごとに分けたファイル | 型と、GitHubの事実から次のアクションを決める判定 |
+| `service.go`と、アクションごとのファイル | 手順。判定を呼び、GitHubとAgentの起動をつなぐ |
+| 外部の相手の名前のファイル | 外部とのやりとり |
