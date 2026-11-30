@@ -44,19 +44,10 @@ All documents are in Japanese under `docs/ja/`. Start at `docs/ja/index.md` and 
 
 ## Code
 
-- Go, standard library first. Do not rebuild a large or security-sensitive component that a well-maintained library already provides: propose the library with your reasons and ask before you add it.
-- Module path: `github.com/cloveclovedev/cumin-works`.
-- The architecture is a lightweight clean architecture, organized by feature. Dependencies point inward: I/O adapters depend on the rules, and the rules depend on nothing external. Keep it lighter than a textbook clean architecture: no use-case classes, no repository interfaces, and no mapping layers unless a real need exists. The next rules say how to apply this.
-- Where shared code goes. Apply the questions in this order:
-  1. Does one feature own it? Keep it in that feature's package (`internal/<feature>/`). Example: the Claude Code adapter belongs to `internal/agent/`.
-  2. Is it shared and provider-neutral? Put it in `internal/core/`. The test: when the provider changes, only configuration changes. Example: config loading, logging.
-  3. Is it shared and provider-specific? Put it in `internal/platform/`. The provider's types (SDK objects, HTTP DTOs) stop at this boundary. Example: GitHub, macOS Keychain.
-  4. Does it wire implementations together? Put it in `cmd/cumin/`.
-  5. Is it text that an agent receives (a role file, a discipline file, a template)? It is neither `internal/core/` nor `internal/platform/`. Keep it at the top level (`roles/`, `disciplines/`, `templates/`), embedded by its own package, so that it is easy to find and to review.
-- `internal/platform/*` may import `internal/core/*`. `internal/core/*` never imports `internal/platform/*`. Feature packages never import each other's adapters.
-- Inside a feature package, separate roles by file: pure rules and models (`domain.go`), orchestration (`service.go`), outbound I/O (`store.go` or a file named for the external system). The pure rules import no HTTP client, no `os/exec`, and no provider type.
-- Do not add an interface unless a second implementation or a real testing need exists.
-- The packages and their files are listed in `docs/ja/designs-old/code-layout.md`. Do not create empty packages. Update that document in the pull request that changes the layout.
+- Go, standard library first. Module path: `github.com/cloveclovedev/cumin-works`.
+- The policy of the code structure, the policy on libraries and test doubles, and their reasons are in `docs/ja/requirements/technology.md`. The packages, the direction of the dependencies, and the roles of the files are in `docs/ja/architecture/overview.md`. Read both before you add a package, a file, an interface, or a library, and follow them.
+- Ask before you add a library: propose it with your reasons.
+- Update `docs/ja/architecture/overview.md` in the pull request that adds or removes a package, or that changes a dependency between packages.
 - Logs are structured (`log/slog`, JSON) on stdout. Never log tokens, keys, webhook URLs, or quota numbers at info level.
 - Code, comments, test names, commit messages, and pull requests are in English.
 
