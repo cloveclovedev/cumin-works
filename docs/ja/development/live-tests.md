@@ -618,10 +618,31 @@ Reviewer が1ラウンド目に `REQUEST_CHANGES` を出し、cumin が Implemen
 
 実行の結果は、この見出しの下に、実行ごとの見出し `#### 実行の記録 (<日付>)` で残す。日付は `2026-09-19` の形で書く。新しい記録を上に足し、前の記録は消さない。
 
-- 「確かめること」の表の行ごとに、結果 (通った、失敗、なし) と、その行が示した要件のIDを書く。失敗と「なし」の行には、見たことを1文で書く。
+- 「確かめること」の表の行ごとに、結果 (`PASS`、`FAIL`、`N/A`) と、その行が示した要件のIDを書く。`FAIL` と `N/A` の行には、見たことを1文で書く。
 - 実行したコマンドと Claude Code のバージョンを書く ([Agentの実機の確認](agent-live-check.md) の「記録の決まり」)。
 - 結果に使わなかった回 (手順6と手順9のやり直し) があれば、回数と理由を書く。
 - 使用率の数値、セッションの番号、手元の絶対パス、Client ID、App の名前は書かない。
+
+#### 実行の記録 (2026-11-30)
+
+`5abe7a7` のバイナリと、Claude Code 2.1.332 で実行した。launchd の cumin が動いていない、開発用の Mac で動かした。`cumin run --config <設定ファイル>` を、手順5と手順8で1回ずつ起動した。結果に使わなかった回はない。
+
+| # | 結果 | 示した要件 |
+|---|---|---|
+| 1 | PASS | `CWK-REVIEW-001`、`CWK-REVIEW-005` |
+| 2 | PASS | `CWK-REVIEW-011`、`CWK-REVIEW-012` |
+| 3 | PASS | `CWK-REVIEW-012` |
+| 4 | PASS | `CWK-REVIEW-005` |
+| 5 | PASS | `CWK-REVIEW-019` |
+| 6 | PASS | `CWK-REVIEW-019` |
+| 7 | PASS | `CWK-REVIEW-020` |
+| 8 | PASS | `CWK-REVIEW-005`、`CWK-AGENT-018` |
+| 9 | PASS | `CWK-REVIEW-001` |
+| 10 | PASS | `CWK-REVIEW-002`、`CWK-REVIEW-014.3` |
+| 11 | PASS | `CWK-REVIEW-011` |
+| 12 | PASS | `CWK-REVIEW-014.3` |
+| 13 | N/A。レビューの本文の `### Pre-existing problems` は、2回とも `None` だった。 | なし |
+| 14 | PASS | `CWK-HOST-002` |
 
 ## 実機の場面 Merge-1
 
