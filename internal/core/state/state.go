@@ -38,7 +38,7 @@ type Issue struct {
 	SessionID string `json:"session_id,omitempty"`
 	// ReviewerSessionID is the session of the last Reviewer run of the
 	// issue. The Reviewer and the Implementer never share a session
-	// (agents/reviewer.md); round 2 and later resume this one
+	// (roles/reviewer.md); round 2 and later resume this one
 	// ("request the review").
 	ReviewerSessionID string `json:"reviewer_session_id,omitempty"`
 	// CheckFixRequests is how many check fixes cumin has asked for since
