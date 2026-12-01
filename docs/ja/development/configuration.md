@@ -52,6 +52,7 @@ Hostの設定ファイルと、対象のリポジトリの設定ファイルに�
 - キーを書かないことと、空の値を書くことは違う。キーを書かなければ、上の表の初期値になる。`model = ""` や `effort = ""` と書けば、cuminはその値をCLIに渡さず、CLIの既定になる。
 - モデルのエイリアス (`opus` など) が指すモデルは、Claude Codeの更新で新しくなる。同じモデルを使い続けるときは、完全なモデル名 (`claude-opus-5-5` など) を書く。モデルの初期値は、エイリアスである。
 - cuminは、モデルの名前を確かめない。
+- Plannerの初期値の `fable` は、契約の種類によっては、利用枠ではなく使用クレジット (usage credits) に課金される。cuminが使う `-p` の実行では、Claude Codeは確認せずに課金する。cuminのしきい値は5h枠とweekly枠だけを見るので、この課金を止めない。また、Fable 5.2は、Claude Code 2.1.321以降を必要とする (公式: [Model configuration](https://code.claude.com/docs/en/model-config))。別のモデルにするときは、`roles.planner.model` に書く。
 
 ## 時間帯
 
