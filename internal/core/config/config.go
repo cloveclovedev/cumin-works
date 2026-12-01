@@ -228,11 +228,12 @@ type RoleSettings struct {
 	// CLIPath is the executable of the CLI. A relative name is found on
 	// PATH. Tests point it at a fake CLI.
 	CLIPath string
-	// Model is the model of the CLI. The settings file sets it over the
-	// default of the role; empty means the default model of the CLI.
+	// Model is the model of the CLI. The order of strength is the default
+	// of the role, the Host file, then the repository file. Empty means
+	// the default model of the CLI.
 	Model string
-	// Effort is the effort of the CLI. The settings file sets it over the
-	// default; empty means the default effort of the CLI.
+	// Effort is the effort of the CLI, in the same order of strength.
+	// Empty means the default effort of the CLI.
 	Effort string
 }
 
