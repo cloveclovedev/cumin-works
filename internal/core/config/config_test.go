@@ -15,6 +15,15 @@ repositories = ["example-org/example-repo"]
 work_dir = "/tmp/cumin-work"
 `
 
+// defaultModels are the default models of the settings table.
+var defaultModels = map[Role]string{RolePlanner: "fable", RoleImplementer: "opus", RoleReviewer: "opus"}
+
+// defaultRoleSettings are the default settings of a role whose default
+// model is model.
+func defaultRoleSettings(model string) RoleSettings {
+	return RoleSettings{TimeLimit: 50 * time.Minute, CLI: CLIClaudeCode, CLIPath: "claude", Model: model, Effort: "high"}
+}
+
 func writeFile(t *testing.T, content string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "config.toml")
@@ -57,8 +66,8 @@ func TestLoadAppliesDefaults(t *testing.T) {
 	if s.MergeMethod != MergeSquash {
 		t.Errorf("MergeMethod = %q, want squash", s.MergeMethod)
 	}
-	for _, role := range []Role{RolePlanner, RoleImplementer, RoleReviewer} {
-		want := RoleSettings{TimeLimit: 50 * time.Minute, CLI: CLIClaudeCode, CLIPath: "claude"}
+	for role, model := range defaultModels {
+		want := defaultRoleSettings(model)
 		if got := s.Roles[role]; got != want {
 			t.Errorf("Roles[%s] = %+v, want %+v", role, got, want)
 		}
@@ -230,6 +239,36 @@ func TestLoadAcceptsEveryEffortOfEveryRole(t *testing.T) {
 			}
 			if got := s.Roles[role].Effort; got != effort {
 				t.Errorf("Roles[%s].Effort = %q, want %q", role, got, effort)
+			}
+		}
+	}
+}
+
+// A role table that sets one key keeps the default of the others.
+func TestLoadKeepsTheDefaultsOfTheOtherKeysOfARole(t *testing.T) {
+	for role, model := range defaultModels {
+		defaults := defaultRoleSettings(model)
+		tests := []struct {
+			line string
+			set  func(*RoleSettings)
+		}{
+			{`time_limit = "40m"`, func(s *RoleSettings) { s.TimeLimit = 40 * time.Minute }},
+			{`model = "example-model"`, func(s *RoleSettings) { s.Model = "example-model" }},
+			{`effort = "low"`, func(s *RoleSettings) { s.Effort = "low" }},
+			// An empty value is a value: the default of the CLI applies.
+			{`model = ""`, func(s *RoleSettings) { s.Model = "" }},
+			{`effort = ""`, func(s *RoleSettings) { s.Effort = "" }},
+		}
+		for _, tt := range tests {
+			s, err := Load(writeFile(t, fmt.Sprintf("%s[roles.%s]\n%s\n", required, role, tt.line)))
+			if err != nil {
+				t.Errorf("Load with %s of the %s: %v", tt.line, role, err)
+				continue
+			}
+			want := defaults
+			tt.set(&want)
+			if got := s.Roles[role]; got != want {
+				t.Errorf("Roles[%s] with %s = %+v, want %+v", role, tt.line, got, want)
 			}
 		}
 	}

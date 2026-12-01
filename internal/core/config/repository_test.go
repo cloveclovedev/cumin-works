@@ -125,7 +125,7 @@ func TestWithRepository_AnUnknownNotifyKeyIsAnError(t *testing.T) {
 }
 
 func TestWithRepository_SetsTheCLIAndTheModelOfOneRole(t *testing.T) {
-	host := hostSettings(t, "[roles.implementer]\ncli_path = \"/opt/claude\"\ntime_limit = \"40m\"\nmodel = \"opus\"\n")
+	host := hostSettings(t, "[roles.implementer]\ncli_path = \"/opt/claude\"\ntime_limit = \"40m\"\nmodel = \"haiku\"\n")
 	s := withRepository(t, host, "[roles.implementer]\nmodel = \"sonnet\"\n")
 
 	implementer := s.Roles[RoleImplementer]
@@ -137,13 +137,51 @@ func TestWithRepository_SetsTheCLIAndTheModelOfOneRole(t *testing.T) {
 		t.Errorf("implementer = %+v, want the Host path, time limit, and CLI", implementer)
 	}
 	// The other roles stay.
-	if s.Roles[RoleReviewer].Model != "" {
+	if s.Roles[RoleReviewer] != host.Roles[RoleReviewer] {
 		t.Errorf("reviewer = %+v, want the Host settings", s.Roles[RoleReviewer])
 	}
 	// An empty model is a value: it means the default model of the CLI.
 	s = withRepository(t, host, "[roles.implementer]\nmodel = \"\"\n")
 	if s.Roles[RoleImplementer].Model != "" {
 		t.Errorf("model = %q, want empty", s.Roles[RoleImplementer].Model)
+	}
+}
+
+// The order of strength of the model and of the effort is the default, the
+// Host file, then the repository file. An empty value is a value at each
+// level.
+func TestWithRepository_ThreeLevelsOfTheModelAndTheEffort(t *testing.T) {
+	for role, model := range defaultModels {
+		table := "[roles." + string(role) + "]\n"
+		const (
+			inHost       = "model = \"host-model\"\neffort = \"low\"\n"
+			inRepository = "model = \"repository-model\"\neffort = \"max\"\n"
+			empty        = "model = \"\"\neffort = \"\"\n"
+		)
+		tests := []struct {
+			name       string
+			host       string
+			file       string
+			wantModel  string
+			wantEffort string
+		}{
+			{"the default", "", "", model, "high"},
+			{"the Host file", inHost, "", "host-model", "low"},
+			{"an empty value of the Host file", empty, "", "", ""},
+			{"the repository file over the default", "", inRepository, "repository-model", "max"},
+			{"the repository file over the Host file", inHost, inRepository, "repository-model", "max"},
+			{"the repository file over an empty value of the Host file", empty, inRepository, "repository-model", "max"},
+			{"an empty value of the repository file over the default", "", empty, "", ""},
+			{"an empty value of the repository file over the Host file", inHost, empty, "", ""},
+		}
+		for _, tt := range tests {
+			t.Run(string(role)+"/"+tt.name, func(t *testing.T) {
+				s := withRepository(t, hostSettings(t, table+tt.host), table+tt.file)
+				if got := s.Roles[role]; got.Model != tt.wantModel || got.Effort != tt.wantEffort {
+					t.Errorf("model = %q, effort = %q, want %q and %q", got.Model, got.Effort, tt.wantModel, tt.wantEffort)
+				}
+			})
+		}
 	}
 }
 
@@ -372,13 +410,13 @@ func TestWithRepository_SyntaxErrorIsAnError(t *testing.T) {
 }
 
 func TestWithRepository_DoesNotChangeTheHostSettings(t *testing.T) {
-	host := hostSettings(t, "max_review_rounds = 4\n[roles.implementer]\nmodel = \"opus\"\n")
+	host := hostSettings(t, "max_review_rounds = 4\n[roles.implementer]\nmodel = \"haiku\"\n")
 	s := withRepository(t, host, "max_review_rounds = 2\nmerge_method = \"merge\"\n[roles.implementer]\nmodel = \"sonnet\"\n")
 
 	if host.MaxReviewRounds != 4 || host.MergeMethod != MergeSquash {
 		t.Errorf("the Host settings changed: %+v", host)
 	}
-	if host.Roles[RoleImplementer].Model != "opus" {
+	if host.Roles[RoleImplementer].Model != "haiku" {
 		t.Errorf("the Host role changed: %+v", host.Roles[RoleImplementer])
 	}
 	if s.Roles[RoleImplementer].Model != "sonnet" {

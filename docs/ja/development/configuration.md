@@ -33,8 +33,8 @@ Hostの設定ファイルと、対象のリポジトリの設定ファイルに�
 | `roles.<role>.time_limit` | Agentの実行時間の上限 | `"50m"` | 0より大きく、`"55m"` 以下 |
 | `roles.<role>.cli` | Agentを動かすCLI | `"claude-code"` | v0.1では `"claude-code"` だけ |
 | `roles.<role>.cli_path` | CLIの実行ファイル。ディレクトリを含まない名前は、`PATH` から探す。受け入れテストは、偽のCLIの実行ファイルを指す | `"claude"` | 空にできない |
-| `roles.<role>.model` | Agentを動かすモデル。空なら、CLIの既定のモデルを使う | 空 | なし |
-| `roles.<role>.effort` | Agentのeffort。空なら、CLIの既定のeffortを使う | 空 | 空、`"low"`、`"medium"`、`"high"`、`"xhigh"`、`"max"` のどれか |
+| `roles.<role>.model` | Agentを動かすモデル。エイリアスか、完全なモデル名を書く。空 (`""`) なら、CLIの既定のモデルを使う。下の「モデルとeffort」を参照 | `planner` は `"fable"`、`implementer` と `reviewer` は `"opus"` | なし |
+| `roles.<role>.effort` | Agentのeffort。空 (`""`) なら、CLIの既定のeffortを使う。下の「モデルとeffort」を参照 | `"high"` | 空、`"low"`、`"medium"`、`"high"`、`"xhigh"`、`"max"` のどれか |
 | `quota.five_hour.threshold` | 5h枠のしきい値 (%)。どの時間帯にも入らない時刻に使われる | `85` | 1〜100 |
 | `quota.five_hour.bands` | 5h枠の時間帯ごとのしきい値。下の「時間帯」を参照 | なし | 時間帯どうしは、重ねられない |
 | `quota.weekly.target` | weekly枠のペースの上限の式の目標 (%) | `85` | 1〜100 |
@@ -46,6 +46,13 @@ Hostの設定ファイルと、対象のリポジトリの設定ファイルに�
 - `<app>` は、`cumin-core` と、上の3つのroleのどれかである。
 - `<organization>` は、対象のリポジトリの持ち主の名前である。
 - weekly枠に時間帯はない。リセットの曜日や時刻も、設定には持たない。週の始まりは、使用率とともに読むリセット時刻から決まる。
+
+## モデルとeffort
+
+- キーを書かないことと、空の値を書くことは違う。キーを書かなければ、上の表の初期値になる。`model = ""` や `effort = ""` と書けば、cuminはその値をCLIに渡さず、CLIの既定になる。
+- モデルのエイリアス (`opus` など) が指すモデルは、Claude Codeの更新で新しくなる。同じモデルを使い続けるときは、完全なモデル名 (`claude-opus-5-5` など) を書く。モデルの初期値は、エイリアスである。
+- cuminは、モデルの名前を確かめない。
+- Plannerの初期値の `fable` は、契約の種類によっては、利用枠ではなく使用クレジット (usage credits) に課金される。cuminが使う `-p` の実行では、Claude Codeは確認せずに課金する。cuminのしきい値は5h枠とweekly枠だけを見るので、この課金を止めない。また、Fable 5.2は、Claude Code 2.1.321以降を必要とする (公式: [Model configuration](https://code.claude.com/docs/en/model-config))。別のモデルにするときは、`roles.planner.model` に書く。
 
 ## 時間帯
 
@@ -84,8 +91,8 @@ merge_method = "squash"
 time_limit = "50m"
 cli = "claude-code"
 cli_path = "claude"
-model = ""
-effort = ""
+model = "opus"
+effort = "high"
 
 [quota.five_hour]
 threshold = 85

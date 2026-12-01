@@ -317,17 +317,23 @@ func TestPoll_AppliesTheSettingsOfTheRepository(t *testing.T) {
 }
 
 // A repository that has no .cumin/config.toml runs with the Host settings.
+// A Host file that sets no model and no effort gives the defaults of the
+// role to the CLI.
 func TestPoll_WithoutTheFileUsesTheHostSettings(t *testing.T) {
 	sc := newScene(t)
 	service := sc.service()
+	service.Settings.Roles = sc.loadRoles(t)
 
 	if err := service.Poll(context.Background()); err != nil {
 		t.Fatalf("poll: %v", err)
 	}
 	service.Wait()
 
-	if args := sc.record(t, "agent.args"); strings.Contains(args, "--model\x00") {
-		t.Errorf("the agent ran with a model, want the Host settings (none):\n%q", args)
+	args := sc.record(t, "agent.args")
+	for _, want := range []string{"--model\x00opus\x00", "--effort\x00high\x00"} {
+		if !strings.Contains(args, want) {
+			t.Errorf("the agent did not run with the default %q of the Implementer:\n%q", want, args)
+		}
 	}
 	if logs := sc.logs.String(); !strings.Contains(logs, `"settings":"host"`) {
 		t.Errorf("the poll log does not say that the settings are the Host ones:\n%s", logs)
