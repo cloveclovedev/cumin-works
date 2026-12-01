@@ -53,20 +53,21 @@ scripts/render-diagrams.sh <in.puml> <out.svg>
 
 必要なものはDockerだけである。スクリプトは [tools/plantuml/Dockerfile](../../../tools/plantuml/Dockerfile) からイメージを作り、そのイメージで書き出す。
 
+`.puml` を直したら、SVGも書き出し直してコミットする。
+
 ### イメージの作成
 
-![スクリプトは docker build を実行する。成功すれば、出力を見せずに図の書き出しに進む。失敗すれば、何回目かとその回の出力の全部を標準エラーに書く。3回に満たなければ10秒待ってもう一度作り、3回失敗したら終了コード1で終わる](render-diagrams-build.svg)
+![--check で、違う図がなければ、終了コード0で終わる。ほかのときは、スクリプトは docker build を実行する。成功すれば、出力を見せずに図の書き出しに進む。失敗すれば、何回目かとその回の出力の全部を標準エラーに書く。3回に満たなければ10秒待ってもう一度作り、3回失敗したら終了コード1で終わる](render-diagrams-build.svg)
 
 図の元ファイル: [render-diagrams-build.puml](render-diagrams-build.puml)
 
 イメージの作成は `apt-get` でネットワークを使うので、一時的に失敗することがある。どの使い方 (全ての図、1つの図、`--check`) でも、スクリプトは同じ関数 `build_image` でイメージを作る。
 
 - 最大3回作る。2回の間に10秒待つ。待つ秒数は、環境変数 `CUMIN_DIAGRAMS_BUILD_INTERVAL` で変えられる。テストがこれを0にする。
-- 失敗するたびに、何回目かと、その回の出力の全部を標準エラーに書く。`docker build` には `--progress=plain` を付け、各手順の出力を一時ファイルに取る ([docker buildx build](https://docs.docker.com/reference/cli/docker/buildx/build/))。
+- 失敗するたびに、何回目かと、その回の出力の全部を標準エラーに書く。`docker build` には環境変数 `BUILDKIT_PROGRESS=plain` を渡し、各手順の出力を一時ファイルに取る ([Build variables](https://docs.docker.com/build/building/variables/))。
 - 成功した回の出力は見せない。
 - 3回とも失敗すると、図を書き出さずに終了コード1で終わる。
-
-`.puml` を直したら、SVGも書き出し直してコミットする。
+- イメージを作る間にCtrl-C (SIGINT) かSIGTERMを受けると、もう一度作らずに、終了コード130か143で終わる。
 
 ## 書き出し忘れの確認
 

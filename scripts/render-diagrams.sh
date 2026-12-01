@@ -18,13 +18,17 @@ fi
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
+# docker build catches the signal and fails, so without these traps the
+# script takes a signal for a failed try and builds again.
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # Build the image. The apt-get of the Dockerfile needs the network, so a
 # failed build is tried again, at most 3 tries. The output of a try is shown
 # only when the try fails.
 build_image() {
   try=1
-  until docker build --progress=plain --tag "$image" "$root/tools/plantuml" >"$tmp/build.log" 2>&1; do
+  until BUILDKIT_PROGRESS=plain docker build --tag "$image" "$root/tools/plantuml" >"$tmp/build.log" 2>&1; do
     echo "error: the build of the image failed (try $try of 3):" >&2
     cat "$tmp/build.log" >&2
     [ "$try" -lt 3 ] || return 1

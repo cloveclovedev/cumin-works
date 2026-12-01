@@ -6,8 +6,17 @@ skinparam shadowing false
 skinparam defaultFontName sans-serif
 
 start
-:scripts/render-diagrams.sh\nselect the diagrams to render;
-:build the image\ndocker build --progress=plain\nthe output goes to a temporary file;
+:scripts/render-diagrams.sh;
+if (--check?) then (yes)
+  :select the diagrams that differ from the base;
+  if (a diagram differs?) then (no)
+    :end with exit code 0;
+    stop
+  else (yes)
+  endif
+else (no)
+endif
+:build the image\nBUILDKIT_PROGRESS=plain docker build\nthe output goes to a temporary file;
 while (the build failed?) is (yes)
   :write the number of the try and\nthe whole output to standard error;
   if (this was try 3?) then (yes)
@@ -19,9 +28,4 @@ while (the build failed?) is (yes)
 endwhile (no)
 :render each diagram\ndocker run;
 stop
-
-note right
-  With --check and no diagram to render,
-  the script ends before the build.
-end note
 @enduml

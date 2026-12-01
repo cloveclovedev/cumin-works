@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
 // diagrams is a repository that the test builds in a temporary directory,
@@ -23,15 +26,27 @@ type diagrams struct {
 }
 
 // The fake docker writes every call to the file CALLS, one line for each
-// call. Its build writes one line to standard output and one to standard
-// error, with the number of the build. The first FAILED_BUILDS builds fail. Its render of a source is the line "rendered" and then the source,
-// so the SVG that the test commits for a source is the same bytes.
+// call. A build writes one line to standard output and one to standard
+// error, with the number of the build. The first FAILED_BUILDS builds fail.
+// With BUILD_STARTED, the first build creates that file, runs until a signal,
+// catches the signal, and fails, as the real docker build does. The render of
+// a source is the line "rendered" and then the source, so the SVG that the
+// test commits for a source is the same bytes.
 const fakeDocker = `#!/bin/sh
 echo "docker $*" >>"$CALLS"
 if [ "$1" = "build" ]; then
   build="$(grep -c '^docker build ' "$CALLS")"
   echo "stdout of build $build"
   echo "stderr of build $build" >&2
+  if [ -n "${BUILD_STARTED:-}" ] && [ "$build" -eq 1 ]; then
+    trap 'exit 1' INT TERM
+    : >"$BUILD_STARTED"
+    i=0
+    while [ "$i" -lt 300 ]; do
+      /bin/sleep 0.1
+      i=$((i + 1))
+    done
+  fi
   [ "$build" -gt "${FAILED_BUILDS:-0}" ]
   exit
 fi
@@ -45,6 +60,11 @@ for arg in "$@"; do
 done
 name="$(basename "$last" .puml)"
 { echo rendered; cat "$work/$name.puml"; } >"$out/$name.svg"
+`
+
+// The fake sleep writes every call to the file CALLS, and does not wait.
+const fakeSleep = `#!/bin/sh
+echo "sleep $*" >>"$CALLS"
 `
 
 // rendered returns the SVG that the fake docker writes for a source.
@@ -61,6 +81,7 @@ func newDiagrams(t *testing.T) *diagrams {
 		"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
 		"CALLS="+d.calls,
 		"FAILED_BUILDS=0",
+		"BUILD_STARTED=",
 		"CUMIN_DIAGRAMS_BUILD_INTERVAL=0",
 		"GIT_CONFIG_GLOBAL="+os.DevNull,
 		"GIT_CONFIG_SYSTEM="+os.DevNull,
@@ -71,6 +92,7 @@ func newDiagrams(t *testing.T) *diagrams {
 	}
 	for path, content := range map[string]string{
 		filepath.Join(bin, "docker"):                     fakeDocker,
+		filepath.Join(bin, "sleep"):                      fakeSleep,
 		d.path("scripts/render-diagrams.sh"):             string(script),
 		d.path("tools/plantuml/Dockerfile"):              "FROM plantuml\n",
 		d.path("docs/ja/designs/one.puml"):               "@startuml one\n@enduml\n",
@@ -307,6 +329,79 @@ func TestRenderDiagrams_AnImageThatNeverBuildsFailsAfterThreeTries(t *testing.T)
 			}
 			if got := d.builds(); got != 3 {
 				t.Errorf("docker build was called %d times, want 3", got)
+			}
+			d.wantRenders()
+		})
+	}
+}
+
+func TestRenderDiagrams_TheScriptWaitsTenSecondsBetweenTwoTries(t *testing.T) {
+	d := newDiagrams(t)
+	d.env = append(d.env, "FAILED_BUILDS=100", "CUMIN_DIAGRAMS_BUILD_INTERVAL=")
+	d.write("tools/plantuml/Dockerfile", "FROM plantuml:next\n")
+
+	d.check()
+
+	var got []string
+	for _, line := range strings.Split(strings.TrimSpace(mustRead(t, d.calls)), "\n") {
+		if strings.HasPrefix(line, "docker build ") {
+			line = "build"
+		}
+		got = append(got, line)
+	}
+	want := "build, sleep 10, build, sleep 10, build"
+	if strings.Join(got, ", ") != want {
+		t.Errorf("calls = %q, want %q", strings.Join(got, ", "), want)
+	}
+}
+
+func TestRenderDiagrams_ASignalDuringTheBuildEndsTheScript(t *testing.T) {
+	for _, tt := range []struct {
+		signal syscall.Signal
+		code   int
+	}{
+		{syscall.SIGINT, 130},
+		{syscall.SIGTERM, 143},
+	} {
+		t.Run(tt.signal.String(), func(t *testing.T) {
+			// A child of a test that ignores the signal ignores it too, and
+			// its shell cannot trap it. Notify makes the child start with
+			// the default action.
+			caught := make(chan os.Signal, 1)
+			signal.Notify(caught, tt.signal)
+			defer signal.Stop(caught)
+
+			d := newDiagrams(t)
+			started := filepath.Join(t.TempDir(), "started")
+			d.env = append(d.env, "BUILD_STARTED="+started)
+			d.write("tools/plantuml/Dockerfile", "FROM plantuml:next\n")
+			cmd := exec.Command(d.path("scripts/render-diagrams.sh"), "--check", "base")
+			cmd.Env = d.env
+			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+				if _, err := os.Stat(started); err == nil {
+					break
+				}
+				if time.Now().After(deadline) {
+					syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+					cmd.Wait()
+					t.Fatal("the build did not start")
+				}
+			}
+			// The terminal sends the signal of Ctrl-C to the process group.
+			if err := syscall.Kill(-cmd.Process.Pid, tt.signal); err != nil {
+				t.Fatal(err)
+			}
+			err := cmd.Wait()
+
+			if code := exitCode(t, err); code != tt.code {
+				t.Errorf("exit code = %d, want %d", code, tt.code)
+			}
+			if got := d.builds(); got != 1 {
+				t.Errorf("docker build was called %d times, want 1", got)
 			}
 			d.wantRenders()
 		})
