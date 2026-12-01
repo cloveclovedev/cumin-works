@@ -1,7 +1,6 @@
 package scripts
 
 import (
-	"bufio"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -22,15 +21,7 @@ func startWithCDPATH(t *testing.T, top, name string, env []string, args ...strin
 	command := exec.Command("scripts/"+name, args...)
 	command.Dir = top
 	command.Env = append(append([]string{}, env...), "CDPATH="+other)
-	stdout, err := command.StdoutPipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	command.Stderr = command.Stdout
-	if err := command.Start(); err != nil {
-		t.Fatal(err)
-	}
-	return &waitRun{t: t, command: command, lines: bufio.NewScanner(stdout)}
+	return startRun(t, command)
 }
 
 // realPath returns the path without a symbolic link, as the scripts see
@@ -72,9 +63,7 @@ func TestInstall_WorksOnItsOwnRepositoryWithCDPATH(t *testing.T) {
 	i.recordGoDirectory()
 	top := realPath(t, "..")
 
-	out, code := startWithCDPATH(t, top, "install.sh", []string{
-		"PATH=" + i.bin, "HOME=" + i.health.dir, "CALLS=" + i.calls,
-	}, "--prefix", i.prefix).end()
+	out, code := startWithCDPATH(t, top, "install.sh", i.environ(), "--prefix", i.prefix).end()
 
 	if code != 0 {
 		t.Errorf("exit code = %d, want 0\n%s", code, out)
@@ -88,11 +77,7 @@ func TestLiveScenario_WorksOnItsOwnRepositoryWithCDPATH(t *testing.T) {
 	l.recordGoDirectory()
 	top := realPath(t, "..")
 
-	run := startWithCDPATH(t, top, "live-scenario.sh", []string{
-		"PATH=" + l.bin, "HOME=" + l.health.dir, "CALLS=" + l.calls,
-		"HOST_CONFIG=" + l.hostConfig, "DURING_TEST=" + l.duringTest,
-		"CUMIN_LIVE_SCENARIO_INTERVAL=0.05", "CUMIN_HEALTH_INTERVAL=0.05", "CUMIN_HEALTH_NOW=" + l.health.now,
-	}, "--repo", "example/sandbox", "--config", l.sandboxConfig)
+	run := startWithCDPATH(t, top, "live-scenario.sh", l.environ(), "--repo", "example/sandbox", "--config", l.sandboxConfig)
 	l.endCumin(run)
 	l.twoPolls(run)
 	out, code := run.end()

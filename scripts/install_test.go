@@ -1,7 +1,6 @@
 package scripts
 
 import (
-	"bufio"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -182,23 +181,21 @@ func newInstall(t *testing.T) *install {
 	return &install{replace: newReplace(t)}
 }
 
-// start starts the script, with a short wait between two reads.
-func (i *install) start(args ...string) *waitRun {
-	i.t.Helper()
-	command := exec.Command("./install.sh", append([]string{"--prefix", i.prefix}, args...)...)
-	command.Env = append([]string{
+// environ returns the environment of a run, with a short wait between two
+// reads.
+func (i *install) environ() []string {
+	return append([]string{
 		"PATH=" + i.bin, "HOME=" + i.health.dir, "CALLS=" + i.calls,
 		"CUMIN_INSTALL_INTERVAL=0.05", "CUMIN_HEALTH_INTERVAL=0.05", "CUMIN_HEALTH_NOW=" + i.health.now,
 	}, i.env...)
-	stdout, err := command.StdoutPipe()
-	if err != nil {
-		i.t.Fatal(err)
-	}
-	command.Stderr = command.Stdout
-	if err := command.Start(); err != nil {
-		i.t.Fatal(err)
-	}
-	return &waitRun{t: i.t, command: command, lines: bufio.NewScanner(stdout)}
+}
+
+// start starts the script.
+func (i *install) start(args ...string) *waitRun {
+	i.t.Helper()
+	command := exec.Command("./install.sh", append([]string{"--prefix", i.prefix}, args...)...)
+	command.Env = i.environ()
+	return startRun(i.t, command)
 }
 
 // writeOldBinary puts the binary that the Host runs today in the prefix.
