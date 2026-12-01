@@ -101,7 +101,8 @@ func (h *health) write(path, content string) {
 var standardTools = []string{"plutil", "date", "sed", "awk", "sleep", "tr"}
 
 // command returns the script with the files of the Host, a fixed "now",
-// and a PATH that holds only the standard tools.
+// and a PATH that holds only the standard tools. A tool that is already in
+// bin, such as the date of fakeClock, stays.
 func (h *health) command(args ...string) *exec.Cmd {
 	h.t.Helper()
 	bin := filepath.Join(h.dir, "bin")
@@ -357,6 +358,10 @@ func (h *health) fakeClock() {
 [ "$*" = "+%s" ] || exec '` + date + `' "$@"
 read -r now <'` + h.clock() + `' && echo "$now"
 `
+	// command may have linked the real date here, and a write follows a link.
+	if err := os.RemoveAll(filepath.Join(bin, "date")); err != nil {
+		h.t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(bin, "date"), []byte(fake), 0o700); err != nil {
 		h.t.Fatal(err)
 	}
@@ -458,11 +463,11 @@ func TestCuminHealth_WaitPollsFailsWithTimeLimitAtTheLimit(t *testing.T) {
 	h.fakeClock()
 	h.writeClock(1000)
 
-	run := h.startWait("--wait-polls", "2", "--timeout", "60")
+	run := h.startWait("--wait-polls", "2", "--timeout", "1")
 	run.until("waiting for 2 poll(s)")
 	h.writePoll("2026-10-04T06:59:00Z", "")
 	run.until("poll 1 of 2: 2026-10-04T06:59:00Z, no error")
-	h.writeClock(1060)
+	h.writeClock(1001)
 	// The report comes after the time limit. A script that goes on from
 	// there reads the second poll and ends with exit code 0.
 	run.until("last poll: 2026-10-04T06:59:00Z")
@@ -472,5 +477,5 @@ func TestCuminHealth_WaitPollsFailsWithTimeLimitAtTheLimit(t *testing.T) {
 	if code != 1 {
 		t.Errorf("exit code = %d, want 1\n%s", code, out)
 	}
-	wantLines(t, out, "error: time limit: the last poll moved 1 time(s) of 2 in 60s")
+	wantLines(t, out, "error: time limit: the last poll moved 1 time(s) of 2 in 1s")
 }
