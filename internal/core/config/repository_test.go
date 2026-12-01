@@ -151,8 +151,7 @@ func TestWithRepository_SetsTheCLIAndTheModelOfOneRole(t *testing.T) {
 // Host file, then the repository file. An empty value is a value at each
 // level.
 func TestWithRepository_ThreeLevelsOfTheModelAndTheEffort(t *testing.T) {
-	models := map[Role]string{RolePlanner: "fable", RoleImplementer: "opus", RoleReviewer: "opus"}
-	for role, model := range models {
+	for role, model := range defaultModels {
 		table := "[roles." + string(role) + "]\n"
 		const (
 			inHost       = "model = \"host-model\"\neffort = \"low\"\n"

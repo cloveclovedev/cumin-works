@@ -15,6 +15,15 @@ repositories = ["example-org/example-repo"]
 work_dir = "/tmp/cumin-work"
 `
 
+// defaultModels are the default models of the settings table.
+var defaultModels = map[Role]string{RolePlanner: "fable", RoleImplementer: "opus", RoleReviewer: "opus"}
+
+// defaultRoleSettings are the default settings of a role whose default
+// model is model.
+func defaultRoleSettings(model string) RoleSettings {
+	return RoleSettings{TimeLimit: 50 * time.Minute, CLI: CLIClaudeCode, CLIPath: "claude", Model: model, Effort: "high"}
+}
+
 func writeFile(t *testing.T, content string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "config.toml")
@@ -57,9 +66,8 @@ func TestLoadAppliesDefaults(t *testing.T) {
 	if s.MergeMethod != MergeSquash {
 		t.Errorf("MergeMethod = %q, want squash", s.MergeMethod)
 	}
-	models := map[Role]string{RolePlanner: "fable", RoleImplementer: "opus", RoleReviewer: "opus"}
-	for role, model := range models {
-		want := RoleSettings{TimeLimit: 50 * time.Minute, CLI: CLIClaudeCode, CLIPath: "claude", Model: model, Effort: "high"}
+	for role, model := range defaultModels {
+		want := defaultRoleSettings(model)
 		if got := s.Roles[role]; got != want {
 			t.Errorf("Roles[%s] = %+v, want %+v", role, got, want)
 		}
@@ -238,9 +246,8 @@ func TestLoadAcceptsEveryEffortOfEveryRole(t *testing.T) {
 
 // A role table that sets one key keeps the default of the others.
 func TestLoadKeepsTheDefaultsOfTheOtherKeysOfARole(t *testing.T) {
-	models := map[Role]string{RolePlanner: "fable", RoleImplementer: "opus", RoleReviewer: "opus"}
-	for role, model := range models {
-		defaults := RoleSettings{TimeLimit: 50 * time.Minute, CLI: CLIClaudeCode, CLIPath: "claude", Model: model, Effort: "high"}
+	for role, model := range defaultModels {
+		defaults := defaultRoleSettings(model)
 		tests := []struct {
 			line string
 			set  func(*RoleSettings)
