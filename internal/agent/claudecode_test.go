@@ -409,6 +409,8 @@ func TestRun_TheEndNamesTheModels(t *testing.T) {
 		{"no modelUsage", initModel, "", "init-model"},
 		{"null", initModel, `,"modelUsage":null`, "init-model"},
 		{"no name", initModel, `,"modelUsage":{}`, "init-model"},
+		{"only an empty name", initModel, `,"modelUsage":{"":{}}`, "init-model"},
+		{"an empty name and a name", initModel, `,"modelUsage":{"":{},"model-a":{}}`, "model-a"},
 		{"a list", initModel, `,"modelUsage":[{"model":"model-a","inputTokens":98765}]`, "init-model"},
 		{"a string", initModel, `,"modelUsage":"model-a"`, "init-model"},
 		{"a number", initModel, `,"modelUsage":98765`, "init-model"},

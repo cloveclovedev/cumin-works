@@ -7,7 +7,8 @@ package agent
 //
 // Options verified in the official documentation: "Run Claude Code
 // programmatically" (headless) and "CLI reference". The events come from
-// measured-constraints.md rows 1 and 26.
+// measured-constraints.md rows 1 and 26; a field from another source names
+// its source.
 
 import (
 	"bytes"
@@ -102,8 +103,11 @@ type event struct {
 	// Fields of the result event.
 	IsError          bool            `json:"is_error"`
 	StructuredOutput json.RawMessage `json:"structured_output"`
-	// ModelUsage has the names of the models of the run as its keys. Only
-	// the names are read, for the log (#885).
+	// ModelUsage has the names of models as its keys. In a resumed session
+	// it can also hold the models of the earlier runs of the session. Only
+	// the names are read, for the log. Official: "Agent SDK reference -
+	// TypeScript" (code.claude.com/docs/en/agent-sdk/typescript), the field
+	// modelUsage of SDKResultMessage.
 	ModelUsage json.RawMessage `json:"modelUsage"`
 	// Field of the rate_limit_event.
 	RateLimitInfo *rateLimitInfo `json:"rate_limit_info"`
@@ -116,7 +120,8 @@ type event struct {
 	// (measured-constraints.md row 86).
 	Skills json.RawMessage `json:"skills"`
 	// Field of the init event that names the model of the session. It is
-	// read only for the log.
+	// read only for the log. Official: the same page, the field model of
+	// SDKSystemMessage.
 	Model json.RawMessage `json:"model"`
 }
 
@@ -511,14 +516,19 @@ func modelFields(req Request, s stream) []any {
 
 // reportedModel returns the names of the models in the result event,
 // sorted and joined with a comma: a run can use more than one, for example
-// through a subagent. Without a name there, it returns the model of the
+// through a subagent. In a resumed session, the names can include the
+// models of the earlier runs of the session, so a name there is no proof
+// that this run used the model (ModelUsage). Without a name there, it returns the model of the
 // init event, and "" when that is missing too. A shape that cumin cannot
 // read counts as missing.
 func reportedModel(s stream) string {
 	if s.result != nil {
 		var usage map[string]json.RawMessage
-		if err := json.Unmarshal(s.result.ModelUsage, &usage); err == nil && len(usage) > 0 {
-			return strings.Join(slices.Sorted(maps.Keys(usage)), ",")
+		if err := json.Unmarshal(s.result.ModelUsage, &usage); err == nil {
+			delete(usage, "") // An empty key is not a name.
+			if len(usage) > 0 {
+				return strings.Join(slices.Sorted(maps.Keys(usage)), ",")
+			}
 		}
 	}
 	var model string
