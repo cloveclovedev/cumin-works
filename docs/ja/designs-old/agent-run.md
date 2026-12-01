@@ -104,13 +104,16 @@ Agentを1回起動して結果を受け取るまでの、Host側の設計をま�
 ### 出力の読み取り
 
 - 標準出力の1行を1つのJSONとして読み、`type` で見分ける。読むのは次の3種類だけで、ほかは読み飛ばす。
-  - `system` の `init`: セッションの番号 (`session_id`) と、起動の記録の確認に使う項目 (「起動の記録の確認」)。
+  - `system` の `init`: セッションの番号 (`session_id`) と、起動の記録の確認に使う項目 (「起動の記録の確認」)、ログに出すモデルの名前 (`model`)。
   - `rate_limit_event`: `rate_limit_info.unifiedWindows` の `five_hour` と `seven_day` にある `utilization` (0から1) と `resetsAt` (Unix秒) (実測 1)。1回の実行で何度も出るので、最後のものを使用率とする。
-  - `result`: `session_id`、`subtype`、`is_error`、`structured_output` (実測 26)。
+  - `result`: `session_id`、`subtype`、`is_error`、`structured_output` (実測 26)、ログに出すモデルの名前 (`modelUsage` のキー)。
 - 正常終了とみなすのは、終了コードが0で、`result` があり、`is_error` が偽で、`structured_output` がスキーマに合い、`blocked` なら理由が空でない場合である。呼び出し処理には、セッションの番号、結果、使用率を返す。
 - `rate_limit_event` がなくても異常終了にはせず、使用率を「読めなかった」として返す。着手前の使用率の確認は、別の話題 (cumin本体の設計メモ) が受け持つ。
 - 異常終了は、種類を付けて返す。種類は、プロセスの失敗 (起動できない、終了コードが0でない)、`result` がない、`is_error` が真、結果がスキーマに合わない、実行時間の上限、である。やり直すかどうかは、呼び出し処理がこの種類を見て決める。
-- 使用率の数値はdebugのログにだけ出す。infoのログに出すのは、セッションの番号、結果、異常終了の種類である。標準エラー出力はdebugのログに出す。
+- 使用率の数値はdebugのログにだけ出す。infoのログに出すのは、セッションの番号、結果、異常終了の種類と、次の項目のモデルとeffortである。標準エラー出力はdebugのログに出す。
+- 実行の終わりの行 (`agent end` と `agent abnormal end`) には、次の3つの項目を必ず出す (`CWK-AGENT-028`)。3つの値はログにだけ使い、完了の判断にも実行を止める判断にも使わない。
+  - `model` と `effort`: CLIに渡した値。渡さなかったときは空になる。
+  - `reported_model`: `result` の `modelUsage` のキーを、並べ替えてコンマでつないだもの。サブエージェントなどで、1回の実行が複数のモデルを使うことがある。名前を読めないとき (`result` がない、形が変わった) は、`init` の `model` を出す。それもなければ空になる。`modelUsage` の費用とtokenの数は出さない。2つの項目は、ないときや形が変わったときも、実行の終わり方と結果を変えない。
 - `rate_limit_event` は、Agent SDKの文書に `SDKRateLimitEvent` として載っている。cuminが読む `unifiedWindows` は載っていない (実測 2)。形が変われば、使用率は「読めなかった」になる。2026-09-20 の最小の実機実行で、3つのイベントの項目名と、`result` の `subtype: "success"` を確かめた。
 
 ### Agentの環境
