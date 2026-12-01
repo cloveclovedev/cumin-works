@@ -101,7 +101,8 @@ func (h *health) write(path, content string) {
 var standardTools = []string{"plutil", "date", "sed", "awk", "sleep", "tr"}
 
 // command returns the script with the files of the Host, a fixed "now",
-// and a PATH that holds only the standard tools.
+// and a PATH that holds only the standard tools. A tool that is already in
+// bin, such as the date of fakeClock, stays.
 func (h *health) command(args ...string) *exec.Cmd {
 	h.t.Helper()
 	bin := filepath.Join(h.dir, "bin")
@@ -340,6 +341,47 @@ type waitRun struct {
 	out     strings.Builder
 }
 
+// fakeClock puts a fake date on the PATH of the script. It answers date +%s,
+// the clock of the wait, from the file that writeClock writes. Every other
+// call goes to the real date.
+func (h *health) fakeClock() {
+	h.t.Helper()
+	date, err := exec.LookPath("date")
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	bin := filepath.Join(h.dir, "bin")
+	if err := os.MkdirAll(bin, 0o700); err != nil {
+		h.t.Fatal(err)
+	}
+	fake := `#!/bin/sh
+[ "$*" = "+%s" ] || exec '` + date + `' "$@"
+read -r now <'` + h.clock() + `' && echo "$now"
+`
+	// command may have linked the real date here, and a write follows a link.
+	if err := os.RemoveAll(filepath.Join(bin, "date")); err != nil {
+		h.t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bin, "date"), []byte(fake), 0o700); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+// writeClock sets the fake clock to the seconds since the epoch, with a
+// rename, so that the script never reads an empty file.
+func (h *health) writeClock(seconds int) {
+	h.t.Helper()
+	temporary := h.clock() + ".tmp"
+	h.write(temporary, fmt.Sprintf("%d\n", seconds))
+	if err := os.Rename(temporary, h.clock()); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+func (h *health) clock() string {
+	return filepath.Join(h.dir, "clock")
+}
+
 func (h *health) startWait(args ...string) *waitRun {
 	h.t.Helper()
 	command := h.command(args...)
@@ -418,10 +460,18 @@ func TestCuminHealth_WaitPollsFailsOnAnErrorInOneOfThePolls(t *testing.T) {
 func TestCuminHealth_WaitPollsFailsWithTimeLimitAtTheLimit(t *testing.T) {
 	h := newHealth(t)
 	h.writePoll("2026-10-04T06:58:00Z", "")
+	h.fakeClock()
+	h.writeClock(1000)
 
 	run := h.startWait("--wait-polls", "2", "--timeout", "1")
 	run.until("waiting for 2 poll(s)")
 	h.writePoll("2026-10-04T06:59:00Z", "")
+	run.until("poll 1 of 2: 2026-10-04T06:59:00Z, no error")
+	h.writeClock(1001)
+	// The report comes after the time limit. A script that goes on from
+	// there reads the second poll and ends with exit code 0.
+	run.until("last poll: 2026-10-04T06:59:00Z")
+	h.writePoll("2026-10-04T07:00:00Z", "")
 	out, code := run.end()
 
 	if code != 1 {
