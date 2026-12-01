@@ -1,0 +1,27 @@
+@startuml render-diagrams-build
+' cumin works - the build of the image in scripts/render-diagrams.sh: the tries and the output.
+' Document: diagrams.md.
+' Render: run scripts/render-diagrams.sh at the root of the repository.
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+
+start
+:scripts/render-diagrams.sh\nselect the diagrams to render;
+:build the image\ndocker build --progress=plain\nthe output goes to a temporary file;
+while (the build failed?) is (yes)
+  :write the number of the try and\nthe whole output to standard error;
+  if (this was try 3?) then (yes)
+    :end with exit code 1;
+    stop
+  else (no)
+    :wait 10 seconds,\nthen build the image again;
+  endif
+endwhile (no)
+:render each diagram\ndocker run;
+stop
+
+note right
+  With --check and no diagram to render,
+  the script ends before the build.
+end note
+@enduml

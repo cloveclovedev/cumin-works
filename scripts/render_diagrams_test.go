@@ -18,13 +18,23 @@ type diagrams struct {
 	root  string
 	calls string
 	env   []string
+	// stdout is the standard output of the last check.
+	stdout string
 }
 
 // The fake docker writes every call to the file CALLS, one line for each
-// call. Its render of a source is the line "rendered" and then the source,
+// call. Its build writes one line to standard output and one to standard
+// error, with the number of the build. The first FAILED_BUILDS builds fail. Its render of a source is the line "rendered" and then the source,
 // so the SVG that the test commits for a source is the same bytes.
 const fakeDocker = `#!/bin/sh
 echo "docker $*" >>"$CALLS"
+if [ "$1" = "build" ]; then
+  build="$(grep -c '^docker build ' "$CALLS")"
+  echo "stdout of build $build"
+  echo "stderr of build $build" >&2
+  [ "$build" -gt "${FAILED_BUILDS:-0}" ]
+  exit
+fi
 [ "$1" = "run" ] || exit 0
 for arg in "$@"; do
   case "$arg" in
@@ -50,6 +60,8 @@ func newDiagrams(t *testing.T) *diagrams {
 	d.env = append(os.Environ(),
 		"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
 		"CALLS="+d.calls,
+		"FAILED_BUILDS=0",
+		"CUMIN_DIAGRAMS_BUILD_INTERVAL=0",
 		"GIT_CONFIG_GLOBAL="+os.DevNull,
 		"GIT_CONFIG_SYSTEM="+os.DevNull,
 	)
@@ -110,13 +122,21 @@ func (d *diagrams) check() (string, int) {
 	before := d.git("status", "--porcelain")
 	cmd := exec.Command(d.path("scripts/render-diagrams.sh"), "--check", "base")
 	cmd.Env = d.env
-	var stderr bytes.Buffer
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	err := cmd.Run()
+	d.stdout = stdout.String()
 	if after := d.git("status", "--porcelain"); after != before {
 		d.t.Errorf("git status --porcelain after --check = %q, want %q as before", after, before)
 	}
 	return stderr.String(), exitCode(d.t, err)
+}
+
+// builds returns how many times the script called docker build.
+func (d *diagrams) builds() int {
+	d.t.Helper()
+	return strings.Count("\n"+mustRead(d.t, d.calls), "\ndocker build ")
 }
 
 // renders returns the sources that the fake docker rendered, in order, as
@@ -230,6 +250,84 @@ func TestRenderDiagrams_CheckWithAChangedRendererChecksEveryDiagram(t *testing.T
 		t.Errorf("exit code = %d, want 0\n%s", code, stderr)
 	}
 	d.wantRenders("docs/ja/designs/one.puml", "docs/ja/requirements/workflow/two.puml")
+}
+
+func TestRenderDiagrams_CheckTriesAFailedBuildOfTheImageAgain(t *testing.T) {
+	d := newDiagrams(t)
+	d.env = append(d.env, "FAILED_BUILDS=1")
+	d.write("tools/plantuml/Dockerfile", "FROM plantuml:next\n")
+
+	stderr, code := d.check()
+
+	if code != 0 {
+		t.Errorf("exit code = %d, want 0\n%s", code, stderr)
+	}
+	for _, want := range []string{"try 1 of 3", "stdout of build 1\n", "stderr of build 1\n"} {
+		if !strings.Contains(stderr, want) {
+			t.Errorf("standard error = %q, want %q", stderr, want)
+		}
+	}
+	if strings.Contains(stderr, "of build 2") {
+		t.Errorf("standard error = %q, want no output of the build that passed", stderr)
+	}
+	if got := d.builds(); got != 2 {
+		t.Errorf("docker build was called %d times, want 2", got)
+	}
+	d.wantRenders("docs/ja/designs/one.puml", "docs/ja/requirements/workflow/two.puml")
+}
+
+func TestRenderDiagrams_AnImageThatNeverBuildsFailsAfterThreeTries(t *testing.T) {
+	for name, args := range map[string][]string{
+		"check":       {"--check", "base"},
+		"one diagram": {"docs/ja/designs/one.puml", "one.svg"},
+		"every one":   nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := newDiagrams(t)
+			d.env = append(d.env, "FAILED_BUILDS=100")
+			d.write("tools/plantuml/Dockerfile", "FROM plantuml:next\n")
+			cmd := exec.Command(d.path("scripts/render-diagrams.sh"), args...)
+			cmd.Dir = d.root
+			cmd.Env = d.env
+			var stderr bytes.Buffer
+			cmd.Stderr = &stderr
+			err := cmd.Run()
+
+			if code := exitCode(t, err); code != 1 {
+				t.Errorf("exit code = %d, want 1", code)
+			}
+			for _, want := range []string{
+				"try 1 of 3", "stderr of build 1\n",
+				"try 2 of 3", "stderr of build 2\n",
+				"try 3 of 3", "stderr of build 3\n",
+			} {
+				if !strings.Contains(stderr.String(), want) {
+					t.Errorf("standard error = %q, want %q", stderr.String(), want)
+				}
+			}
+			if got := d.builds(); got != 3 {
+				t.Errorf("docker build was called %d times, want 3", got)
+			}
+			d.wantRenders()
+		})
+	}
+}
+
+func TestRenderDiagrams_ABuildThatPassesAtTheFirstTryPrintsNoOutput(t *testing.T) {
+	d := newDiagrams(t)
+	d.write("tools/plantuml/Dockerfile", "FROM plantuml:next\n")
+
+	stderr, code := d.check()
+
+	if code != 0 {
+		t.Errorf("exit code = %d, want 0\n%s", code, stderr)
+	}
+	if stderr != "" || strings.Contains(d.stdout, "of build") {
+		t.Errorf("standard error = %q, standard output = %q, want no output of the build", stderr, d.stdout)
+	}
+	if got := d.builds(); got != 1 {
+		t.Errorf("docker build was called %d times, want 1", got)
+	}
 }
 
 func TestRenderDiagrams_TheUsageTextNamesTheCheckMode(t *testing.T) {

@@ -53,6 +53,19 @@ scripts/render-diagrams.sh <in.puml> <out.svg>
 
 必要なものはDockerだけである。スクリプトは [tools/plantuml/Dockerfile](../../../tools/plantuml/Dockerfile) からイメージを作り、そのイメージで書き出す。
 
+### イメージの作成
+
+![スクリプトは docker build を実行する。成功すれば、出力を見せずに図の書き出しに進む。失敗すれば、何回目かとその回の出力の全部を標準エラーに書く。3回に満たなければ10秒待ってもう一度作り、3回失敗したら終了コード1で終わる](render-diagrams-build.svg)
+
+図の元ファイル: [render-diagrams-build.puml](render-diagrams-build.puml)
+
+イメージの作成は `apt-get` でネットワークを使うので、一時的に失敗することがある。どの使い方 (全ての図、1つの図、`--check`) でも、スクリプトは同じ関数 `build_image` でイメージを作る。
+
+- 最大3回作る。2回の間に10秒待つ。待つ秒数は、環境変数 `CUMIN_DIAGRAMS_BUILD_INTERVAL` で変えられる。テストがこれを0にする。
+- 失敗するたびに、何回目かと、その回の出力の全部を標準エラーに書く。`docker build` には `--progress=plain` を付け、各手順の出力を一時ファイルに取る ([docker buildx build](https://docs.docker.com/reference/cli/docker/buildx/build/))。
+- 成功した回の出力は見せない。
+- 3回とも失敗すると、図を書き出さずに終了コード1で終わる。
+
 `.puml` を直したら、SVGも書き出し直してコミットする。
 
 ## 書き出し忘れの確認
@@ -87,7 +100,7 @@ scripts/render-diagrams.sh --check <base>
 | 終了コード | 意味 |
 |---|---|
 | 0 | 対象の全てのSVGが、書き出し直した結果と同じ |
-| 1 | 違うSVGか、ないSVGがある。そのSVGのパスを標準エラーに1行ずつ書く |
+| 1 | 違うSVGか、ないSVGがある。そのSVGのパスを標準エラーに1行ずつ書く。または、イメージを作れない |
 | 2 | 引数が違う |
 
 CIのジョブ `diagrams` ([ci.yml](../../../.github/workflows/ci.yml)) が、Pull Requestごとにこの確認を実行する。`<base>` は、Pull Requestのbaseのブランチである。変わった図がなければ、書き出さずに通る。

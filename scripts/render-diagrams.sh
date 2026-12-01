@@ -8,19 +8,36 @@ set -eu
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 image="cumin-plantuml:1.2025.4"
+# The tests set this: the seconds between two tries of the image build.
+build_interval="${CUMIN_DIAGRAMS_BUILD_INTERVAL:-10}"
 
 if [ $# -ne 0 ] && [ $# -ne 2 ]; then
   sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 fi
 
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+# Build the image. The apt-get of the Dockerfile needs the network, so a
+# failed build is tried again, at most 3 tries. The output of a try is shown
+# only when the try fails.
+build_image() {
+  try=1
+  until docker build --progress=plain --tag "$image" "$root/tools/plantuml" >"$tmp/build.log" 2>&1; do
+    echo "error: the build of the image failed (try $try of 3):" >&2
+    cat "$tmp/build.log" >&2
+    [ "$try" -lt 3 ] || return 1
+    try=$((try + 1))
+    sleep "$build_interval"
+  done
+}
+
 if [ "${1:-}" = "--check" ]; then
   # The diagrams that differ between <base> and the work tree: a .puml or its
   # SVG, with the files that git does not track yet. A change of the renderer
   # (tools/plantuml/) can change every SVG, so it selects every diagram.
   base="$2"
-  tmp="$(mktemp -d)"
-  trap 'rm -rf "$tmp"' EXIT
   git -C "$root" -c core.quotePath=false diff --name-only "$base" -- docs tools/plantuml >"$tmp/changed"
   git -C "$root" -c core.quotePath=false ls-files --others --exclude-standard -- docs tools/plantuml >>"$tmp/changed"
   if grep -q '^tools/plantuml/' "$tmp/changed"; then
@@ -37,7 +54,7 @@ if [ "${1:-}" = "--check" ]; then
     exit 0
   fi
 
-  docker build --quiet --tag "$image" "$root/tools/plantuml" >/dev/null
+  build_image
 
   # The source directory is read-only and the SVG goes to a temporary
   # directory, so the work tree stays as it is.
@@ -61,7 +78,7 @@ if [ "${1:-}" = "--check" ]; then
   exit "$status"
 fi
 
-docker build --quiet --tag "$image" "$root/tools/plantuml" >/dev/null
+build_image
 
 if [ $# -eq 2 ]; then
   # One diagram outside docs/, for example the diagram of an issue. The source
