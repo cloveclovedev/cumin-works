@@ -279,7 +279,7 @@ func TestRun_CommandLine(t *testing.T) {
 	if !slices.Contains(args, "--verbose") {
 		t.Errorf("args have no --verbose: %q", args)
 	}
-	for _, absent := range []string{"--resume", "--model", "--add-dir", "--bare", "--allowedTools", "--dangerously-skip-permissions"} {
+	for _, absent := range []string{"--resume", "--model", "--effort", "--add-dir", "--bare", "--allowedTools", "--dangerously-skip-permissions"} {
 		if slices.Contains(args, absent) {
 			t.Errorf("args have %s: %q", absent, args)
 		}
@@ -293,20 +293,70 @@ func TestRun_CommandLine(t *testing.T) {
 	}
 }
 
-func TestRun_ResumeAndModel(t *testing.T) {
-	path, record := fakeCLI(t, "done.jsonl", 0)
-	req := request(t)
-	req.SessionID = fixtureSessionID
-	req.Model = "example-model"
-	if _, err := quiet(path).Run(context.Background(), req); err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-	args := recordedArgs(t, record)
-	for flag, want := range map[string]string{"--resume": fixtureSessionID, "--model": "example-model", "--append-system-prompt": req.RoleInstruction} {
-		i := slices.Index(args, flag)
-		if i < 0 || i+1 >= len(args) || args[i+1] != want {
-			t.Errorf("args have no %s %q: %q", flag, want, args)
+// The model and the effort are passed on every start, a continued session
+// included. An empty value leaves only its own option out.
+func TestRun_ModelAndEffort(t *testing.T) {
+	for _, session := range []struct{ name, id string }{{"new session", ""}, {"continued session", fixtureSessionID}} {
+		for _, values := range []struct{ name, model, effort string }{
+			{"both", "example-model", "high"},
+			{"only the model", "example-model", ""},
+			{"only the effort", "", "high"},
+			{"neither", "", ""},
+		} {
+			t.Run(session.name+", "+values.name, func(t *testing.T) {
+				path, record := fakeCLI(t, "done.jsonl", 0)
+				req := request(t)
+				req.SessionID, req.Model, req.Effort = session.id, values.model, values.effort
+				if _, err := quiet(path).Run(context.Background(), req); err != nil {
+					t.Fatalf("Run: %v", err)
+				}
+				args := recordedArgs(t, record)
+				for flag, want := range map[string]string{
+					"--resume":               session.id,
+					"--model":                values.model,
+					"--effort":               values.effort,
+					"--append-system-prompt": req.RoleInstruction,
+				} {
+					i := slices.Index(args, flag)
+					switch {
+					case want == "" && i >= 0:
+						t.Errorf("args have %s: %q", flag, args)
+					case want != "" && (i < 0 || i+1 >= len(args) || args[i+1] != want):
+						t.Errorf("args have no %s %q: %q", flag, want, args)
+					}
+				}
+			})
 		}
+	}
+}
+
+// cumin does not check the model name. On a name that it does not accept,
+// Claude Code sends no request and ends with exit code 1 (measured, #885).
+// The end is the same whether the output holds events or not.
+func TestRun_AModelThatTheCLIDoesNotAcceptIsAnAbnormalEnd(t *testing.T) {
+	const model = "no such model"
+	tests := []struct{ name, fixture, wantSessionID string }{
+		{"no event", "no-events.jsonl", ""},
+		{"init and a result with is_error", "is-error.jsonl", fixtureSessionID},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path, record := fakeCLI(t, tt.fixture, 1)
+			req := request(t)
+			req.Model = model
+			_, err := quiet(path).Run(context.Background(), req)
+			end := abnormalEnd(t, err)
+			if end.Kind != EndProcessFailed || !strings.Contains(end.Detail, "exit code 1") {
+				t.Errorf("AbnormalEnd = %+v, want the kind %s with exit code 1", end, EndProcessFailed)
+			}
+			if end.SessionID != tt.wantSessionID {
+				t.Errorf("SessionID = %q, want %q", end.SessionID, tt.wantSessionID)
+			}
+			args := recordedArgs(t, record)
+			if i := slices.Index(args, "--model"); i < 0 || i+1 >= len(args) || args[i+1] != model {
+				t.Errorf("args have no --model %q: %q", model, args)
+			}
+		})
 	}
 }
 

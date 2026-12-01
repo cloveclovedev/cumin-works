@@ -93,7 +93,8 @@ Agentを1回起動して結果を受け取るまでの、Host側の設計をま�
   - `--permission-mode bypassPermissions`: 全てのツールを許可する。headlessの実行では、許可を求められても答える人がいない。`--dangerously-skip-permissions` と同じ意味である (CLI reference)。
   - `--json-schema <結果のスキーマ>`: 結果を [共通の形式](../requirements/agents/common.md) に従わせる。スキーマの文字列は、コードの側で要件文書と同じに保つ。
   - `--output-format stream-json --verbose`: イベントを1行ずつ読む。`--json-schema` と併用できる (実測 26)。
-  - `--model <モデル>`: 設定 `roles.<role>.model` が空でないときだけ付ける。
+  - `--model <モデル>`: 設定 `roles.<role>.model` が空でないときだけ付ける。続きの依頼でも付ける。モデルの名前は確かめない。CLIが受け付けない名前は、プロセスの失敗の異常終了になる。
+  - `--effort <effort>`: 設定 `roles.<role>.effort` が空でないときだけ付ける。続きの依頼でも付ける。CLIは知らない値でも既定のeffortで動き続けるので、値は設定の読み込みで確かめる。
   - `--resume <セッションの番号>`: 続きの依頼のときだけ付ける (実測 31)。roleの指示と依頼文は、続きの依頼でも改めて渡す。
 - 採らなかった案: `--bare`。サブスクリプションのログインが使えない (実測 6a)。
 - 採らなかった案: `--allowedTools` でツールを列挙する。roleごとの制限は、GitHub Appの権限とrulesetで行う (cumin本体の要件)。
@@ -180,7 +181,7 @@ Agentを1回起動して結果を受け取るまでの、Host側の設計をま�
   3. worktreeでCLIを起動する (「Claude Codeの起動」)。起動の直前に時計を読み、扱うIssue、実行時間の上限、終わる時刻 (Plannerには、ImplementerとReviewerの時間の上限も) を依頼文の先頭に置く。tokenと身元は実行の環境変数にだけ入れ、ログにも戻り値にも手元の状態にも入れない。
 - 入口は、結果と一緒に、roleのAppのbotのlogin (`<slug>[bot]`) を返す。呼び出し処理が、Pull Requestの作成者と比べるためである (「wait for the checks」)。2で読んだ身元をそのまま返すので、読み取りは増えない。
 - 起動の入口は、使用率を読まない。読んだばかりの使用率が呼び出し処理の手元にあれば、起動に最小の実行が要らないためである。使用率を読む最小の実行は、別の入口 (使用率の読み取り) にあり、呼び出し処理が、Agentの起動の前の1つの確認の中で呼ぶ ([利用枠の設計](quota.md) の「Agentの起動の前の確認」)。この入口はtokenを発行しない。
-- roleごとの設定 (CLI、実行ファイル、モデル、時間の上限) と、リポジトリの持ち主とroleの組ごとのAppの認証情報 (設定 `github_apps.<organization>.<role>`) は、起動時に入口へ渡す。設定を読むのは `cmd/cumin` の役目である。身元も、持ち主とroleの組ごとに持つ。
+- roleごとの設定 (CLI、実行ファイル、モデル、effort、時間の上限) と、リポジトリの持ち主とroleの組ごとのAppの認証情報 (設定 `github_apps.<organization>.<role>`) は、起動時に入口へ渡す。設定を読むのは `cmd/cumin` の役目である。身元も、持ち主とroleの組ごとに持つ。
 - CLIが無視できないグローバルな指示ファイルへの備え: 入口は、roleのCLIごとに「そのCLIが読んでしまうユーザアカウントの指示ファイル」の一覧を持ち、実際にあるものを警告として返す。`cumin run` が起動時にこれをログに出す。Claude Codeでは一覧は空である (`--setting-sources project` と自動メモリの環境変数で、全て無視できる。実測 6e、86)。別のCLIを足すときに、そのCLIの一覧を書く。
 - 採らなかった案: tokenの発行を、定期確認で使うtokenの使い回しに乗せる。使い回したtokenは、実行の途中で失効しかねない。
 - 採らなかった案: 身元を設定ファイルに書く。slugとidはGitHubが決める値なので、書き写すと食い違いが生じる。

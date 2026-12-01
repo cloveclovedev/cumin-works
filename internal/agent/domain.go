@@ -34,6 +34,8 @@ type Request struct {
 	SkillsDir string
 	// Model is the model of the CLI. Empty uses the default of the CLI.
 	Model string
+	// Effort is the effort of the CLI. Empty uses the default of the CLI.
+	Effort string
 	// TimeLimit is the run time limit of the role.
 	TimeLimit time.Duration
 	// Credentials are the token and the commit identity of the role. Run

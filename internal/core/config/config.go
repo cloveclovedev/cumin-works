@@ -72,6 +72,7 @@ const (
 	limitIdleInterval = "must not be less than poll_interval"
 	limitMergeMethod  = "%q must be one of squash, merge, rebase"
 	limitCLI          = "%q is not supported: use %q"
+	limitEffort       = "%q must be empty or one of low, medium, high, xhigh, max"
 )
 
 // AppCuminCore is the name of the GitHub App of cumin itself in the
@@ -80,6 +81,11 @@ const AppCuminCore = "cumin-core"
 
 // CLIClaudeCode is the only agent CLI that v0.1 supports.
 const CLIClaudeCode = "claude-code"
+
+// claudeCodeEfforts are the values of the setting effort with Claude Code
+// (CWK-HOST-011). Empty means the default of the CLI. Claude Code runs at
+// its default effort on an unknown value, so cumin checks the value.
+var claudeCodeEfforts = []string{"", "low", "medium", "high", "xhigh", "max"}
 
 // defaultCLIPath is the executable of the CLI, found on PATH.
 const defaultCLIPath = "claude"
@@ -218,6 +224,7 @@ type RoleSettings struct {
 	// PATH. Tests point it at a fake CLI.
 	CLIPath string
 	Model   string // empty means the default model of the CLI
+	Effort  string // empty means the default effort of the CLI
 }
 
 // NotifySettings holds how cumin notifies that it needs attention.
@@ -297,6 +304,7 @@ type fileRole struct {
 	CLI       string   `toml:"cli"`
 	CLIPath   string   `toml:"cli_path"`
 	Model     string   `toml:"model"`
+	Effort    string   `toml:"effort"`
 }
 
 func defaults() file {
@@ -443,7 +451,10 @@ func (f file) settings() (*Settings, error) {
 		if r.file.CLIPath == "" {
 			fail(key+".cli_path", "must not be empty")
 		}
-		s.Roles[r.role] = RoleSettings{TimeLimit: limit, CLI: r.file.CLI, CLIPath: r.file.CLIPath, Model: r.file.Model}
+		if !slices.Contains(claudeCodeEfforts, r.file.Effort) {
+			fail(key+".effort", limitEffort, r.file.Effort)
+		}
+		s.Roles[r.role] = RoleSettings{TimeLimit: limit, CLI: r.file.CLI, CLIPath: r.file.CLIPath, Model: r.file.Model, Effort: r.file.Effort}
 	}
 
 	s.Quota = f.Quota.settings(fail)
