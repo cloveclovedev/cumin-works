@@ -90,7 +90,7 @@ for tool in gh go cumin launchctl plutil; do
 done
 
 # The script works from any directory: the checkout is above this file.
-root="$(cd "$(dirname "$0")/.." && pwd)"
+root="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 plist="${HOME}/Library/LaunchAgents/${label}.plist"
 target="gui/$(id -u)/$label"
 # cumin stop writes this file, and cumin run removes it when that stop ends

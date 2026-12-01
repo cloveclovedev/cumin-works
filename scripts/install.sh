@@ -69,7 +69,7 @@ esac
 command -v go >/dev/null 2>&1 || die "go is not on PATH. See docs/ja/getting-started.md"
 
 # The script works from any directory: the module is above this file.
-root="$(cd "$(dirname "$0")/.." && pwd)"
+root="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 plist="${HOME}/Library/LaunchAgents/${label}.plist"
 
 # A restart starts the path that the job already holds, so a job that runs
