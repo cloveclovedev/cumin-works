@@ -17,7 +17,7 @@
 # It needs only gh (logged in, with the "workflow" scope) and standard tools.
 set -eu
 
-here="$(cd "$(dirname "$0")" && pwd)/setup-repo"
+here="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/setup-repo"
 workflow_path=".github/workflows/cumin-protected-paths.yml"
 config_path=".cumin/config.toml"
 protected_check="cumin-protected-paths"

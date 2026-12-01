@@ -504,9 +504,25 @@ const noRulesetsMessage = "Upgrade to GitHub Team or make this repository public
 
 // runSetupRepoScript runs the whole of scripts/setup-repo.sh on acme/app with
 // the fake gh. It returns what the script printed, the calls of the fake gh
-// that change the repository, with the name of the temporary file of a
-// ruleset left out, and the error of the run.
+// that change the repository, and the error of the run.
 func runSetupRepoScript(t *testing.T, private bool, rulesetsError string, args ...string) (string, []string, error) {
+	t.Helper()
+	env := []string{fmt.Sprintf("PRIVATE=%t", private), "RULESETS_ERROR=" + rulesetsError}
+	out, calls, err := startSetupRepoScript(t, ".", "setup-repo.sh", env, args...)
+	var writes []string
+	for _, call := range calls {
+		if strings.HasPrefix(call, "gh api -X ") {
+			writes = append(writes, call)
+		}
+	}
+	return out, writes, err
+}
+
+// startSetupRepoScript starts the script by the path from the current
+// directory, with the variables of env. It returns what the script printed,
+// every call of the fake gh, with the name of the temporary file of a ruleset
+// left out, and the error of the run.
+func startSetupRepoScript(t *testing.T, current, script string, env []string, args ...string) (string, []string, error) {
 	t.Helper()
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "bin")
@@ -530,23 +546,22 @@ func runSetupRepoScript(t *testing.T, private bool, rulesetsError string, args .
 	if err != nil {
 		t.Fatal(err)
 	}
-	command := exec.Command(sh, append([]string{"setup-repo.sh", "acme/app"}, args...)...)
-	command.Env = []string{"PATH=" + bin, "TMPDIR=" + dir, "CALLS=" + calls, fmt.Sprintf("PRIVATE=%t", private), "RULESETS_ERROR=" + rulesetsError}
+	command := exec.Command(sh, append([]string{script, "acme/app"}, args...)...)
+	command.Dir = current
+	command.Env = append([]string{"PATH=" + bin, "TMPDIR=" + dir, "CALLS=" + calls}, env...)
 	out, runErr := command.CombinedOutput()
 	recorded, err := os.ReadFile(calls)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var writes []string
+	var all []string
 	for _, call := range strings.Split(strings.TrimSpace(string(recorded)), "\n") {
-		if strings.HasPrefix(call, "gh api -X ") {
-			if i := strings.Index(call, " --input "); i >= 0 {
-				call = call[:i]
-			}
-			writes = append(writes, call)
+		if i := strings.Index(call, " --input "); i >= 0 {
+			call = call[:i]
 		}
+		all = append(all, call)
 	}
-	return string(out), writes, runErr
+	return string(out), all, runErr
 }
 
 func TestSetupRepo_StopsBeforeAnyChangeWhenAPrivateRepositoryHasNoRulesets(t *testing.T) {
@@ -621,5 +636,26 @@ func TestSetupRepo_WorksAsBeforeWhenTheRepositoryCanUseRulesets(t *testing.T) {
 		} else if strings.Join(writes, "\n") != strings.Join(public, "\n") {
 			t.Errorf("the writes of a private repository are\n%q\nwant the ones of a public repository\n%q", writes, public)
 		}
+	}
+}
+
+// The cd of the script must not find the directory scripts/ of another
+// directory that CDPATH names.
+func TestSetupRepo_SendsTheSameCallsWhenCDPATHNamesADirectoryWithScripts(t *testing.T) {
+	other := t.TempDir()
+	if err := os.Mkdir(filepath.Join(other, "scripts"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	start := func(env ...string) []string {
+		t.Helper()
+		out, calls, err := startSetupRepoScript(t, "..", "scripts/setup-repo.sh", append(env, "PRIVATE=false"))
+		if err != nil {
+			t.Fatalf("env %q: the script failed: %v\n%s", env, err, out)
+		}
+		return calls
+	}
+	want := start()
+	if got := start("CDPATH=" + other); strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("the calls with CDPATH are\n%q\nwant the ones without CDPATH\n%q", got, want)
 	}
 }
