@@ -360,6 +360,187 @@ func TestRun_AModelThatTheCLIDoesNotAcceptIsAnAbnormalEnd(t *testing.T) {
 	}
 }
 
+// The tests below cover CWK-AGENT-028: the line of the end of a run names
+// the model and the effort that cumin passed, and the model that the CLI
+// reports.
+
+// initLine is an init event with the given text after its other fields, for
+// example `,"model":"example-model"`.
+func initLine(more string) string {
+	return `{"type":"system","subtype":"init","session_id":"` + fixtureSessionID + `","plugins":[],"mcp_servers":[],"skills":[]` + more + "}"
+}
+
+// doneLine is a result event of a normal end, with the given text after its
+// other fields.
+func doneLine(more string) string {
+	return `{"type":"result","subtype":"success","is_error":false,"session_id":"` + fixtureSessionID + `","structured_output":{"result":"done","summary":"Done.","blocked_reason":""}` + more + "}"
+}
+
+// fixtureOf writes the lines to a fixture for fakeCLI and returns its path,
+// relative to testdata.
+func fixtureOf(t *testing.T, lines ...string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "fixture.jsonl")
+	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	testdata, err := filepath.Abs("testdata")
+	if err != nil {
+		t.Fatal(err)
+	}
+	relative, err := filepath.Rel(testdata, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return relative
+}
+
+// A missing field, or one of another shape, changes only what the line
+// shows. The run ends with the same result.
+func TestRun_TheEndNamesTheModels(t *testing.T) {
+	const initModel = `,"model":"init-model"`
+	tests := []struct {
+		name, init, result, want string
+	}{
+		{"one name", initModel, `,"modelUsage":{"model-a":{"inputTokens":98765,"costUSD":0.4321}}`, "model-a"},
+		{"two names", initModel, `,"modelUsage":{"model-b":{"inputTokens":98765},"model-a":{"costUSD":0.4321}}`, "model-a,model-b"},
+		{"the secret in a name", initModel, `,"modelUsage":{"model-` + testCredentials.Token + `":{}}`, "model-[redacted]"},
+		{"the secret in the init model", `,"model":"` + testCredentials.Token + `"`, "", "[redacted]"},
+		{"no modelUsage", initModel, "", "init-model"},
+		{"null", initModel, `,"modelUsage":null`, "init-model"},
+		{"no name", initModel, `,"modelUsage":{}`, "init-model"},
+		{"only an empty name", initModel, `,"modelUsage":{"":{}}`, "init-model"},
+		{"an empty name and a name", initModel, `,"modelUsage":{"":{},"model-a":{}}`, "model-a"},
+		{"a list", initModel, `,"modelUsage":[{"model":"model-a","inputTokens":98765}]`, "init-model"},
+		{"a string", initModel, `,"modelUsage":"model-a"`, "init-model"},
+		{"a number", initModel, `,"modelUsage":98765`, "init-model"},
+		{"neither", "", "", ""},
+		{"the init model is null", `,"model":null`, "", ""},
+		{"the init model is an object", `,"model":{"id":"init-model"}`, "", ""},
+		{"the init model is a number", `,"model":98765`, "", ""},
+		{"the init model is an object, with modelUsage", `,"model":{"id":"init-model"}`, `,"modelUsage":{"model-a":{}}`, "model-a"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path, _ := fakeCLI(t, fixtureOf(t, initLine(tt.init), doneLine(tt.result)), 0)
+			logger, logs := newTestLogger()
+			req := request(t)
+			req.Model, req.Effort = "passed-model", "high"
+			run, err := ClaudeCode{Path: path, Logger: logger}.Run(context.Background(), req)
+			if err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			if want := (Run{SessionID: fixtureSessionID, Result: Result{Result: ResultDone, Summary: "Done."}}); *run != want {
+				t.Errorf("Run = %+v, want %+v", *run, want)
+			}
+			logs.requireOneLine(t, "agent end", map[string]string{"model": "passed-model", "effort": "high", "reported_model": tt.want})
+			logs.requireNoText(t, testCredentials.Token, "98765", "0.4321", "inputTokens", "costUSD")
+		})
+	}
+}
+
+// An empty value is not passed to the CLI, and the line shows it empty.
+func TestRun_TheEndNamesAModelThatWasNotPassed(t *testing.T) {
+	path, _ := fakeCLI(t, fixtureOf(t, initLine(""), doneLine(`,"modelUsage":{"model-a":{}}`)), 0)
+	logger, logs := newTestLogger()
+	if _, err := (ClaudeCode{Path: path, Logger: logger}).Run(context.Background(), request(t)); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	logs.requireOneLine(t, "agent end", map[string]string{"model": "", "effort": "", "reported_model": "model-a"})
+}
+
+func TestRun_AnAbnormalEndNamesTheModels(t *testing.T) {
+	const initModel = `,"model":"init-model"`
+	const usage = `,"modelUsage":{"model-b":{"inputTokens":98765},"model-a":{"costUSD":0.4321}}`
+	const isError = `{"type":"result","subtype":"error_during_execution","is_error":true,"session_id":"` + fixtureSessionID + `"`
+	tests := []struct {
+		name     string
+		lines    []string
+		exitCode int
+		wantKind EndKind
+		want     string
+	}{
+		{"process failed, with a result", []string{initLine(initModel), doneLine(usage)}, 1, EndProcessFailed, "model-a,model-b"},
+		{"process failed, without a result", []string{initLine(initModel)}, 1, EndProcessFailed, "init-model"},
+		{"process failed, without an event", nil, 1, EndProcessFailed, ""},
+		{"no result", []string{initLine(initModel)}, 0, EndNoResult, "init-model"},
+		{"error, with modelUsage", []string{initLine(initModel), isError + usage + "}"}, 0, EndError, "model-a,model-b"},
+		{"error, with modelUsage of another shape", []string{initLine(initModel), isError + `,"modelUsage":[98765]}`}, 0, EndError, "init-model"},
+		{"invalid result", []string{initLine(initModel), `{"type":"result","session_id":"` + fixtureSessionID + `"` + usage + "}"}, 0, EndInvalidResult, "model-a,model-b"},
+		{"user-level context", []string{initLine(initModel + `,"memory_paths":{"auto":"/example/elsewhere"}`)}, 0, EndUserContext, "init-model"},
+		{"no init event", []string{doneLine(usage)}, 0, EndUserContext, "model-a,model-b"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path, _ := fakeCLI(t, fixtureOf(t, tt.lines...), tt.exitCode)
+			logger, logs := newTestLogger()
+			req := request(t)
+			req.Model, req.Effort = "passed-model", "high"
+			_, err := ClaudeCode{Path: path, Logger: logger}.Run(context.Background(), req)
+			if end := abnormalEnd(t, err); end.Kind != tt.wantKind {
+				t.Errorf("AbnormalEnd = %+v, want the kind %s", end, tt.wantKind)
+			}
+			logs.requireOneLine(t, "agent abnormal end", map[string]string{
+				"kind": tt.wantKind.String(), "model": "passed-model", "effort": "high", "reported_model": tt.want,
+			})
+			logs.requireNoText(t, "98765", "0.4321", "inputTokens", "costUSD")
+		})
+	}
+}
+
+// A run that is stopped has no result event.
+func TestRun_AStoppedRunNamesTheModelOfTheInitEvent(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "fake-claude")
+	started, wasStarted := fakePipe(t, dir, "started")
+	script := "#!/bin/sh\nprintf '%s\\n' '" + initLine(`,"model":"init-model"`) + "'\necho started > " + started + "\nexec sleep 60 >/dev/null 2>&1\n"
+	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		<-wasStarted
+		cancel()
+	}()
+
+	logger, logs := newTestLogger()
+	req := request(t)
+	req.Model, req.Effort = "passed-model", "high"
+	var err error
+	guardAgainstHang(t, func() { _, err = ClaudeCode{Path: path, Logger: logger}.Run(ctx, req) })
+	if end := abnormalEnd(t, err); end.Kind != EndTimeLimit {
+		t.Errorf("Kind = %s, want %s", end.Kind, EndTimeLimit)
+	}
+	logs.requireOneLine(t, "agent abnormal end", map[string]string{"model": "passed-model", "effort": "high", "reported_model": "init-model"})
+}
+
+// Without a process, only the passed values are known.
+func TestRun_AStartWithoutAProcessNamesThePassedValues(t *testing.T) {
+	present, _ := fakeCLI(t, "done.jsonl", 0)
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	for _, tt := range []struct {
+		name string
+		ctx  context.Context
+		path string
+	}{
+		{"the executable is missing", context.Background(), filepath.Join(t.TempDir(), "no-such-cli")},
+		{"cancelled before the start", cancelled, present},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			logger, logs := newTestLogger()
+			req := request(t)
+			req.Model, req.Effort = "passed-model", "high"
+			_, err := ClaudeCode{Path: tt.path, Logger: logger}.Run(tt.ctx, req)
+			if end := abnormalEnd(t, err); end.PID != 0 {
+				t.Errorf("AbnormalEnd = %+v, want no process", end)
+			}
+			logs.requireOneLine(t, "agent abnormal end", map[string]string{"model": "passed-model", "effort": "high", "reported_model": ""})
+		})
+	}
+}
+
 // The tests below cover the sixth requirement of #7: a run over the time
 // limit is stopped, is an abnormal end, and leaves no child process.
 

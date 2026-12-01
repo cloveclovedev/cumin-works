@@ -391,6 +391,8 @@ func TestStart_TheSettingsOfTheRequestReplaceTheOnesOfTheRole(t *testing.T) {
 	_, client := newFakeGitHub(t)
 	path, dir := serviceCLI(t, "quota-run.jsonl", "done.jsonl")
 	s := newService(t, path, client, nil)
+	logger, logs := newTestLogger()
+	s.Logger = logger
 
 	settings := s.Roles[config.RoleImplementer]
 	settings.Model, settings.Effort = "model-of-the-repository", "max"
@@ -407,6 +409,7 @@ func TestStart_TheSettingsOfTheRequestReplaceTheOnesOfTheRole(t *testing.T) {
 	if i := indexOf(args, "--effort"); i < 0 || args[i+1] != "max" {
 		t.Errorf("the agent run does not use the effort of the request: %q", args)
 	}
+	logs.requireOneLine(t, "agent end", map[string]string{"model": "model-of-the-repository", "effort": "max", "reported_model": "example-model"})
 	// The settings of the Service are not changed by a request.
 	if role := s.Roles[config.RoleImplementer]; role.Model != "example-model" || role.Effort != "low" {
 		t.Errorf("the settings of the role changed: %+v", s.Roles[config.RoleImplementer])

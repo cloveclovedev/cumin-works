@@ -7,7 +7,8 @@ package agent
 //
 // Options verified in the official documentation: "Run Claude Code
 // programmatically" (headless) and "CLI reference". The events come from
-// measured-constraints.md rows 1 and 26.
+// measured-constraints.md rows 1 and 26; a field from another source names
+// its source.
 
 import (
 	"bytes"
@@ -16,8 +17,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"os/exec"
+	"slices"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -99,6 +103,12 @@ type event struct {
 	// Fields of the result event.
 	IsError          bool            `json:"is_error"`
 	StructuredOutput json.RawMessage `json:"structured_output"`
+	// ModelUsage has the names of models as its keys. In a resumed session
+	// it can also hold the models of the earlier runs of the session. Only
+	// the names are read, for the log. Official: "Agent SDK reference -
+	// TypeScript" (code.claude.com/docs/en/agent-sdk/typescript), the field
+	// modelUsage of SDKResultMessage.
+	ModelUsage json.RawMessage `json:"modelUsage"`
 	// Field of the rate_limit_event.
 	RateLimitInfo *rateLimitInfo `json:"rate_limit_info"`
 	// Fields of the init event that show user-level context
@@ -109,6 +119,10 @@ type event struct {
 	// Field of the init event that lists the skills of the run
 	// (measured-constraints.md row 86).
 	Skills json.RawMessage `json:"skills"`
+	// Field of the init event that names the model of the session. It is
+	// read only for the log. Official: the same page, the field model of
+	// SDKSystemMessage.
+	Model json.RawMessage `json:"model"`
 }
 
 type rateLimitInfo struct {
@@ -176,7 +190,7 @@ func (c ClaudeCode) Run(ctx context.Context, req Request) (*Run, error) {
 	// run. It starts empty, so gh uses its defaults.
 	ghConfigDir, err := os.MkdirTemp("", "cumin-gh-")
 	if err != nil {
-		return nil, c.fail(log, &AbnormalEnd{Kind: EndProcessFailed, Detail: "create the gh configuration directory", Err: err})
+		return nil, c.fail(log, req, stream{}, &AbnormalEnd{Kind: EndProcessFailed, Detail: "create the gh configuration directory", Err: err})
 	}
 	defer os.RemoveAll(ghConfigDir)
 
@@ -194,9 +208,9 @@ func (c ClaudeCode) Run(ctx context.Context, req Request) (*Run, error) {
 	})
 	if ex.startErr != nil {
 		if ex.limitErr != nil {
-			return nil, c.fail(log, &AbnormalEnd{Kind: EndTimeLimit, Detail: "the run was stopped before the start", Err: ex.limitErr})
+			return nil, c.fail(log, req, stream{}, &AbnormalEnd{Kind: EndTimeLimit, Detail: "the run was stopped before the start", Err: ex.limitErr})
 		}
-		return nil, c.fail(log, &AbnormalEnd{Kind: EndProcessFailed, Detail: "start " + c.Path, Err: ex.startErr})
+		return nil, c.fail(log, req, stream{}, &AbnormalEnd{Kind: EndProcessFailed, Detail: "start " + c.Path, Err: ex.startErr})
 	}
 
 	s := ex.s
@@ -237,10 +251,10 @@ func (c ClaudeCode) Run(ctx context.Context, req Request) (*Run, error) {
 		if s.quota != nil {
 			run.Quota, run.QuotaRead = *s.quota, true
 		}
-		log.Info("agent end", "session_id", run.SessionID, "result", result.Result, "quota_read", run.QuotaRead)
+		log.With(modelFields(req, s)...).Info("agent end", "session_id", run.SessionID, "result", result.Result, "quota_read", run.QuotaRead)
 		return run, nil
 	}
-	return nil, c.fail(log, end)
+	return nil, c.fail(log, req, s, end)
 }
 
 // execution is one process of the CLI: what to start, and what it left
@@ -484,9 +498,44 @@ func quotaOf(info *rateLimitInfo, readAt time.Time) (QuotaUsage, bool) {
 	}, true
 }
 
-func (c ClaudeCode) fail(log *slog.Logger, end *AbnormalEnd) error {
-	log.Info("agent abnormal end", "kind", end.Kind.String(), "session_id", end.SessionID, "detail", end.Detail)
+func (c ClaudeCode) fail(log *slog.Logger, req Request, s stream, end *AbnormalEnd) error {
+	log.With(modelFields(req, s)...).Info("agent abnormal end", "kind", end.Kind.String(), "session_id", end.SessionID, "detail", end.Detail)
 	return end
+}
+
+// modelFields are the fields of the log lines of the end of a run: the
+// model and the effort that cumin passed, and the model that the CLI
+// reports. cumin uses them in the log only, and decides nothing by them.
+func modelFields(req Request, s stream) []any {
+	return []any{
+		"model", req.Model,
+		"effort", req.Effort,
+		"reported_model", redact(reportedModel(s), req.Credentials.secrets()),
+	}
+}
+
+// reportedModel returns the names of the models in the result event,
+// sorted and joined with a comma: a run can use more than one, for example
+// through a subagent. In a resumed session, the names can include the
+// models of the earlier runs of the session, so a name there is no proof
+// that this run used the model (ModelUsage). Without a name there, it returns the model of the
+// init event, and "" when that is missing too. A shape that cumin cannot
+// read counts as missing.
+func reportedModel(s stream) string {
+	if s.result != nil {
+		var usage map[string]json.RawMessage
+		if err := json.Unmarshal(s.result.ModelUsage, &usage); err == nil {
+			delete(usage, "") // An empty key is not a name.
+			if len(usage) > 0 {
+				return strings.Join(slices.Sorted(maps.Keys(usage)), ",")
+			}
+		}
+	}
+	var model string
+	if err := json.Unmarshal(s.initEvent.Model, &model); err != nil {
+		return ""
+	}
+	return model
 }
 
 func (c ClaudeCode) logger() *slog.Logger {

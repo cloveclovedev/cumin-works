@@ -97,6 +97,35 @@ func (r *logRecorder) hasAttr(key, value string) bool {
 	return false
 }
 
+// requireOneLine fails the test when the records do not hold exactly one
+// record with this message, or when an attribute of it is not exactly once
+// there with the wanted text.
+func (r *logRecorder) requireOneLine(t *testing.T, message string, want map[string]string) {
+	t.Helper()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var lines []logRecord
+	for _, record := range r.records {
+		if record.Message == message {
+			lines = append(lines, record)
+		}
+	}
+	if len(lines) != 1 {
+		t.Fatalf("the logs have %d lines %q, want 1: %+v", len(lines), message, r.records)
+	}
+	for key, value := range want {
+		var got []string
+		for _, a := range lines[0].Attrs {
+			if a.Key == key {
+				got = append(got, a.Value)
+			}
+		}
+		if len(got) != 1 || got[0] != value {
+			t.Errorf("the line %q has %s = %q, want %q once", message, key, got, value)
+		}
+	}
+}
+
 // recorderHandler is the slog.Handler behind newTestLogger. WithAttrs and
 // WithGroup return a handler with the same recorder.
 type recorderHandler struct {

@@ -22,14 +22,15 @@ github --> cumin : slug, user id
 
 cumin -> claude : start (in the worktree, token and author in the environment)\nrole instruction (--append-system-prompt), schema,\nrequest (the facts of the run first: issue and its kind,\ntime limit, end time; for the Planner also the time limits\nof the Implementer and the Reviewer),\nskill directory of the role (--add-dir),\nmodel (--model) and effort (--effort) of the role, when set,\nnew session or --resume
 activate claude
-claude --> cumin : system / init\n(session ID, plugins, mcp_servers, memory_paths, skills)
+claude --> cumin : system / init\n(session ID, plugins, mcp_servers, memory_paths, skills, model)
 cumin -> cumin : check the start record\n(stop at once on context from outside the work directory,\nor on a missing cumin skill)
 claude -> claude : work. Invoke a skill right before the action\nand read SKILL.md (the template)\nexample: cumin-pull-request before gh pr create
 claude --> cumin : rate_limit_event\n(usage and reset time)
 claude --> cumin : assistant, user, ...\n(skipped)
-claude --> cumin : result\n(structured_output, is_error)
+claude --> cumin : result\n(structured_output, is_error, modelUsage)
 deactivate claude
 cumin -> cumin : check the exit code, the result,\nthe schema, and blocked_reason
+cumin -> cumin : log the end of the run\n(model, effort, reported_model)
 alt normal end
   cumin -> cumin : return the session ID, the result, the usage
 else abnormal end
