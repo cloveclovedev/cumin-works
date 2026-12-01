@@ -57,8 +57,9 @@ func TestLoadAppliesDefaults(t *testing.T) {
 	if s.MergeMethod != MergeSquash {
 		t.Errorf("MergeMethod = %q, want squash", s.MergeMethod)
 	}
-	for _, role := range []Role{RolePlanner, RoleImplementer, RoleReviewer} {
-		want := RoleSettings{TimeLimit: 50 * time.Minute, CLI: CLIClaudeCode, CLIPath: "claude"}
+	models := map[Role]string{RolePlanner: "fable", RoleImplementer: "opus", RoleReviewer: "opus"}
+	for role, model := range models {
+		want := RoleSettings{TimeLimit: 50 * time.Minute, CLI: CLIClaudeCode, CLIPath: "claude", Model: model, Effort: "high"}
 		if got := s.Roles[role]; got != want {
 			t.Errorf("Roles[%s] = %+v, want %+v", role, got, want)
 		}
@@ -230,6 +231,37 @@ func TestLoadAcceptsEveryEffortOfEveryRole(t *testing.T) {
 			}
 			if got := s.Roles[role].Effort; got != effort {
 				t.Errorf("Roles[%s].Effort = %q, want %q", role, got, effort)
+			}
+		}
+	}
+}
+
+// A role table that sets one key keeps the default of the others.
+func TestLoadKeepsTheDefaultsOfTheOtherKeysOfARole(t *testing.T) {
+	models := map[Role]string{RolePlanner: "fable", RoleImplementer: "opus", RoleReviewer: "opus"}
+	for role, model := range models {
+		defaults := RoleSettings{TimeLimit: 50 * time.Minute, CLI: CLIClaudeCode, CLIPath: "claude", Model: model, Effort: "high"}
+		tests := []struct {
+			line string
+			set  func(*RoleSettings)
+		}{
+			{`time_limit = "40m"`, func(s *RoleSettings) { s.TimeLimit = 40 * time.Minute }},
+			{`model = "example-model"`, func(s *RoleSettings) { s.Model = "example-model" }},
+			{`effort = "low"`, func(s *RoleSettings) { s.Effort = "low" }},
+			// An empty value is a value: the default of the CLI applies.
+			{`model = ""`, func(s *RoleSettings) { s.Model = "" }},
+			{`effort = ""`, func(s *RoleSettings) { s.Effort = "" }},
+		}
+		for _, tt := range tests {
+			s, err := Load(writeFile(t, fmt.Sprintf("%s[roles.%s]\n%s\n", required, role, tt.line)))
+			if err != nil {
+				t.Errorf("Load with %s of the %s: %v", tt.line, role, err)
+				continue
+			}
+			want := defaults
+			tt.set(&want)
+			if got := s.Roles[role]; got != want {
+				t.Errorf("Roles[%s] with %s = %+v, want %+v", role, tt.line, got, want)
 			}
 		}
 	}

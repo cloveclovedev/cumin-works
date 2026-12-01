@@ -28,6 +28,11 @@ const (
 	defaultMaxCheckFixRequests = 3
 	defaultChecksWaitTime      = 60 * time.Minute
 	defaultAgentTimeLimit      = 50 * time.Minute
+	// The models are aliases, which follow the updates of Claude Code.
+	defaultPlannerModel     = "fable"
+	defaultImplementerModel = "opus"
+	defaultReviewerModel    = "opus"
+	defaultEffort           = "high"
 	// A GitHub App installation token expires one hour after it is issued.
 	maxAgentTimeLimit = 55 * time.Minute
 	// A tool check must not hold the poll of a repository for long.
@@ -223,8 +228,12 @@ type RoleSettings struct {
 	// CLIPath is the executable of the CLI. A relative name is found on
 	// PATH. Tests point it at a fake CLI.
 	CLIPath string
-	Model   string // empty means the default model of the CLI
-	Effort  string // empty means the default effort of the CLI
+	// Model is the model of the CLI. The settings file sets it over the
+	// default of the role; empty means the default model of the CLI.
+	Model string
+	// Effort is the effort of the CLI. The settings file sets it over the
+	// default; empty means the default effort of the CLI.
+	Effort string
 }
 
 // NotifySettings holds how cumin notifies that it needs attention.
@@ -308,7 +317,7 @@ type fileRole struct {
 }
 
 func defaults() file {
-	role := fileRole{TimeLimit: duration(defaultAgentTimeLimit), CLI: CLIClaudeCode, CLIPath: defaultCLIPath}
+	role := fileRole{TimeLimit: duration(defaultAgentTimeLimit), CLI: CLIClaudeCode, CLIPath: defaultCLIPath, Effort: defaultEffort}
 	f := file{
 		PollInterval:        duration(defaultPollInterval),
 		IdlePollInterval:    duration(defaultIdlePollInterval),
@@ -321,6 +330,9 @@ func defaults() file {
 		Notify:              fileNotify{Discord: fileNotifyDiscord{Enabled: defaultNotifyDiscordEnabled}},
 	}
 	f.Roles.Planner, f.Roles.Implementer, f.Roles.Reviewer = role, role, role
+	f.Roles.Planner.Model = defaultPlannerModel
+	f.Roles.Implementer.Model = defaultImplementerModel
+	f.Roles.Reviewer.Model = defaultReviewerModel
 	return f
 }
 
