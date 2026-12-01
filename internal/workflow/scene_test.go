@@ -382,8 +382,27 @@ func (sc *scene) service() *workflow.Service {
 	}
 }
 
-// settings are the Host settings of the scene: the defaults, with the fake
-// CLI as the executable of every role.
+// loadRoles loads the role settings from a Host file that sets only the
+// fake CLI as the executable of every role.
+func (sc *scene) loadRoles(t *testing.T) map[config.Role]config.RoleSettings {
+	t.Helper()
+	file := fmt.Sprintf("repositories = [\"example-org/example-repo\"]\nwork_dir = %q\n", sc.workRoot)
+	for _, role := range config.AllRoles() {
+		file += fmt.Sprintf("[roles.%s]\ncli_path = %q\n", role, sc.cliPath)
+	}
+	path := filepath.Join(t.TempDir(), "config.toml")
+	if err := os.WriteFile(path, []byte(file), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	settings, err := config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return settings.Roles
+}
+
+// settings are the Host settings of the scene, with the fake CLI as the
+// executable of every role. The roles have no model and no effort.
 func (sc *scene) settings() *config.Settings {
 	roleSettings := config.RoleSettings{TimeLimit: time.Minute, CLI: config.CLIClaudeCode, CLIPath: sc.cliPath}
 	return &config.Settings{
