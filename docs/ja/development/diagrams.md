@@ -55,6 +55,20 @@ scripts/render-diagrams.sh <in.puml> <out.svg>
 
 `.puml` を直したら、SVGも書き出し直してコミットする。
 
+### イメージの作成
+
+![--check で、違う図がなければ、終了コード0で終わる。ほかのときは、スクリプトは docker build を実行する。成功すれば、出力を見せずに図の書き出しに進む。失敗すれば、何回目かとその回の出力の全部を標準エラーに書く。3回に満たなければ10秒待ってもう一度作り、3回失敗したら終了コード1で終わる](render-diagrams-build.svg)
+
+図の元ファイル: [render-diagrams-build.puml](render-diagrams-build.puml)
+
+イメージの作成は `apt-get` でネットワークを使うので、一時的に失敗することがある。どの使い方 (全ての図、1つの図、`--check`) でも、スクリプトは同じ関数 `build_image` でイメージを作る。
+
+- 最大3回作る。2回の間に10秒待つ。待つ秒数は、環境変数 `CUMIN_DIAGRAMS_BUILD_INTERVAL` で変えられる。テストがこれを0にする。
+- 失敗するたびに、何回目かと、その回の出力の全部を標準エラーに書く。`docker build` には環境変数 `BUILDKIT_PROGRESS=plain` を渡し、各手順の出力を一時ファイルに取る ([Build variables](https://docs.docker.com/build/building/variables/))。
+- 成功した回の出力は見せない。
+- 3回とも失敗すると、図を書き出さずに終了コード1で終わる。
+- イメージを作る間にCtrl-C (SIGINT) かSIGTERMを受けると、もう一度作らずに、終了コード130か143で終わる。
+
 ## 書き出し忘れの確認
 
 `go test ./...` に含まれるテスト `TestDiagrams_SVGMatchesSource` ([tools/plantuml/diagrams_test.go](../../../tools/plantuml/diagrams_test.go)) が、`docs/` の下の全ての `.puml` について、隣のSVGが今の `.puml` から書き出されたものかを確かめる。
@@ -87,7 +101,7 @@ scripts/render-diagrams.sh --check <base>
 | 終了コード | 意味 |
 |---|---|
 | 0 | 対象の全てのSVGが、書き出し直した結果と同じ |
-| 1 | 違うSVGか、ないSVGがある。そのSVGのパスを標準エラーに1行ずつ書く |
+| 1 | 違うSVGか、ないSVGがある。そのSVGのパスを標準エラーに1行ずつ書く。または、イメージを作れない |
 | 2 | 引数が違う |
 
 CIのジョブ `diagrams` ([ci.yml](../../../.github/workflows/ci.yml)) が、Pull Requestごとにこの確認を実行する。`<base>` は、Pull Requestのbaseのブランチである。変わった図がなければ、書き出さずに通る。
