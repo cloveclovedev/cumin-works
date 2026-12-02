@@ -522,13 +522,19 @@ func (c ClaudeCode) fail(log *slog.Logger, req Request, ex execution, end *Abnor
 // out. cumin uses them in the log only, and decides nothing by them.
 func reasonFields(ex execution) []any {
 	var fields []any
-	if ex.pid != 0 && ex.exitCode >= 0 {
-		fields = append(fields, "exit_code", ex.exitCode)
+	if code, ok := exitCodeOf(ex); ok {
+		fields = append(fields, "exit_code", code)
 	}
 	if text := safeText(cliText(ex), ex.secrets); text != "" {
 		fields = append(fields, "cli_reason", text)
 	}
 	return fields
+}
+
+// exitCodeOf returns the exit code of the CLI. It reports false when the
+// CLI did not start, or when a signal ended it.
+func exitCodeOf(ex execution) (int, bool) {
+	return ex.exitCode, ex.pid != 0 && ex.exitCode >= 0
 }
 
 // cliText returns the text that the CLI gave for its end, the first that is

@@ -142,6 +142,28 @@ type QuotaUsage struct {
 type QuotaNotRead struct {
 	Reason string
 	Err    error
+	// ExitCode is the exit code of the CLI. It has a meaning only when
+	// HasExitCode is true: the CLI started, and no signal ended it.
+	ExitCode    int
+	HasExitCode bool
+	// CLIReason is the text that the CLI gave for its end, made safe for
+	// the log: no secret, no usage number, at most 200 characters. Empty
+	// when the CLI gave no text. It is for the log only, never for a
+	// notification or a decision.
+	CLIReason string
+}
+
+// LogFields are the fields "exit_code" and "cli_reason" of a log line,
+// each only when it exists.
+func (e *QuotaNotRead) LogFields() []any {
+	var fields []any
+	if e.HasExitCode {
+		fields = append(fields, "exit_code", e.ExitCode)
+	}
+	if e.CLIReason != "" {
+		fields = append(fields, "cli_reason", e.CLIReason)
+	}
+	return fields
 }
 
 func (e *QuotaNotRead) Error() string {

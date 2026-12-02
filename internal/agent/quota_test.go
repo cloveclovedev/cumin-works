@@ -192,3 +192,98 @@ func TestReadQuota_CancelIsReported(t *testing.T) {
 		t.Errorf("Reason = %q", q.Reason)
 	}
 }
+
+// The error and the line of a failed read hold the exit code and the safe
+// text of the CLI. Error() and Reason hold no text of the CLI.
+func TestReadQuota_NotReadNamesTheReasonOfTheCLI(t *testing.T) {
+	const text = "Not logged in · Please run /login"
+	path, _ := fakeCLI(t, "not-logged-in.jsonl", 1)
+	logger, logs := newTestLogger()
+	_, err := ClaudeCode{Path: path, Logger: logger}.ReadQuota(context.Background())
+
+	q := quotaNotRead(t, err)
+	if !q.HasExitCode || q.ExitCode != 1 || q.CLIReason != text || q.Reason != "exit code 1" {
+		t.Errorf("QuotaNotRead = %+v, want exit code 1 and the text of the CLI", q)
+	}
+	if strings.Contains(q.Error(), "Not logged in") {
+		t.Errorf("Error() = %q, want no text of the CLI", q.Error())
+	}
+	logs.requireOneLine(t, "quota usage not read", map[string]string{"reason": "exit code 1", "exit_code": "1", "cli_reason": text})
+}
+
+// The text holds no usage number in any info line, and is cut at 200
+// characters.
+func TestReadQuota_TheReasonHoldsNoUsageAndIsCut(t *testing.T) {
+	text := "used 91% (91.5 %) " + strings.Repeat("x", 1000)
+	path, _ := fakeCLIWithStderr(t, "no-events.jsonl", text, 1)
+	logger, logs := newTestLogger()
+	_, err := ClaudeCode{Path: path, Logger: logger}.ReadQuota(context.Background())
+
+	want := "used [usage] ([usage]) " + strings.Repeat("x", 200-len("used [usage] ([usage]) "))
+	if q := quotaNotRead(t, err); q.CLIReason != want {
+		t.Errorf("CLIReason = %q, want %q", q.CLIReason, want)
+	}
+	logs.requireOneLine(t, "quota usage not read", map[string]string{"cli_reason": want})
+	logs.requireNoText(t, "91")
+}
+
+// A part that does not exist is left out of the error and of the line.
+func TestReadQuota_NotReadLeavesOutAMissingReason(t *testing.T) {
+	noUsage, _ := fakeCLIWithStderr(t, "no-quota.jsonl", "", 0)
+	for _, tt := range []struct {
+		name, path string
+		wantFields []string
+	}{
+		{"the CLI did not start", filepath.Join(t.TempDir(), "no-such-cli"), nil},
+		{"no rate_limit_event and no text", noUsage, []string{"exit_code"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			logger, logs := newTestLogger()
+			_, err := ClaudeCode{Path: tt.path, Logger: logger}.ReadQuota(context.Background())
+			q := quotaNotRead(t, err)
+			if q.CLIReason != "" || q.HasExitCode != (tt.wantFields != nil) {
+				t.Errorf("QuotaNotRead = %+v, want the fields %q", q, tt.wantFields)
+			}
+			requireReasonFields(t, logs, "quota usage not read", tt.wantFields)
+		})
+	}
+}
+
+// A signal at the time limit leaves no exit code, and the CLI gave no text.
+func TestReadQuota_TimeLimitLeavesOutTheExitCode(t *testing.T) {
+	var err error
+	var logs *logRecorder
+	untilReadyBeforeTheLimit(t, ignoreTerm, func(path string, limit time.Duration) {
+		// A new logger for each try, so that only the last try counts.
+		var logger *slog.Logger
+		logger, logs = newTestLogger()
+		c := ClaudeCode{Path: path, Logger: logger, Grace: time.Second, QuotaTimeLimit: limit}
+		_, err = c.ReadQuota(context.Background())
+	})
+	q := quotaNotRead(t, err)
+	if !strings.Contains(q.Reason, "time limit") || q.HasExitCode || q.CLIReason != "" {
+		t.Errorf("QuotaNotRead = %+v, want the time limit with no exit code and no text", q)
+	}
+	requireReasonFields(t, logs, "quota usage not read", nil)
+}
+
+// requireReasonFields fails the test when the one line with this message
+// does not hold exactly these of the fields exit_code and cli_reason.
+func requireReasonFields(t *testing.T, logs *logRecorder, message string, want []string) {
+	t.Helper()
+	logs.requireOneLine(t, message, nil)
+	var got []string
+	for _, record := range logs.records {
+		if record.Message != message {
+			continue
+		}
+		for _, a := range record.Attrs {
+			if a.Key == "exit_code" || a.Key == "cli_reason" {
+				got = append(got, a.Key)
+			}
+		}
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the line %q has the fields %q, want %q", message, got, want)
+	}
+}

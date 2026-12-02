@@ -126,10 +126,14 @@ func (s *Service) quotaAllowsStart(ctx context.Context, log *slog.Logger, reques
 		s.noteQuotaUnread()
 		var notRead *agent.QuotaNotRead
 		reason := err.Error()
+		var cliFields []any
 		if errors.As(err, &notRead) {
 			reason = notRead.Reason
+			// The exit code and the safe text of the CLI go to the log
+			// only, never to the notification.
+			cliFields = notRead.LogFields()
 		}
-		log.Info("stop agent starts: the quota usage was not read", "request", request, "reason", reason)
+		log.Info("stop agent starts: the quota usage was not read", append([]any{"request", request, "reason", reason}, cliFields...)...)
 		s.quotaMu.Lock()
 		tell := !s.quota.unreadTold
 		s.quota.unreadTold = true

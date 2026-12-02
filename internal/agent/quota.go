@@ -70,7 +70,7 @@ func (c ClaudeCode) ReadQuota(ctx context.Context) (QuotaUsage, error) {
 	log := c.logger().With("run", "quota")
 	dir, err := os.MkdirTemp("", "cumin-quota-")
 	if err != nil {
-		return QuotaUsage{}, c.quotaFail(log, "create the working directory", err)
+		return QuotaUsage{}, c.quotaFail(log, execution{}, "create the working directory", err)
 	}
 	defer os.RemoveAll(dir)
 
@@ -83,24 +83,29 @@ func (c ClaudeCode) ReadQuota(ctx context.Context) (QuotaUsage, error) {
 	var exitErr *exec.ExitError
 	switch {
 	case ex.startErr != nil:
-		return QuotaUsage{}, c.quotaFail(log, "start "+c.Path, ex.startErr)
+		return QuotaUsage{}, c.quotaFail(log, ex, "start "+c.Path, ex.startErr)
 	case ex.limitErr != nil && ctx.Err() == nil:
-		return QuotaUsage{}, c.quotaFail(log, fmt.Sprintf("the time limit of %s passed", c.quotaTimeLimit()), ex.limitErr)
+		return QuotaUsage{}, c.quotaFail(log, ex, fmt.Sprintf("the time limit of %s passed", c.quotaTimeLimit()), ex.limitErr)
 	case ex.limitErr != nil:
-		return QuotaUsage{}, c.quotaFail(log, "the run was stopped", ctx.Err())
+		return QuotaUsage{}, c.quotaFail(log, ex, "the run was stopped", ctx.Err())
 	case ex.waitErr != nil && errors.As(ex.waitErr, &exitErr):
-		return QuotaUsage{}, c.quotaFail(log, fmt.Sprintf("exit code %d", exitErr.ExitCode()), nil)
+		return QuotaUsage{}, c.quotaFail(log, ex, fmt.Sprintf("exit code %d", exitErr.ExitCode()), nil)
 	case ex.waitErr != nil:
-		return QuotaUsage{}, c.quotaFail(log, "wait", ex.waitErr)
+		return QuotaUsage{}, c.quotaFail(log, ex, "wait", ex.waitErr)
 	case ex.s.quota == nil:
 		// No rate_limit_event, or one whose shape cumin does not know.
-		return QuotaUsage{}, c.quotaFail(log, "the run reported no usage in a rate_limit_event that cumin can read", nil)
+		return QuotaUsage{}, c.quotaFail(log, ex, "the run reported no usage in a rate_limit_event that cumin can read", nil)
 	}
 	log.Info("quota usage read")
 	return *ex.s.quota, nil
 }
 
-func (c ClaudeCode) quotaFail(log *slog.Logger, reason string, err error) error {
-	log.Info("quota usage not read", "reason", reason)
-	return &QuotaNotRead{Reason: reason, Err: err}
+// quotaFail logs and returns the error of a read that failed. The exit
+// code and the safe text of the CLI go into the error, so that the caller
+// can log them without reading any output of the CLI.
+func (c ClaudeCode) quotaFail(log *slog.Logger, ex execution, reason string, err error) error {
+	notRead := &QuotaNotRead{Reason: reason, Err: err, CLIReason: safeText(cliText(ex), ex.secrets)}
+	notRead.ExitCode, notRead.HasExitCode = exitCodeOf(ex)
+	log.Info("quota usage not read", append([]any{"reason", reason}, notRead.LogFields()...)...)
+	return notRead
 }
