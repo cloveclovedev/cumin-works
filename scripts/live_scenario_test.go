@@ -1,7 +1,6 @@
 package scripts
 
 import (
-	"bufio"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -108,25 +107,22 @@ func newLive(t *testing.T) *live {
 	return l
 }
 
-// start starts the script for the sandbox example/sandbox, with a short
-// wait between two reads.
-func (l *live) start(args ...string) *waitRun {
-	l.t.Helper()
-	command := exec.Command("./live-scenario.sh", args...)
-	command.Env = append([]string{
+// environ returns the environment of a run, with a short wait between two
+// reads.
+func (l *live) environ() []string {
+	return append([]string{
 		"PATH=" + l.bin, "HOME=" + l.health.dir, "CALLS=" + l.calls,
 		"HOST_CONFIG=" + l.hostConfig, "DURING_TEST=" + l.duringTest,
 		"CUMIN_LIVE_SCENARIO_INTERVAL=0.05", "CUMIN_HEALTH_INTERVAL=0.05", "CUMIN_HEALTH_NOW=" + l.health.now,
 	}, l.env...)
-	stdout, err := command.StdoutPipe()
-	if err != nil {
-		l.t.Fatal(err)
-	}
-	command.Stderr = command.Stdout
-	if err := command.Start(); err != nil {
-		l.t.Fatal(err)
-	}
-	return &waitRun{t: l.t, command: command, lines: bufio.NewScanner(stdout)}
+}
+
+// start starts the script for the sandbox example/sandbox.
+func (l *live) start(args ...string) *waitRun {
+	l.t.Helper()
+	command := exec.Command("./live-scenario.sh", args...)
+	command.Env = l.environ()
+	return startRun(l.t, command)
 }
 
 // scenario starts the script with the two arguments that every run needs.

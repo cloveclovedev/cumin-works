@@ -384,16 +384,21 @@ func (h *health) clock() string {
 
 func (h *health) startWait(args ...string) *waitRun {
 	h.t.Helper()
-	command := h.command(args...)
+	return startRun(h.t, h.command(args...))
+}
+
+// startRun starts the command, and returns the run with its output.
+func startRun(t *testing.T, command *exec.Cmd) *waitRun {
+	t.Helper()
 	stdout, err := command.StdoutPipe()
 	if err != nil {
-		h.t.Fatal(err)
+		t.Fatal(err)
 	}
 	command.Stderr = command.Stdout
 	if err := command.Start(); err != nil {
-		h.t.Fatal(err)
+		t.Fatal(err)
 	}
-	return &waitRun{t: h.t, command: command, lines: bufio.NewScanner(stdout)}
+	return &waitRun{t: t, command: command, lines: bufio.NewScanner(stdout)}
 }
 
 // until reads the output up to the line that starts with the prefix.

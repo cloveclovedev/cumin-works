@@ -6,7 +6,7 @@
 #   scripts/render-diagrams.sh --check <base>     render the diagrams under docs/ that differ from <base>, and compare with the SVGs; changes no file
 set -eu
 
-root="$(cd "$(dirname "$0")/.." && pwd)"
+root="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 image="cumin-plantuml:1.2025.4"
 # The tests set this: the seconds between two tries of the image build.
 build_interval="${CUMIN_DIAGRAMS_BUILD_INTERVAL:-10}"
