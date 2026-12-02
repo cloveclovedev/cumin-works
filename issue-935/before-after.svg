@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="300" viewBox="0 0 760 300" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
+    <marker id="r" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d1242f"/></marker>
+  </defs>
+  <rect width="760" height="300" fill="#ffffff"/>
+  <text x="180" y="28" text-anchor="middle" font-size="16" font-weight="bold">Before</text>
+  <text x="560" y="28" text-anchor="middle" font-size="16" font-weight="bold">After</text>
+  <line x1="375" y1="15" x2="375" y2="285" stroke="#999" stroke-dasharray="4 4"/>
+  <!-- Before -->
+  <rect x="30" y="50" width="160" height="50" rx="6" fill="#f6f8fa" stroke="#333"/>
+  <text x="110" y="72" text-anchor="middle">Maintainer session</text>
+  <text x="110" y="89" text-anchor="middle">(skill session-start)</text>
+  <rect x="200" y="160" width="160" height="56" rx="6" fill="#f6f8fa" stroke="#333"/>
+  <text x="280" y="183" text-anchor="middle">monitor file</text>
+  <text x="280" y="200" text-anchor="middle">(account that runs cumin)</text>
+  <line x1="130" y1="100" x2="230" y2="158" stroke="#333" marker-end="url(#a)"/>
+  <text x="70" y="140">reads the waiting issues</text>
+  <text x="30" y="250" fill="#555">A Maintainer in another account</text>
+  <text x="30" y="267" fill="#555">cannot read the monitor file.</text>
+  <!-- After -->
+  <rect x="400" y="50" width="160" height="50" rx="6" fill="#f6f8fa" stroke="#333"/>
+  <text x="480" y="72" text-anchor="middle">Maintainer or terminal</text>
+  <text x="480" y="89" text-anchor="middle">(any account with gh)</text>
+  <rect x="580" y="50" width="160" height="50" rx="6" fill="#ffebe9" stroke="#d1242f" stroke-width="2"/>
+  <text x="660" y="72" text-anchor="middle" fill="#d1242f">list-waiting.sh</text>
+  <text x="660" y="89" text-anchor="middle" fill="#d1242f">[--no-tree] [owner/repo]</text>
+  <line x1="560" y1="75" x2="578" y2="75" stroke="#d1242f" stroke-width="2" marker-end="url(#r)"/>
+  <rect x="580" y="160" width="160" height="56" rx="6" fill="#f6f8fa" stroke="#333"/>
+  <text x="660" y="183" text-anchor="middle">GitHub</text>
+  <text x="660" y="200" text-anchor="middle">(reads only)</text>
+  <line x1="660" y1="100" x2="660" y2="158" stroke="#d1242f" stroke-width="2" marker-end="url(#r)"/>
+  <text x="400" y="240" fill="#d1242f">waiting issues: kind, number, title, address, time</text>
+  <text x="400" y="257" fill="#d1242f">tree: requirement issue, sub-issues, open pull requests</text>
+  <text x="400" y="280" fill="#555">The skills call the script in later issues.</text>
+</svg>
