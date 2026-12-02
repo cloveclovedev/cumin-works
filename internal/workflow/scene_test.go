@@ -148,6 +148,18 @@ func (sc *scene) failQuota(t *testing.T) {
 	}
 }
 
+// failQuotaWith makes every later minimal run print these lines and end
+// with exit, an exit code or KILL for an end by a signal.
+func (sc *scene) failQuotaWith(t *testing.T, lines, exit string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(sc.cliDir, "quota-override.jsonl"), []byte(lines), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sc.cliDir, "quota-exit"), []byte(exit+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // failQuotaOnce makes the next minimal run print no rate_limit_event. The
 // minimal runs after it read the usage again.
 func (sc *scene) failQuotaOnce(t *testing.T) {
@@ -598,6 +610,9 @@ func fakeCLI(t *testing.T, o cliOptions) (path, dir string) {
 		review +
 		hold +
 		"cat $f\n" +
+		// quota-exit holds the exit code of every later minimal run, or
+		// KILL for an end by a signal.
+		"if [ $n = quota ] && [ -f " + filepath.Join(dir, "quota-exit") + " ]; then e=$(cat " + filepath.Join(dir, "quota-exit") + "); [ \"$e\" = KILL ] && kill -KILL $$; exit $e; fi\n" +
 		sleep
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatal(err)

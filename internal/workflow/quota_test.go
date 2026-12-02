@@ -808,3 +808,157 @@ func TestTheUsageOfARunEndThatIsOlderCostsOneMinimalRun(t *testing.T) {
 		t.Errorf("%d minimal runs, want 2: exactly one before the Reviewer", n)
 	}
 }
+
+// logLines returns the JSON log lines with this message, as maps.
+func logLines(t *testing.T, logs, message string) []map[string]any {
+	t.Helper()
+	var lines []map[string]any
+	for _, line := range strings.Split(logs, "\n") {
+		if line == "" {
+			continue
+		}
+		var fields map[string]any
+		if err := json.Unmarshal([]byte(line), &fields); err != nil {
+			t.Fatalf("a log line is not JSON: %v\n%s", err, line)
+		}
+		if fields["msg"] == message {
+			lines = append(lines, fields)
+		}
+	}
+	return lines
+}
+
+// quotaResultLines is the output of a minimal run that ends with a result
+// event with is_error true and this text.
+func quotaResultLines(t *testing.T, text string) string {
+	t.Helper()
+	quoted, err := json.Marshal(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return `{"type":"system","subtype":"init","skills":[],"session_id":"22222222-2222-4333-8444-555555555555","plugins":[],"mcp_servers":[]}` + "\n" +
+		`{"type":"result","subtype":"success","is_error":true,"session_id":"22222222-2222-4333-8444-555555555555","num_turns":1,"result":` + string(quoted) + "}\n"
+}
+
+const (
+	lineQuotaNotRead = "quota usage not read"
+	lineStopUnread   = "stop agent starts: the quota usage was not read"
+)
+
+// The stop after a failed read logs the exit code and the text of the CLI,
+// in the line of the adapter and in the line of the stop. The
+// notification keeps the text of today and holds no text of the CLI.
+func TestTheStopAfterAnUnreadUsageLogsTheReasonOfTheCLI(t *testing.T) {
+	const text = "Not logged in · Please run /login"
+	sc := newScene(t)
+	sc.failQuotaWith(t, quotaResultLines(t, text), "1")
+	service := sc.service()
+	sc.pollAndWait(t, service)
+	sc.pollAndWait(t, service)
+
+	for _, message := range []string{lineQuotaNotRead, lineStopUnread} {
+		lines := logLines(t, sc.logs.String(), message)
+		if len(lines) != 2 {
+			t.Fatalf("%d lines %q, want one for each poll:\n%s", len(lines), message, sc.logs.String())
+		}
+		for _, line := range lines {
+			if line["level"] != "INFO" || line["exit_code"] != float64(1) || line["cli_reason"] != text || line["reason"] != "exit code 1" {
+				t.Errorf("the line %q = %v, want exit_code 1, the text of the CLI, and the reason of today", message, line)
+			}
+		}
+	}
+	stopNotes := sc.quotaStopMessages()
+	const today = "The quota usage was not read before the start of an agent (exit code 1). cumin starts no agent until a read succeeds."
+	if len(stopNotes) != 1 || !strings.Contains(stopNotes[0], today) {
+		t.Errorf("quota stop notifications = %q, want one with the text of today", stopNotes)
+	}
+	for _, m := range sc.webhook.messagesSent() {
+		if strings.Contains(m, "Not logged in") || strings.Contains(m, "/login") {
+			t.Errorf("a notification holds the text of the CLI:\n%s", m)
+		}
+	}
+	if n := sc.agentRuns(t); n != 0 {
+		t.Errorf("%d agent runs, want 0", n)
+	}
+	if n := sc.fake.CountRequests(http.MethodPut, putLabelsPath); n != 0 {
+		t.Errorf("%d label changes of #10, want none", n)
+	}
+}
+
+// The text of the CLI in the log holds no usage number and is cut at 200
+// characters.
+func TestTheReasonOfTheCLIHoldsNoUsageAndIsCut(t *testing.T) {
+	text := "You used 91% of the limit. " + strings.Repeat("x", 1000)
+	sc := newScene(t)
+	sc.failQuotaWith(t, quotaResultLines(t, text), "1")
+	sc.pollAndWait(t, sc.service())
+
+	for _, message := range []string{lineQuotaNotRead, lineStopUnread} {
+		lines := logLines(t, sc.logs.String(), message)
+		if len(lines) != 1 {
+			t.Fatalf("%d lines %q, want 1", len(lines), message)
+		}
+		reason, _ := lines[0]["cli_reason"].(string)
+		if !strings.HasPrefix(reason, "You used [usage] of the limit. xxx") || len([]rune(reason)) > 200 {
+			t.Errorf("cli_reason of %q = %q (%d characters), want the safe text of at most 200 characters", message, reason, len([]rune(reason)))
+		}
+	}
+	for _, line := range strings.Split(sc.logs.String(), "\n") {
+		if line == "" || strings.Contains(line, `"level":"DEBUG"`) {
+			continue
+		}
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(line), &fields); err != nil {
+			t.Fatal(err)
+		}
+		for key, value := range fields {
+			if key != "time" && strings.Contains(string(value), "91") {
+				t.Errorf("an info line holds 91 in %s:\n%s", key, line)
+			}
+		}
+	}
+	for _, m := range sc.webhook.messagesSent() {
+		if strings.Contains(m, "You used") {
+			t.Errorf("a notification holds the text of the CLI:\n%s", m)
+		}
+	}
+}
+
+// A failed read without a part leaves out the field of that part.
+func TestTheStopAfterAnUnreadUsageLeavesOutAMissingField(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		fail   func(sc *scene)
+		fields []string
+	}{
+		// The run ends normally, with no rate_limit_event and no text.
+		{"no rate_limit_event", func(sc *scene) { sc.failQuota(t) }, []string{"exit_code"}},
+		// A signal ends the run: no exit code and no text.
+		{"an end by a signal", func(sc *scene) { sc.failQuotaWith(t, "", "KILL") }, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sc := newScene(t)
+			tc.fail(sc)
+			sc.pollAndWait(t, sc.service())
+
+			for _, message := range []string{lineQuotaNotRead, lineStopUnread} {
+				lines := logLines(t, sc.logs.String(), message)
+				if len(lines) != 1 {
+					t.Fatalf("%d lines %q, want 1:\n%s", len(lines), message, sc.logs.String())
+				}
+				var got []string
+				for _, key := range []string{"exit_code", "cli_reason"} {
+					if _, ok := lines[0][key]; ok {
+						got = append(got, key)
+					}
+				}
+				if !slices.Equal(got, tc.fields) {
+					t.Errorf("the line %q has the fields %q, want %q", message, got, tc.fields)
+				}
+			}
+			if stopNotes := sc.quotaStopMessages(); len(stopNotes) != 1 {
+				t.Errorf("quota stop notifications = %q, want one", stopNotes)
+			}
+		})
+	}
+}
