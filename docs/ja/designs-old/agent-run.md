@@ -106,14 +106,18 @@ Agentを1回起動して結果を受け取るまでの、Host側の設計をま�
 - 標準出力の1行を1つのJSONとして読み、`type` で見分ける。読むのは次の3種類だけで、ほかは読み飛ばす。
   - `system` の `init`: セッションの番号 (`session_id`) と、起動の記録の確認に使う項目 (「起動の記録の確認」)、ログに出すモデルの名前 (`model`。公式: Agent SDK reference - TypeScript の `SDKSystemMessage`)。
   - `rate_limit_event`: `rate_limit_info.unifiedWindows` の `five_hour` と `seven_day` にある `utilization` (0から1) と `resetsAt` (Unix秒) (実測 1)。1回の実行で何度も出るので、最後のものを使用率とする。
-  - `result`: `session_id`、`subtype`、`is_error`、`structured_output` (実測 26)、ログに出すモデルの名前 (`modelUsage` のキー。公式: Agent SDK reference - TypeScript の `SDKResultMessage`)。
+  - `result`: `session_id`、`subtype`、`is_error`、`structured_output` (実測 26)、ログに出すモデルの名前 (`modelUsage` のキー) と、`is_error` が真のときにログに出す理由の文 (`result` と `errors`) (公式: Agent SDK reference - TypeScript の `SDKResultMessage`)。
 - 正常終了とみなすのは、終了コードが0で、`result` があり、`is_error` が偽で、`structured_output` がスキーマに合い、`blocked` なら理由が空でない場合である。呼び出し処理には、セッションの番号、結果、使用率を返す。
 - `rate_limit_event` がなくても異常終了にはせず、使用率を「読めなかった」として返す。着手前の使用率の確認は、別の話題 (cumin本体の設計メモ) が受け持つ。
 - 異常終了は、種類を付けて返す。種類は、プロセスの失敗 (起動できない、終了コードが0でない)、`result` がない、`is_error` が真、結果がスキーマに合わない、実行時間の上限、である。やり直すかどうかは、呼び出し処理がこの種類を見て決める。
-- 使用率の数値はdebugのログにだけ出す。infoのログに出すのは、セッションの番号、結果、異常終了の種類と、次の項目のモデルとeffortである。標準エラー出力はdebugのログに出す。
+- 使用率の数値はdebugのログにだけ出す。infoのログに出すのは、セッションの番号、結果、異常終了の種類と、このあとの2つの項目に書くものである。標準エラー出力は、全文をdebugのログに出す。infoのログに出るのは、異常終了の理由の文 (`cli_reason`) になるときだけである。
 - 実行の終わりの行 (`agent end` と `agent abnormal end`) には、次の3つの項目を必ず出す (`CWK-AGENT-028`)。3つの値はログにだけ使い、完了の判断にも実行を止める判断にも使わない。
   - `model` と `effort`: CLIに渡した値。渡さなかったときは空になる。
   - `reported_model`: `result` の `modelUsage` のキーを、並べ替えてコンマでつないだもの。サブエージェントなどで、1回の実行が複数のモデルを使うことがある。再開したセッションでは、そのセッションの前の実行が使ったモデルの名前も入ることがある (公式: Agent SDK reference - TypeScript の `modelUsage`、Track cost and usage)。そのため、名前があっても、その実行が使ったとは限らない。名前を読めないとき (`result` がない、形が変わった、空のキーしかない) は、`init` の `model` を出す。それもなければ空になる。`modelUsage` の費用とtokenの数は出さない。2つの項目は、ないときや形が変わったときも、実行の終わり方と結果を変えない。
+- 異常終了の行 (`agent abnormal end`) には、さらに次の2つの項目を出す (`CWK-AGENT-029`)。2つの値はログにだけ使う。異常終了の種類、`Detail`、`Error()` には入れず、何の判断にも使わない。
+  - `exit_code`: CLIの終了コード。CLIが起動しなかったときと、シグナルで終わったときは、項目を出さない。
+  - `cli_reason`: CLIが出した理由の文。次の順で、最初の空でないものを使う。`is_error` が真の `result` のイベントの文字列 `result`、同じイベントの `errors` をつないだもの、標準エラー出力である。形が変わって読めないものは、空として扱う。どれも空なら、項目を出さない。ログインのない実行の文は、実測 158 にある。
+  - 理由の文は、1つの関数 (`safeText`) で、次の順に処理してから出す。tokenとそのBasicの形を `[redacted]` に置き換える。パーセント記号の前の数字を、記号ごと `[usage]` に置き換える。改行をなくして1行につなぐ。最後に、先頭の200文字 (バイトではなく文字で数える) で切る。切るのを最後にするのは、途中で切れたシークレットが、伏せる処理をすり抜けないようにするためである。
 - `rate_limit_event` は、Agent SDKの文書に `SDKRateLimitEvent` として載っている。cuminが読む `unifiedWindows` は載っていない (実測 2)。形が変われば、使用率は「読めなかった」になる。2026-09-20 の最小の実機実行で、3つのイベントの項目名と、`result` の `subtype: "success"` を確かめた。
 
 ### Agentの環境

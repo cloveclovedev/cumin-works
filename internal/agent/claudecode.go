@@ -20,6 +20,7 @@ import (
 	"maps"
 	"os"
 	"os/exec"
+	"regexp"
 	"slices"
 	"strings"
 	"syscall"
@@ -109,6 +110,12 @@ type event struct {
 	// TypeScript" (code.claude.com/docs/en/agent-sdk/typescript), the field
 	// modelUsage of SDKResultMessage.
 	ModelUsage json.RawMessage `json:"modelUsage"`
+	// Result and Errors hold the reason of a run with is_error true. They
+	// are read only for the log. The type is raw, so that a changed shape
+	// does not drop the event. Official: the same page, the fields result
+	// and errors of SDKResultMessage.
+	Result json.RawMessage `json:"result"`
+	Errors json.RawMessage `json:"errors"`
 	// Field of the rate_limit_event.
 	RateLimitInfo *rateLimitInfo `json:"rate_limit_info"`
 	// Fields of the init event that show user-level context
@@ -190,7 +197,7 @@ func (c ClaudeCode) Run(ctx context.Context, req Request) (*Run, error) {
 	// run. It starts empty, so gh uses its defaults.
 	ghConfigDir, err := os.MkdirTemp("", "cumin-gh-")
 	if err != nil {
-		return nil, c.fail(log, req, stream{}, &AbnormalEnd{Kind: EndProcessFailed, Detail: "create the gh configuration directory", Err: err})
+		return nil, c.fail(log, req, execution{}, &AbnormalEnd{Kind: EndProcessFailed, Detail: "create the gh configuration directory", Err: err})
 	}
 	defer os.RemoveAll(ghConfigDir)
 
@@ -208,9 +215,9 @@ func (c ClaudeCode) Run(ctx context.Context, req Request) (*Run, error) {
 	})
 	if ex.startErr != nil {
 		if ex.limitErr != nil {
-			return nil, c.fail(log, req, stream{}, &AbnormalEnd{Kind: EndTimeLimit, Detail: "the run was stopped before the start", Err: ex.limitErr})
+			return nil, c.fail(log, req, ex, &AbnormalEnd{Kind: EndTimeLimit, Detail: "the run was stopped before the start", Err: ex.limitErr})
 		}
-		return nil, c.fail(log, req, stream{}, &AbnormalEnd{Kind: EndProcessFailed, Detail: "start " + c.Path, Err: ex.startErr})
+		return nil, c.fail(log, req, ex, &AbnormalEnd{Kind: EndProcessFailed, Detail: "start " + c.Path, Err: ex.startErr})
 	}
 
 	s := ex.s
@@ -254,7 +261,7 @@ func (c ClaudeCode) Run(ctx context.Context, req Request) (*Run, error) {
 		log.With(modelFields(req, s)...).Info("agent end", "session_id", run.SessionID, "result", result.Result, "quota_read", run.QuotaRead)
 		return run, nil
 	}
-	return nil, c.fail(log, req, s, end)
+	return nil, c.fail(log, req, ex, end)
 }
 
 // execution is one process of the CLI: what to start, and what it left
@@ -280,7 +287,12 @@ type execution struct {
 	limitErr error
 	// waitErr is the error of Wait: a non-zero exit code, or a failure.
 	waitErr error
-	s       stream
+	// exitCode is the exit code of the CLI. It has a meaning only with a
+	// pid. -1 when a signal ended the CLI.
+	exitCode int
+	// stderr is the standard error of the CLI. It can hold a secret.
+	stderr string
+	s      stream
 }
 
 // execute starts the CLI, reads its stream until the end, and kills what
@@ -322,6 +334,7 @@ func (c ClaudeCode) execute(ctx context.Context, log *slog.Logger, ex execution)
 	ex.pid = cmd.Process.Pid
 
 	ex.waitErr = cmd.Wait()
+	ex.exitCode = cmd.ProcessState.ExitCode()
 	reader.flush()
 	ex.limitErr = runCtx.Err()
 	// Nothing of the group may stay alive after the run, whatever its
@@ -329,8 +342,9 @@ func (c ClaudeCode) execute(ctx context.Context, log *slog.Logger, ex execution)
 	// the token in its environment. After a time limit, the grace period
 	// is over at this point.
 	_ = signalGroup(ex.pid, syscall.SIGKILL)
-	if stderr.Len() > 0 {
-		log.Debug("agent stderr", "text", redact(stderr.String(), ex.secrets))
+	ex.stderr = stderr.String()
+	if ex.stderr != "" {
+		log.Debug("agent stderr", "text", redact(ex.stderr, ex.secrets))
 	}
 	ex.s = reader.s
 	return ex
@@ -498,9 +512,62 @@ func quotaOf(info *rateLimitInfo, readAt time.Time) (QuotaUsage, bool) {
 	}, true
 }
 
-func (c ClaudeCode) fail(log *slog.Logger, req Request, s stream, end *AbnormalEnd) error {
-	log.With(modelFields(req, s)...).Info("agent abnormal end", "kind", end.Kind.String(), "session_id", end.SessionID, "detail", end.Detail)
+func (c ClaudeCode) fail(log *slog.Logger, req Request, ex execution, end *AbnormalEnd) error {
+	log.With(modelFields(req, ex.s)...).With(reasonFields(ex)...).Info("agent abnormal end", "kind", end.Kind.String(), "session_id", end.SessionID, "detail", end.Detail)
 	return end
+}
+
+// reasonFields are the fields of the log line of an abnormal end: the exit
+// code and the reason that the CLI gave. A part that does not exist is left
+// out. cumin uses them in the log only, and decides nothing by them.
+func reasonFields(ex execution) []any {
+	var fields []any
+	if ex.pid != 0 && ex.exitCode >= 0 {
+		fields = append(fields, "exit_code", ex.exitCode)
+	}
+	if text := safeText(cliText(ex), ex.secrets); text != "" {
+		fields = append(fields, "cli_reason", text)
+	}
+	return fields
+}
+
+// cliText returns the text that the CLI gave for its end, the first that is
+// not empty: the result of a result event with is_error true, its errors,
+// and the standard error. A shape that cumin cannot read counts as empty.
+// The text can hold a secret and a usage number (safeText).
+func cliText(ex execution) string {
+	if ex.s.result != nil && ex.s.result.IsError {
+		var result string
+		if err := json.Unmarshal(ex.s.result.Result, &result); err == nil && strings.TrimSpace(result) != "" {
+			return result
+		}
+		var list []string
+		if err := json.Unmarshal(ex.s.result.Errors, &list); err == nil {
+			if text := strings.Join(list, "\n"); strings.TrimSpace(text) != "" {
+				return text
+			}
+		}
+	}
+	return ex.stderr
+}
+
+// safeTextLimit is the largest number of characters of safeText.
+const safeTextLimit = 200
+
+// percentNumber is a number before a percent sign, together with the sign.
+var percentNumber = regexp.MustCompile(`[0-9]+(?:[.,][0-9]+)*[\s\p{Zs}]*%`)
+
+// safeText makes a text of the CLI safe for the log. The order matters: the
+// cut comes last, so that it never leaves a part of a secret that redact
+// does not find.
+func safeText(s string, secrets []string) string {
+	s = redact(s, secrets)
+	s = percentNumber.ReplaceAllString(s, "[usage]")
+	s = strings.Join(strings.Fields(s), " ")
+	if runes := []rune(s); len(runes) > safeTextLimit {
+		s = string(runes[:safeTextLimit])
+	}
+	return s
 }
 
 // modelFields are the fields of the log lines of the end of a run: the

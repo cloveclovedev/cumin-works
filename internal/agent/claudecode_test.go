@@ -3,6 +3,7 @@ package agent
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -26,6 +27,12 @@ import (
 // file ".cwd" holds the working directory, and ".env" the environment.
 func fakeCLI(t *testing.T, fixture string, exitCode int) (path, record string) {
 	t.Helper()
+	return fakeCLIWithStderr(t, fixture, "fake stderr\n", exitCode)
+}
+
+// fakeCLIWithStderr is fakeCLI with the given text on the standard error.
+func fakeCLIWithStderr(t *testing.T, fixture, stderr string, exitCode int) (path, record string) {
+	t.Helper()
 	dir := t.TempDir()
 	path = filepath.Join(dir, "fake-claude")
 	record = filepath.Join(dir, "record")
@@ -33,7 +40,10 @@ func fakeCLI(t *testing.T, fixture string, exitCode int) (path, record string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	script := fmt.Sprintf("#!/bin/sh\nfor a in \"$@\"; do printf '%%s\\0' \"$a\"; done > %q\npwd > %q\nenv > %q\ncat %q\necho 'fake stderr' >&2\nexit %d\n", record, record+".cwd", record+".env", abs, exitCode)
+	script := fmt.Sprintf("#!/bin/sh\nfor a in \"$@\"; do printf '%%s\\0' \"$a\"; done > %q\npwd > %q\nenv > %q\ncat %q\ncat %q >&2\nexit %d\n", record, record+".cwd", record+".env", abs, record+".stderr", exitCode)
+	if err := os.WriteFile(record+".stderr", []byte(stderr), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -537,6 +547,141 @@ func TestRun_AStartWithoutAProcessNamesThePassedValues(t *testing.T) {
 				t.Errorf("AbnormalEnd = %+v, want no process", end)
 			}
 			logs.requireOneLine(t, "agent abnormal end", map[string]string{"model": "passed-model", "effort": "high", "reported_model": ""})
+		})
+	}
+}
+
+// The tests below cover CWK-AGENT-029: the line of an abnormal end holds
+// the exit code and the reason text of the CLI.
+
+// errorLine is a result event with is_error true, with the given text after
+// its other fields.
+func errorLine(more string) string {
+	return `{"type":"result","subtype":"success","is_error":true,"session_id":"` + fixtureSessionID + `"` + more + "}"
+}
+
+// The reason is the first text that is not empty: result, errors, the
+// standard error. A changed shape counts as empty and changes no end.
+func TestRun_AnAbnormalEndNamesTheReason(t *testing.T) {
+	noResult := fixtureOf(t, initLine(""))
+	result := func(more string) string { return fixtureOf(t, initLine(""), errorLine(more)) }
+	tests := []struct {
+		name, fixture, stderr string
+		exitCode              int
+		wantKind              EndKind
+		wantReason            string
+	}{
+		{"no login", "not-logged-in.jsonl", "fake stderr", 1, EndProcessFailed, "Not logged in · Please run /login"},
+		{"no event", "no-events.jsonl", "fake stderr", 1, EndProcessFailed, "fake stderr"},
+		{"the errors", result(`,"errors":["first","second"]`), "fake stderr", 1, EndProcessFailed, "first second"},
+		{"an empty result and the errors", result(`,"result":" ","errors":["first"]`), "fake stderr", 1, EndProcessFailed, "first"},
+		{"an empty result and no errors", result(`,"result":"","errors":[]`), "fake stderr", 1, EndProcessFailed, "fake stderr"},
+		{"a result and errors of another shape", result(`,"result":{"text":"x"},"errors":"x"`), "fake stderr", 1, EndProcessFailed, "fake stderr"},
+		{"the result of a run without is_error", fixtureOf(t, initLine(""), doneLine(`,"result":"the answer"`)), "fake stderr", 1, EndProcessFailed, "fake stderr"},
+		{"is_error with exit code 0", "is-error.jsonl", "fake stderr", 0, EndError, "example error"},
+		{"no result event with exit code 0", noResult, "fake stderr", 0, EndNoResult, "fake stderr"},
+		{"more than one line", noResult, "\nfirst\r\n\tsecond\n", 1, EndProcessFailed, "first second"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			path, _ := fakeCLIWithStderr(t, tt.fixture, tt.stderr, tt.exitCode)
+			logger, logs := newTestLogger()
+			_, err := ClaudeCode{Path: path, Logger: logger}.Run(context.Background(), request(t))
+			end := abnormalEnd(t, err)
+			if end.Kind != tt.wantKind {
+				t.Errorf("AbnormalEnd = %+v, want the kind %s", end, tt.wantKind)
+			}
+			if strings.Contains(end.Error(), tt.wantReason) {
+				t.Errorf("Error() = %q, want no text of the CLI", end.Error())
+			}
+			logs.requireOneLine(t, "agent abnormal end", map[string]string{
+				"kind": tt.wantKind.String(), "session_id": end.SessionID, "detail": end.Detail,
+				"exit_code": fmt.Sprint(tt.exitCode), "cli_reason": tt.wantReason,
+			})
+		})
+	}
+}
+
+// The secrets are in no line of any level. The usage number is in no info
+// line. The text comes from each of the three sources.
+func TestRun_TheReasonHoldsNoSecretAndNoUsage(t *testing.T) {
+	text := "used 91% (91.5 %) with " + testCredentials.Token + " and Basic " + testCredentials.basicHeader()
+	const want = "used [usage] ([usage]) with [redacted] and Basic [redacted]"
+	quoted, err := json.Marshal(text)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct{ name, fixture, stderr string }{
+		{"result", fixtureOf(t, initLine(""), errorLine(`,"result":`+string(quoted))), ""},
+		{"errors", fixtureOf(t, initLine(""), errorLine(`,"errors":[`+string(quoted)+`]`)), ""},
+		{"standard error", fixtureOf(t, initLine("")), text},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			path, _ := fakeCLIWithStderr(t, tt.fixture, tt.stderr, 1)
+			all := &logRecorder{}
+			infoLogger, infoLogs := newTestLogger()
+			for _, logger := range []*slog.Logger{slog.New(&recorderHandler{rec: all, level: slog.LevelDebug}), infoLogger} {
+				_, err := ClaudeCode{Path: path, Logger: logger}.Run(context.Background(), request(t))
+				abnormalEnd(t, err)
+			}
+			all.requireOneLine(t, "agent abnormal end", map[string]string{"cli_reason": want})
+			all.requireNoText(t, testCredentials.Token, testCredentials.basicHeader())
+			infoLogs.requireOneLine(t, "agent abnormal end", map[string]string{"cli_reason": want})
+			infoLogs.requireNoText(t, "91")
+		})
+	}
+}
+
+// The cut counts characters, not bytes, and comes after the redaction: a
+// secret that crosses the limit leaves no part.
+func TestRun_TheReasonIsCut(t *testing.T) {
+	for _, tt := range []struct{ name, stderr, want string }{
+		{"one byte for each character", strings.Repeat("x", 1000), strings.Repeat("x", 200)},
+		{"three bytes for each character", strings.Repeat("あ", 1000), strings.Repeat("あ", 200)},
+		{"at the limit", strings.Repeat("あ", 200), strings.Repeat("あ", 200)},
+		{"a secret that crosses the limit", strings.Repeat("x", 195) + testCredentials.Token, strings.Repeat("x", 195) + "[reda"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			path, _ := fakeCLIWithStderr(t, fixtureOf(t, initLine("")), tt.stderr, 1)
+			logger, logs := newTestLogger()
+			_, err := ClaudeCode{Path: path, Logger: logger}.Run(context.Background(), request(t))
+			abnormalEnd(t, err)
+			logs.requireOneLine(t, "agent abnormal end", map[string]string{"cli_reason": tt.want})
+		})
+	}
+}
+
+// A part of the reason that does not exist is left out.
+func TestRun_AnAbnormalEndLeavesOutAMissingReason(t *testing.T) {
+	silent, _ := fakeCLIWithStderr(t, "no-events.jsonl", " \n", 1)
+	killed := filepath.Join(t.TempDir(), "fake-claude")
+	if err := os.WriteFile(killed, []byte("#!/bin/sh\nkill -KILL $$\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name, path string
+		wantFields []string
+	}{
+		{"the CLI did not start", filepath.Join(t.TempDir(), "no-such-cli"), nil},
+		{"a signal ended the CLI", killed, nil},
+		{"no text", silent, []string{"exit_code"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			logger, logs := newTestLogger()
+			_, err := ClaudeCode{Path: tt.path, Logger: logger}.Run(context.Background(), request(t))
+			abnormalEnd(t, err)
+			logs.requireOneLine(t, "agent abnormal end", map[string]string{"kind": EndProcessFailed.String()})
+			var got []string
+			for _, record := range logs.records {
+				for _, a := range record.Attrs {
+					if a.Key == "exit_code" || a.Key == "cli_reason" {
+						got = append(got, a.Key)
+					}
+				}
+			}
+			if !slices.Equal(got, tt.wantFields) {
+				t.Errorf("the line has the fields %q, want %q", got, tt.wantFields)
+			}
 		})
 	}
 }

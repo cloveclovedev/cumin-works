@@ -33,6 +33,7 @@ Claude Code、GitHub、git、macOS、Discord について、公式文書と実�
 | 107 | `--setting-sources project` を付けても、`init` の `plugins` に、バイナリに入ったpluginが載る。2.1.284 では `agents-md@builtin` と `telemetry@builtin` で、`path` は `builtin` である。claude.aiから同期したpluginではないので、`syncClaudeAiPlugins` では消えない | Hostで実測 (2026-09-29)。公式: `anthropics/claude-code` の `mods/` | 実測 + 公式文書 | 2026-09-25、2026-09-29、Claude Code 2.1.284 |
 | 108 | `builtin` は予約されたmarketplaceの名前で、Claude Codeはバイナリに入ったpluginにだけ使う。marketplace、claude.ai、skillsのディレクトリから来たpluginの `source` が `<名前>@builtin` になることはない | 公式: Marketplace reference の "Reserved names" (#207 で確認) | 公式文書 | 2026-09-25、2026-09-29、Claude Code 2.1.284 |
 | 111 | `init` のイベントの `skills` は、skillの名前の文字列の配列である (86で項目の名前だけを記録した) | #166 の記録 (2026-09-25、Claude Code 2.1.273) | 実測 | 2026-09-25、2026-09-29、Claude Code 2.1.273、2.1.284 |
+| 158 | ログインのない `claude -p` の実行は、終了コード1で終わる。`result` のイベントの `is_error` は真で、文字列 `result` は `Not logged in · Please run /login` である | #917 の記録 | 実測 | 2026-12-01、Claude Code 2.1.332 |
 
 ## GitHub Appとtoken
 
