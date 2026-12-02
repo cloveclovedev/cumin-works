@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -79,9 +80,9 @@ func waitingIssues() map[string]string {
 		"events-30": "page\nrisk/low\t2026-12-01T12:00:00Z\n",
 		"events-40": "page\ncumin/status/awaiting-acceptance\t2026-12-01T13:00:00Z\n",
 		"parent-20": "page\n",
-		"parent-21": "page\nparent\t20\n",
+		"parent-21": "page\nparent\t20\tsome-owner/some-repo\n",
 		"parent-30": "page\n",
-		"parent-40": "page\nparent\t41\n",
+		"parent-40": "page\nparent\t41\tSome-Owner/Some-Repo\n",
 		"tree-20": "page\n" +
 			"issue\t20\tOPEN\tcumin/status/awaiting-plan-review\thttps://github.com/some-owner/some-repo/issues/20\tAdd the report\n" +
 			"sub\t21\tOPEN\trisk/medium,cumin/status/awaiting-merge-decision\thttps://github.com/some-owner/some-repo/issues/21\tWrite the report\n" +
@@ -201,6 +202,9 @@ func TestListWaiting_ListsTheWaitingIssuesOfTheAccountWithTheirTree(t *testing.T
 			continue
 		}
 		graphql := len(words) > 1 && words[1] == "graphql"
+		if graphql && (!strings.Contains(line, " owner=some-owner ") || !strings.Contains(line, " name=some-repo ")) {
+			t.Errorf("gh ran %q, want the variables owner=some-owner and name=some-repo", line)
+		}
 		if graphql && (strings.Contains(line, "mutation") || !strings.Contains(line, "query=query(")) {
 			t.Errorf("gh ran %q, which is not a GraphQL query", line)
 		}
@@ -245,6 +249,27 @@ func TestListWaiting_TakesTheRepositoryOfTheCurrentDirectory(t *testing.T) {
 	}
 }
 
+// A title from GitHub is printed as it is: a backslash is no escape, and
+// "\c" does not cut the output.
+func TestListWaiting_PrintsATitleWithBackslashesAsItIs(t *testing.T) {
+	title := `Fix C:\new\cache \c and \033[2J`
+	out, code, _ := runList(t, map[string]string{
+		"issues":  "page\n30\topen\tthe-maintainer\tcumin/status/awaiting-decision\thttps://github.com/some-owner/some-repo/issues/30\t" + title + "\n",
+		"tree-30": "page\nissue\t30\tOPEN\tcumin/status/awaiting-decision\thttps://github.com/some-owner/some-repo/issues/30\t" + title + "\n",
+	}, []string{"some-owner/some-repo"})
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0\n%s", code, out)
+	}
+	for _, want := range []string{
+		"- decision #30 " + title + "\n  https://github.com/some-owner/some-repo/issues/30\n  waiting since unknown\n",
+		"#30 " + title + " (open, cumin/status/awaiting-decision) <- waits: decision\n",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the output lacks %q\n%s", want, out)
+		}
+	}
+}
+
 func TestListWaiting_SaysSoInOneLineWhenNoIssueWaits(t *testing.T) {
 	out, code, calls := runList(t, map[string]string{"issues": "page\n"}, []string{"some-owner/some-repo"})
 	if code != 0 {
@@ -279,7 +304,9 @@ func TestListWaiting_TakesAFailedOrEmptyReadForAnError(t *testing.T) {
 		{"gh fails for the sub-issues", map[string]string{"tree-41.fail": "gh: Server Error (HTTP 502)\n"}, "gh could not read the sub-issues of issue 41"},
 		{"gh returns nothing for the sub-issues", map[string]string{"tree-41": "-"}, "gh returned nothing for the sub-issues of issue 41"},
 		{"gh returns no requirement issue", map[string]string{"tree-41": "page\n"}, "gh returned no issue 41"},
-		{"more sub-issues than one page", map[string]string{"tree-41": "page\nissue\t41\tOPEN\t\turl\tThe requirement\nmore\tsub-issues\n"}, "issue 41 has more sub-issues than the script reads"},
+		{"more sub-issues than one page", map[string]string{"tree-41": "page\nissue\t41\tOPEN\t\turl\tThe requirement\nmore\tsub-issues\n"}, "the tree of issue 41 has more sub-issues than the script reads"},
+		{"more labels than one page", map[string]string{"tree-41": "page\nissue\t41\tOPEN\t\turl\tThe requirement\nsub\t40\tOPEN\t\turl\tAccept the work\nmore\tlabels of issue 40\n"}, "the tree of issue 41 has more labels of issue 40 than the script reads"},
+		{"a parent in another repository", map[string]string{"parent-40": "page\nparent\t41\tother-owner/other-repo\n"}, "the parent of issue 40 is in another repository (other-owner/other-repo)"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -313,6 +340,55 @@ func TestListWaiting_RefusesWrongArguments(t *testing.T) {
 		if !errors.As(err, &exit) || exit.ExitCode() != 2 {
 			t.Errorf("arguments %q: err = %v, want the exit code 2\n%s", args, err, out)
 		}
+	}
+}
+
+// A TERM from another process stops the script, and the script does not
+// say that the time limit ended.
+func TestListWaiting_TellsATermFromTheTimeLimit(t *testing.T) {
+	dir := t.TempDir()
+	bin := filepath.Join(dir, "bin")
+	data := filepath.Join(dir, "data")
+	for _, d := range []string{bin, data} {
+		if err := os.Mkdir(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(bin, "gh"), []byte(fakeGhList), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(data, "sleep"), []byte("60"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(filepath.Join("skills", "session-start", "list-waiting.sh"), "some-owner/some-repo")
+	cmd.Env = append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"), "FAKE_GH_DIR="+data)
+	var out strings.Builder
+	cmd.Stdout = &out
+	cmd.Stderr = &out
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	// Wait until the script calls gh, so that its traps are set.
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		if _, err := os.Stat(filepath.Join(data, "calls")); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the script did not call gh")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	err := cmd.Wait()
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() == 0 || exit.ExitCode() == 124 {
+		t.Errorf("err = %v, want an exit code other than 0 and 124\n%s", err, out.String())
+	}
+	if strings.Contains(out.String(), "time limit") {
+		t.Errorf("the output names the time limit after a TERM\n%s", out.String())
 	}
 }
 

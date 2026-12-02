@@ -95,12 +95,13 @@ skill `session-start` は、次の4つを聞かずにしてよいかを、1回�
 | 終了コード | 意味 |
 |---|---|
 | 0 | 読めた。待つIssueを出した。待つIssueがなければ、そう言う1行 (`No issue of <owner>/<repo> waits for a decision of <login>.`) を出す |
-| 2 | 引数が違う。または、`gh` の読み取りが失敗したか、空だった。sub-issueが100件を超えるか、1つのsub-issueを閉じるPull Requestが10件を超えるときも、一部を全部と見せないために、2で終わる。何も出さない |
-| 124 | 制限時間 (120秒。環境変数 `CUMIN_LIST_TIME_LIMIT` で秒数を変える) が来た。何も出さない |
+| 2 | 引数が違う。または、`gh` の読み取りが失敗したか、空だった。sub-issueが100件を超えるか、1つのsub-issueを閉じるPull Requestが10件を超えるか、1つのIssueのラベルが50件を超えるときも、一部を全部と見せないために、2で終わる。親が別のリポジトリにあるときも、同じ番号の別のIssueを見せないために、2で終わる。何も出さない |
+| 124 | 制限時間 (120秒。環境変数 `CUMIN_LIST_TIME_LIMIT` で秒数を変える) が来た。何も出さない。ほかのプロセスからの `TERM` は、制限時間とは数えず、143で終わる |
 
 - 読み取りは、`gh repo view` と、メソッドを付けない `gh api` (GET) と、mutationを持たない `gh api graphql` のqueryだけである。
 - 親、sub-issue、閉じるPull Requestは、cuminと同じGraphQLのフィールド (`Issue.parent`、`Issue.subIssues`、`Issue.closedByPullRequestsReferences`) で読む。
-- 要るものは、`gh` と標準の道具 (`sh`、`awk`、`grep`、`mktemp`、`sleep`) だけである。
+- GitHubの題名は、そのまま出す。`\` を含む題名も変えない。
+- 要るものは、`gh` と標準の道具 (`sh`、`awk`、`cat`、`grep`、`mktemp`、`rm`、`sleep`) だけである。
 - テスト (`plugins/cumin-maintainer/list_waiting_test.go`) は、偽の `gh` を `PATH` に置いてスクリプトを動かす。
 
 ### `watch` のスクリプト

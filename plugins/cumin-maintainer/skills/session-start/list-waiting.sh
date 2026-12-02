@@ -27,24 +27,27 @@
 #        that no issue waits
 #   2    a wrong argument, a failed read, or an empty read; nothing is listed
 #   124  the time limit ended; nothing is listed
+#   143  a TERM from another process stopped the script; nothing is listed
 #
 # Every call of gh is a read: "gh repo view", "gh api" without a method, and
 # "gh api graphql" with a query and no mutation.
 #
-# The script needs gh and standard tools (sh, awk, grep, mktemp, sleep).
+# The script needs gh and standard tools (sh, awk, cat, grep, mktemp, rm,
+# sleep).
 # The time limit is 120 seconds. CUMIN_LIST_TIME_LIMIT changes it (seconds).
 
 set -u
 
 TAB=$(printf '\t')
 # The page sizes of the tree. More is an error, so that the tree never shows
-# a part of the sub-issues or of the pull requests as all of them.
+# a part of the sub-issues, of the pull requests, or of the labels as all
+# of them.
 SUB_ISSUES=100
 PULL_REQUESTS=10
 LABELS=50
 
 fail() {
-	echo "error: $*" >&2
+	printf 'error: %s\n' "$*" >&2
 	exit 2
 }
 
@@ -77,11 +80,20 @@ on_limit() {
 	echo "error: the time limit of $limit seconds ended before the reads did; nothing is listed" >&2
 	exit 124
 }
-trap on_limit TERM
+# The watchdog sends USR1, so that a TERM from another process does not look
+# like the end of the time limit.
+trap on_limit USR1
 # A shell does not always run the EXIT trap after a signal, so a signal stops
-# the watchdog here.
-trap 'cleanup; trap - EXIT; exit 129' HUP
-trap 'cleanup; trap - EXIT; exit 130' INT
+# gh and the watchdog here.
+on_signal() {
+	[ -n "$child" ] && kill "$child" 2>/dev/null
+	cleanup
+	trap - EXIT
+	exit "$1"
+}
+trap 'on_signal 129' HUP
+trap 'on_signal 130' INT
+trap 'on_signal 143' TERM
 
 # The watchdog ends the script at the time limit. Its output is closed, so
 # that a caller that reads the output of the script does not wait for it.
@@ -89,7 +101,7 @@ trap 'cleanup; trap - EXIT; exit 130' INT
 	trap 'kill "$sleeper" 2>/dev/null; exit 0' TERM
 	sleep "$limit" &
 	sleeper=$!
-	wait "$sleeper" && kill -TERM $$
+	wait "$sleeper" && kill -USR1 $$
 ) >/dev/null 2>&1 &
 watchdog=$!
 
@@ -107,17 +119,17 @@ read_gh() {
 	return "$status"
 }
 
-# read_list <name> <what> <gh arguments> reads a list. The jq filter of the
+# read_list <file> <what> <gh arguments> reads a list. The jq filter of the
 # caller prints the line "page" for each page, before the rows of the page.
 # An answer without that line is an empty read, not an empty list. A row
 # always holds a tab, so no row is the line "page".
 read_list() {
-	name=$1
+	file=$1
 	what=$2
 	shift 2
-	read_gh "$name.raw" "$@" || fail "gh could not read $what: $(cat "$work/$name.raw.err")"
-	grep -qx page "$work/$name.raw" || fail "gh returned nothing for $what"
-	grep -vx page "$work/$name.raw" >"$work/$name"
+	read_gh "$file.raw" "$@" || fail "gh could not read $what: $(cat "$work/$file.raw.err")"
+	grep -qx page "$work/$file.raw" || fail "gh returned nothing for $what"
+	grep -vx page "$work/$file.raw" >"$work/$file"
 	return 0
 }
 
@@ -128,8 +140,9 @@ if [ -z "$repo" ]; then
 	repo=$(cat "$work/repo")
 fi
 printf '%s\n' "$repo" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' || fail "the repository must be <owner>/<repo>, got '$repo'"
-owner=${repo%%/*}
-name=${repo#*/}
+# The shell has no local variables, so these two names are used nowhere else.
+repo_owner=${repo%%/*}
+repo_name=${repo#*/}
 read_gh login api user --jq .login || fail "gh could not read the account of gh: $(cat "$work/login.err")"
 login=$(cat "$work/login")
 printf '%s\n' "$login" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9-]*(\[bot\])?$' || fail "gh returned no login for the account of gh"
@@ -181,13 +194,18 @@ done <"$work/waiting"
 # Official, GraphQL schema: Issue.parent, Issue.subIssues, and
 # Issue.closedByPullRequestsReferences, as cumin reads them
 # (internal/platform/github/snapshotquery.go).
-parentQuery='query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { issue(number: $number) { parent { number } } } }'
-treeQuery="query(\$owner: String!, \$name: String!, \$number: Int!) { repository(owner: \$owner, name: \$name) { issue(number: \$number) { number state url title labels(first: $LABELS) { nodes { name } } subIssues(first: $SUB_ISSUES) { pageInfo { hasNextPage } nodes { number state url title labels(first: $LABELS) { nodes { name } } closedByPullRequestsReferences(first: $PULL_REQUESTS) { pageInfo { hasNextPage } nodes { number state url title } } } } } } }"
+parentQuery='query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { issue(number: $number) { parent { number repository { nameWithOwner } } } } }'
+treeQuery="query(\$owner: String!, \$name: String!, \$number: Int!) { repository(owner: \$owner, name: \$name) { issue(number: \$number) { number state url title labels(first: $LABELS) { pageInfo { hasNextPage } nodes { name } } subIssues(first: $SUB_ISSUES) { pageInfo { hasNextPage } nodes { number state url title labels(first: $LABELS) { pageInfo { hasNextPage } nodes { name } } closedByPullRequestsReferences(first: $PULL_REQUESTS) { pageInfo { hasNextPage } nodes { number state url title } } } } } } }"
 if [ "$tree" -eq 1 ]; then
 	: >"$work/requirements"
 	while IFS=$TAB read -r number kind label url title; do
-		read_list "parent-$number" "the parent of issue $number" api graphql -f query="$parentQuery" -f owner="$owner" -f name="$name" -F number="$number" \
-			--jq '"page", (.data.repository.issue.parent // empty | "parent\t" + (.number | tostring))'
+		read_list "parent-$number" "the parent of issue $number" api graphql -f query="$parentQuery" -f owner="$repo_owner" -f name="$repo_name" -F number="$number" \
+			--jq '"page", (.data.repository.issue.parent // empty | "parent\t" + (.number | tostring) + "\t" + .repository.nameWithOwner)'
+		# GitHub allows a parent in another repository. The tree query reads
+		# one repository, so such a parent is an error, not another issue
+		# with the same number.
+		other=$(awk -F '\t' -v repo="$repo" '$1 == "parent" && tolower($3) != tolower(repo) { print $3 }' "$work/parent-$number")
+		[ -z "$other" ] || fail "the parent of issue $number is in another repository ($other); the script reads one repository"
 		requirement=$(awk -F '\t' '$1 == "parent" { print $2 }' "$work/parent-$number")
 		requirement=${requirement:-$number}
 		grep -qx "$requirement" "$work/requirements" || echo "$requirement" >>"$work/requirements"
@@ -197,25 +215,23 @@ if [ "$tree" -eq 1 ]; then
 	# sub-issue, number, state, address, title. "more": a list over its
 	# page size.
 	while read -r requirement; do
-		read_list "tree-$requirement" "the sub-issues of issue $requirement" api graphql -f query="$treeQuery" -f owner="$owner" -f name="$name" -F number="$requirement" \
-			--jq '"page", (.data.repository.issue | select(. != null) | (["issue", (.number | tostring), .state, ([.labels.nodes[].name] | join(",")), .url, (.title | gsub("[\t\n\r]"; " "))] | join("\t")), (if .subIssues.pageInfo.hasNextPage then "more\tsub-issues" else empty end), (.subIssues.nodes[] | (["sub", (.number | tostring), .state, ([.labels.nodes[].name] | join(",")), .url, (.title | gsub("[\t\n\r]"; " "))] | join("\t")), (.number as $sub | if .closedByPullRequestsReferences.pageInfo.hasNextPage then "more\tpull requests of issue \($sub)" else empty end), (.number as $sub | .closedByPullRequestsReferences.nodes[] | ["pull", ($sub | tostring), (.number | tostring), .state, .url, (.title | gsub("[\t\n\r]"; " "))] | join("\t"))))'
+		read_list "tree-$requirement" "the sub-issues of issue $requirement" api graphql -f query="$treeQuery" -f owner="$repo_owner" -f name="$repo_name" -F number="$requirement" \
+			--jq '"page", (.data.repository.issue | select(. != null) | (["issue", (.number | tostring), .state, ([.labels.nodes[].name] | join(",")), .url, (.title | gsub("[\t\n\r]"; " "))] | join("\t")), (.number as $n | if .labels.pageInfo.hasNextPage then "more\tlabels of issue \($n)" else empty end), (if .subIssues.pageInfo.hasNextPage then "more\tsub-issues" else empty end), (.subIssues.nodes[] | (["sub", (.number | tostring), .state, ([.labels.nodes[].name] | join(",")), .url, (.title | gsub("[\t\n\r]"; " "))] | join("\t")), (.number as $sub | if .labels.pageInfo.hasNextPage then "more\tlabels of issue \($sub)" else empty end), (.number as $sub | if .closedByPullRequestsReferences.pageInfo.hasNextPage then "more\tpull requests of issue \($sub)" else empty end), (.number as $sub | .closedByPullRequestsReferences.nodes[] | ["pull", ($sub | tostring), (.number | tostring), .state, .url, (.title | gsub("[\t\n\r]"; " "))] | join("\t"))))'
 		grep -q "^issue$TAB$requirement$TAB" "$work/tree-$requirement" || fail "gh returned no issue $requirement"
 		more=$(awk -F '\t' '$1 == "more" { print $2; exit }' "$work/tree-$requirement")
-		[ -z "$more" ] || fail "issue $requirement has more $more than the script reads"
+		[ -z "$more" ] || fail "the tree of issue $requirement has more $more than the script reads"
 	done <"$work/requirements"
 fi
 
 # Every read is done. The rest prints, so the watchdog stops.
+trap '' USR1
 kill "$watchdog" 2>/dev/null
 watchdog=
-trap '' TERM
 
 count=$(grep -c . "$work/listed")
 echo "Issues of $repo that wait for a decision of $login: $count"
 while IFS=$TAB read -r number kind since url title; do
-	echo "- $kind #$number $title"
-	echo "  $url"
-	echo "  waiting since $since"
+	printf '%s\n' "- $kind #$number $title" "  $url" "  waiting since $since"
 done <"$work/listed"
 [ "$tree" -eq 1 ] || exit 0
 
