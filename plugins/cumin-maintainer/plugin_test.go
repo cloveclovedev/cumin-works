@@ -116,6 +116,9 @@ func reportParts(report string) []string {
 // its kind writes under the part. Another skill may hold the section too, with
 // the same text.
 func checkReport(rel, name, text, report string, parts []string) []string {
+	// section returns LF line ends, so the copy is removed only from a text
+	// with LF line ends.
+	text = strings.ReplaceAll(text, "\r\n", "\n")
 	got, ok := section(text, reportSection)
 	switch {
 	case !ok && reportSkills[name]:
@@ -377,7 +380,9 @@ func TestPlugin_EverySkillFollowsTheForm(t *testing.T) {
 
 const testRules = "### One part\n\n- Ask before an action."
 
-const testReport = "### The parts\n\n```text\n### What to decide\n### Options\n```\n\n- At most 30 lines."
+// testReport holds a table with a row for each part, as report.md does: the
+// check of the rows of a skill must not count the rows of its copy.
+const testReport = "### The parts\n\n```text\n### What to decide\n### Options\n```\n\n| Part | Content |\n|---|---|\n| What to decide | The question. |\n| Options | The ways. |\n\n- At most 30 lines."
 
 // writePlugin writes a plugin with one good skill under a new root, then the
 // files of changed, and returns the root.
@@ -493,6 +498,9 @@ func TestCheckPlugin_FindsEachProblem(t *testing.T) {
 		{"a good skill of a decision has no problem",
 			map[string]string{skill("merge-decision"): testSkill("merge-decision", rulesSection+reportSection+reportRows+commands)},
 			nil},
+		{"a skill of a decision with CRLF line ends says nothing for any part",
+			map[string]string{skill("merge-decision"): strings.ReplaceAll(testSkill("merge-decision", rulesSection+reportSection+commands), "\n", "\r\n")},
+			[]string{`merge-decision/SKILL.md: no row of a table says what the skill writes under the part "What to decide"`}},
 		{"the report holds a heading of the level of a section",
 			map[string]string{"report.md": "# The report for a decision\n\n" + testReport + "\n\n## More\n\n- A rule.\n"},
 			[]string{`report.md: a heading "## "`}},
