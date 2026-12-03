@@ -12,85 +12,88 @@ import (
 	"time"
 )
 
-// This file tests the skill watch: its script with a monitor file of the
-// test, and the fixed texts of its SKILL.md.
+// This file tests the skill watch: its script with the fake gh of
+// list_waiting_test.go on PATH, and the fixed texts of its SKILL.md.
 
 // exitTimeLimit is the exit code of the script when the time limit ended
 // with no new entry.
 const exitTimeLimit = 124
 
-// The two entries of the golden monitor file, as the script prints them.
+// The four waiting issues of waitingIssues, as the script prints them.
 const (
-	goldenMergeDecision = "merge-decision\texample/tool\t9\tfix(api): return 404 for a missing item\thttps://github.com/example/tool/pull/14\n"
-	goldenDecision      = "decision\texample/app\t31\tShow the history of an item\thttps://github.com/example/app/issues/31\n"
+	entry20 = "plan-review\tsome-owner/some-repo\t20\tAdd the report\thttps://github.com/some-owner/some-repo/issues/20\n"
+	entry21 = "merge-decision\tsome-owner/some-repo\t21\tWrite the report\thttps://github.com/some-owner/some-repo/issues/21\n"
+	entry30 = "decision\tsome-owner/some-repo\t30\tAsk a question\thttps://github.com/some-owner/some-repo/issues/30\n"
+	entry40 = "acceptance\tsome-owner/some-repo\t40\tAccept the work\thttps://github.com/some-owner/some-repo/issues/40\n"
 )
 
-// goldenMonitorFile returns the monitor file that the acceptance test of
-// cumin writes and that the menu bar app reads.
-func goldenMonitorFile(t *testing.T) []byte {
-	t.Helper()
-	data, err := os.ReadFile(filepath.Join("..", "..", "internal", "workflow", "testdata", "monitor-file.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return data
-}
+// issue30 is the row of the issue list of waitingIssues for issue 30.
+const issue30 = "30\topen\tsomeone-else,the-maintainer\tcumin/status/awaiting-decision\thttps://github.com/some-owner/some-repo/issues/30\tAsk a question\n"
 
-// monitorFileWith returns a monitor file whose last poll ended at the time
-// at, with the entries of waiting.
-func monitorFileWith(at time.Time, waiting string) []byte {
-	return []byte(`{"version": 1, "last_poll": {"at": "` + at.UTC().Format(time.RFC3339) + `", "errors": []}, "waiting": [` + waiting + `]}`)
-}
-
-// watch is one directory with a monitor file and a --seen file.
+// watch is one directory with the answers of the fake gh and an empty home
+// directory.
 type watch struct {
-	t     *testing.T
-	file  string
-	seen  string
-	calls string
+	t    *testing.T
+	bin  string
+	data string
+	home string
 }
 
-// newWatch returns a watch whose monitor file holds content. A nil content
-// leaves the monitor file missing.
-func newWatch(t *testing.T, content []byte) *watch {
+// newWatch returns a watch whose fake gh gives the answers of
+// waitingIssues.
+func newWatch(t *testing.T) *watch {
 	t.Helper()
 	dir := t.TempDir()
-	w := &watch{t: t, file: filepath.Join(dir, "monitor.json"), seen: filepath.Join(dir, "seen"), calls: filepath.Join(dir, "calls")}
-	if content != nil {
-		w.write(content)
-	}
-	// A fake gh and a fake curl stand first on PATH and record a call, so
-	// that a test sees a read of GitHub or of the network.
-	bin := filepath.Join(dir, "bin")
-	if err := os.Mkdir(bin, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"gh", "curl"} {
-		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\necho \""+name+" $*\" >>\"$FAKE_CALLS\"\n"), 0o755); err != nil {
+	w := &watch{t: t, bin: filepath.Join(dir, "bin"), data: filepath.Join(dir, "data"), home: filepath.Join(dir, "home")}
+	for _, d := range []string{w.bin, w.data, w.home} {
+		if err := os.Mkdir(d, 0o755); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := os.WriteFile(filepath.Join(w.bin, "gh"), []byte(fakeGhList), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, text := range waitingIssues() {
+		w.answer(name, text)
 	}
 	return w
 }
 
-// write replaces the monitor file in one step, as cumin does.
-func (w *watch) write(content []byte) {
+// answer replaces the answer of the fake gh for name in one step. The text
+// "-" removes the answer, so that the read is empty.
+func (w *watch) answer(name, text string) {
 	w.t.Helper()
-	tmp := w.file + ".tmp"
-	if err := os.WriteFile(tmp, content, 0o600); err != nil {
+	path := filepath.Join(w.data, name)
+	if text == "-" {
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			w.t.Fatal(err)
+		}
+		return
+	}
+	if err := os.WriteFile(path+".tmp", []byte(text), 0o644); err != nil {
 		w.t.Fatal(err)
 	}
-	if err := os.Rename(tmp, w.file); err != nil {
+	if err := os.Rename(path+".tmp", path); err != nil {
 		w.t.Fatal(err)
 	}
 }
 
-// command returns the script with the monitor file and the --seen file of w,
-// an interval of one second, and the arguments of args.
+// seen is the default seen file in the home directory of w.
+func (w *watch) seen() string {
+	return filepath.Join(w.home, ".local", "state", "cumin-maintainer", "watch-seen-some-owner-some-repo")
+}
+
+// command returns the script with an interval of one second, the arguments
+// of args, the fake gh first on PATH, and the empty home directory of w.
 func (w *watch) command(args ...string) (*exec.Cmd, *bytes.Buffer, *bytes.Buffer) {
-	args = append([]string{"--file", w.file, "--seen", w.seen, "--interval", "1"}, args...)
+	args = append([]string{"--interval", "1"}, args...)
 	cmd := exec.Command(filepath.Join("skills", "watch", "wait-for-waiting.sh"), args...)
-	cmd.Env = append(os.Environ(), "PATH="+filepath.Join(filepath.Dir(w.file), "bin")+string(os.PathListSeparator)+os.Getenv("PATH"), "FAKE_CALLS="+w.calls)
+	cmd.Env = append(os.Environ(),
+		"PATH="+w.bin+string(os.PathListSeparator)+os.Getenv("PATH"),
+		"FAKE_GH_DIR="+w.data,
+		"HOME="+w.home,
+		"XDG_STATE_HOME=",
+		"CUMIN_LIST_TIME_LIMIT=")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	return cmd, &stdout, &stderr
@@ -119,127 +122,131 @@ func (w *watch) run(args ...string) (string, string, int) {
 	return stdout.String(), stderr.String(), code
 }
 
-// seenText returns the text of the --seen file, or "" when it is missing.
-func (w *watch) seenText() string {
-	data, _ := os.ReadFile(w.seen)
+// readFile returns the text of a file, or "" when it is missing.
+func readFile(path string) string {
+	data, _ := os.ReadFile(path)
 	return string(data)
 }
 
-func TestWaitForWaiting_PrintsTheEntriesOfTheGoldenFileOnce(t *testing.T) {
+func TestWaitForWaiting_PrintsAloneAnIssueThatStartsToWaitDuringTheWait(t *testing.T) {
 	t.Parallel()
-	w := newWatch(t, goldenMonitorFile(t))
+	w := newWatch(t)
 
-	entries, messages, code := w.run("--timeout", "5")
-	if code != 0 || entries != goldenMergeDecision+goldenDecision {
-		t.Fatalf("the first call: exit code = %d, entries = %q, want 0 and both entries of the golden file\n%s", code, entries, messages)
+	// The first call needs no --seen argument, and the home directory is
+	// empty: the script creates the seen file of the repository.
+	entries, messages, code := w.run("--timeout", "10")
+	if code != 0 || entries != entry20+entry21+entry30+entry40 {
+		t.Fatalf("the first call: exit code = %d, entries = %q, want 0 and the four waiting issues\n%s", code, entries, messages)
 	}
-
-	entries, messages, code = w.run("--timeout", "2")
-	if entries != "" {
-		t.Errorf("the second call with the same --seen file printed %q, want nothing", entries)
-	}
-	if code != exitTimeLimit || !strings.Contains(messages, "time limit") {
-		t.Errorf("the second call: exit code = %d, messages = %q, want %d and \"time limit\"", code, messages, exitTimeLimit)
-	}
-	// The last poll of the golden file is of 2026-10-04.
-	if !strings.Contains(messages, "last_poll.at is 2026-10-04T07:00:05Z") || !strings.Contains(messages, "cumin may not run") {
-		t.Errorf("the message at the limit does not name the old last_poll.at:\n%s", messages)
-	}
-
-	// The script reads one local file.
-	if calls, err := os.ReadFile(w.calls); err == nil {
-		t.Errorf("the script called gh or the network:\n%s", calls)
-	}
-	script := readText(filepath.Join("skills", "watch"), "wait-for-waiting.sh")
-	code2 := regexp.MustCompile(`(?m)^\s*#.*$`).ReplaceAllString(script, "")
-	if found := regexp.MustCompile(`\b(gh|curl|wget|nc|ssh|jq|python3?)\b`).FindString(code2); found != "" {
-		t.Errorf("the script names %q, which is a read of the network or no standard tool of macOS", found)
-	}
-}
-
-func TestWaitForWaiting_PrintsAloneAnEntryAddedDuringTheWait(t *testing.T) {
-	t.Parallel()
-	first := `{"repository": "example/tool", "issue": 9, "kind": "merge-decision", "title": "fix(api): return 404", "url": "https://example.test/pull/14"}`
-	added := `{"repository": "example/app", "issue": 31, "kind": "plan-review", "title": "Show the history", "url": "https://example.test/issues/31"}`
-	w := newWatch(t, monitorFileWith(time.Now(), first))
-	if entries, messages, code := w.run("--timeout", "5"); code != 0 || !strings.HasPrefix(entries, "merge-decision\texample/tool\t9\t") {
-		t.Fatalf("the first call: exit code = %d, entries = %q\n%s", code, entries, messages)
+	if seen := readFile(w.seen()); strings.Count(seen, "\n") != 4 {
+		t.Fatalf("the seen file %s holds %q, want the four waiting issues", w.seen(), seen)
 	}
 
 	cmd, stdout, stderr := w.command("--timeout", "30")
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	// The script reads the file at its start and then every second, so it
-	// waits when the entry arrives.
+	// The script reads GitHub at its start and then every second, so it
+	// waits when issue 50 starts to wait.
 	time.Sleep(1500 * time.Millisecond)
-	w.write(monitorFileWith(time.Now(), first+","+added))
-	code := w.exitCode(cmd.Wait())
-	want := "plan-review\texample/app\t31\tShow the history\thttps://example.test/issues/31\n"
+	w.answer("events-50", "page\ncumin/status/awaiting-plan-review\t2026-12-01T14:00:00Z\n")
+	w.answer("issues", waitingIssues()["issues"]+"50\topen\tthe-maintainer\tcumin/status/awaiting-plan-review\thttps://github.com/some-owner/some-repo/issues/50\tPlan the export\n")
+	code = w.exitCode(cmd.Wait())
+	want := "plan-review\tsome-owner/some-repo\t50\tPlan the export\thttps://github.com/some-owner/some-repo/issues/50\n"
 	if code != 0 || stdout.String() != want {
-		t.Errorf("exit code = %d, entries = %q, want 0 and only the added entry %q\n%s", code, stdout.String(), want, stderr.String())
+		t.Errorf("exit code = %d, entries = %q, want 0 and only issue 50 %q\n%s", code, stdout.String(), want, stderr.String())
+	}
+
+	// The script reads GitHub only through list-waiting.sh --no-tree.
+	calls := readFile(filepath.Join(w.data, "calls"))
+	if strings.Contains(calls, "graphql") {
+		t.Errorf("the script read the tree of an issue:\n%s", calls)
 	}
 }
 
-func TestWaitForWaiting_SkipsAReadThatFailsAndKeepsTheSeenFile(t *testing.T) {
+func TestWaitForWaiting_ReportsAgainAnIssueThatLeftAndCameBack(t *testing.T) {
+	t.Parallel()
+	w := newWatch(t)
+	if _, messages, code := w.run("--timeout", "10"); code != 0 {
+		t.Fatalf("the first call: exit code = %d\n%s", code, messages)
+	}
+
+	entries, messages, code := w.run("--timeout", "1")
+	if entries != "" || code != exitTimeLimit || !strings.Contains(messages, "time limit") {
+		t.Errorf("the second call with the same seen file: exit code = %d, entries = %q, messages = %q, want %d, no entry, and \"time limit\"", code, entries, messages, exitTimeLimit)
+	}
+	if strings.Contains(messages, "failed") {
+		t.Errorf("the message at the limit names a failed read, though every read was good:\n%s", messages)
+	}
+
+	// Issue 30 leaves the list: a good read removes it from the seen file.
+	w.answer("issues", strings.Replace(waitingIssues()["issues"], issue30, "", 1))
+	if entries, messages, code := w.run("--timeout", "1"); entries != "" || code != exitTimeLimit {
+		t.Fatalf("exit code = %d, entries = %q, want %d and no entry\n%s", code, entries, exitTimeLimit, messages)
+	}
+	if seen := readFile(w.seen()); strings.Contains(seen, "\t30\n") || strings.Count(seen, "\n") != 3 {
+		t.Fatalf("the seen file holds %q, want the three issues that still wait", seen)
+	}
+
+	w.answer("issues", waitingIssues()["issues"])
+	if entries, messages, code := w.run("--timeout", "10"); code != 0 || entries != entry30 {
+		t.Errorf("exit code = %d, entries = %q, want 0 and only issue 30 %q\n%s", code, entries, entry30, messages)
+	}
+}
+
+func TestWaitForWaiting_SkipsAReadOfGitHubThatFailsAndKeepsTheSeenFile(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name    string
-		content []byte
-		reason  string
+		name   string
+		answer string
+		text   string
+		reason string
 	}{
-		{"an empty file", []byte{}, "the file is empty"},
-		{"a missing file", nil, "the file is missing"},
-		{"a file that is not JSON", []byte(`{"version": 1, "waiting": [`), "the file is not valid JSON"},
-		{"a file of a newer version", []byte(`{"version": 2, "waiting": []}`), "not a monitor file of version 1"},
-		{"a file with no list of waiting entries", []byte(`{"version": 1}`), `no list "waiting"`},
+		{"a failed read of the issues", "issues.fail", "HTTP 502: Bad Gateway\n", "gh could not read the open issues of the-maintainer: HTTP 502"},
+		{"an empty read of the issues", "issues", "-", "gh returned nothing for the open issues of the-maintainer"},
+		{"a failed read of the account", "login.fail", "HTTP 401: Bad credentials\n", "gh could not read the account of gh: HTTP 401"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			w := newWatch(t, goldenMonitorFile(t))
-			if _, messages, code := w.run("--timeout", "5"); code != 0 {
+			w := newWatch(t)
+			good := waitingIssues()[tt.answer]
+			if good == "" {
+				good = "-"
+			}
+			if _, messages, code := w.run("--timeout", "10"); code != 0 {
 				t.Fatalf("the first call: exit code = %d\n%s", code, messages)
 			}
-			seen := w.seenText()
-			if strings.Count(seen, "\n") != 2 {
-				t.Fatalf("the --seen file holds %q, want the two entries of the golden file", seen)
+			seen := readFile(w.seen())
+			if strings.Count(seen, "\n") != 4 {
+				t.Fatalf("the seen file holds %q, want the four waiting issues", seen)
 			}
 
-			// The good file comes back during the wait, with the same
-			// entries: a failed read in between made none of them new.
-			if tt.content == nil {
-				if err := os.Remove(w.file); err != nil {
-					t.Fatal(err)
-				}
-			} else {
-				w.write(tt.content)
-			}
+			// GitHub answers again during the wait, with the same issues: a
+			// failed read in between made none of them new.
+			w.answer(tt.answer, tt.text)
 			cmd, stdout, stderr := w.command("--timeout", "4")
 			if err := cmd.Start(); err != nil {
 				t.Fatal(err)
 			}
 			time.Sleep(1500 * time.Millisecond)
-			if got := w.seenText(); got != seen {
-				t.Errorf("the --seen file changed to %q during the failed reads, want %q", got, seen)
+			if got := readFile(w.seen()); got != seen {
+				t.Errorf("the seen file changed to %q during the failed reads, want %q", got, seen)
 			}
-			w.write(goldenMonitorFile(t))
+			w.answer(tt.answer, good)
 			code := w.exitCode(cmd.Wait())
 			if stdout.String() != "" || code != exitTimeLimit {
 				t.Errorf("exit code = %d, entries = %q, want %d and no entry\n%s", code, stdout.String(), exitTimeLimit, stderr.String())
 			}
-			if got := w.seenText(); got != seen {
-				t.Errorf("the --seen file holds %q after the wait, want %q", got, seen)
+			if !strings.Contains(stderr.String(), "Reads of GitHub that failed") || !strings.Contains(stderr.String(), tt.reason) {
+				t.Errorf("the message at the limit does not name the failed reads and %q:\n%s", tt.reason, stderr.String())
+			}
+			if got := readFile(w.seen()); got != seen {
+				t.Errorf("the seen file holds %q after the wait, want %q", got, seen)
 			}
 
 			// With only failed reads, the message at the limit says why.
-			if tt.content == nil {
-				if err := os.Remove(w.file); err != nil {
-					t.Fatal(err)
-				}
-			} else {
-				w.write(tt.content)
-			}
+			w.answer(tt.answer, tt.text)
 			entries, messages, code := w.run("--timeout", "1")
 			if entries != "" || code != exitTimeLimit {
 				t.Errorf("exit code = %d, entries = %q, want %d and no entry", code, entries, exitTimeLimit)
@@ -249,35 +256,66 @@ func TestWaitForWaiting_SkipsAReadThatFailsAndKeepsTheSeenFile(t *testing.T) {
 					t.Errorf("the message at the limit lacks %q:\n%s", want, messages)
 				}
 			}
-			if got := w.seenText(); got != seen {
-				t.Errorf("the --seen file holds %q after only failed reads, want %q", got, seen)
+			if got := readFile(w.seen()); got != seen {
+				t.Errorf("the seen file holds %q after only failed reads, want %q", got, seen)
 			}
 		})
 	}
 }
 
-func TestWaitForWaiting_ReportsAgainAnEntryThatLeftAndCameBack(t *testing.T) {
+func TestWaitForWaiting_CountsNoFailedReadWhenOnlyTheTimeLimitEndsARead(t *testing.T) {
 	t.Parallel()
-	entry := `{"repository": "example/app", "issue": 31, "kind": "decision", "title": "Show the history", "url": "https://example.test/issues/31"}`
-	w := newWatch(t, monitorFileWith(time.Now(), entry))
-	if _, messages, code := w.run("--timeout", "5"); code != 0 {
+	w := newWatch(t)
+	if _, messages, code := w.run("--timeout", "10"); code != 0 {
 		t.Fatalf("the first call: exit code = %d\n%s", code, messages)
 	}
 
-	// A good read with no entry is the only read that empties the --seen file.
-	w.write(monitorFileWith(time.Now(), ""))
-	entries, messages, code := w.run("--timeout", "1")
-	if entries != "" || code != exitTimeLimit || w.seenText() != "" {
-		t.Fatalf("exit code = %d, entries = %q, --seen = %q, want %d, no entry, and an empty --seen file\n%s", code, entries, w.seenText(), exitTimeLimit, messages)
+	// One waiting issue and a gh that answers in half a second: one read
+	// makes four calls and takes about 2 seconds. The read at the start has
+	// the whole time limit of one read. The read after the first interval
+	// has less than one second, so only the time limit of the script ends
+	// it, and GitHub did not fail.
+	w.answer("issues", "page\n"+issue30)
+	w.answer("sleep", "0.5")
+	entries, messages, code := w.run("--timeout", "5", "--interval", "2")
+	if entries != "" || code != exitTimeLimit || !strings.Contains(messages, "time limit") {
+		t.Fatalf("exit code = %d, entries = %q, messages = %q, want %d, no entry, and \"time limit\"", code, entries, messages, exitTimeLimit)
 	}
-	// The last poll is of now, so the message names no old last_poll.at.
-	if strings.Contains(messages, "last_poll.at") || strings.Contains(messages, "failed") {
-		t.Errorf("the message at the limit names a problem of a fresh file:\n%s", messages)
+	for _, unwanted := range []string{"failed", "nothing is known"} {
+		if strings.Contains(messages, unwanted) {
+			t.Errorf("the message at the limit holds %q, though every read of GitHub that ended was good:\n%s", unwanted, messages)
+		}
 	}
+	if seen := readFile(w.seen()); seen != "decision\tsome-owner/some-repo\t30\n" {
+		t.Errorf("the seen file holds %q, want only issue 30 from the slow good read", seen)
+	}
+}
 
-	w.write(monitorFileWith(time.Now(), entry))
-	if entries, messages, code := w.run("--timeout", "5"); code != 0 || !strings.HasPrefix(entries, "decision\texample/app\t31\t") {
-		t.Errorf("exit code = %d, entries = %q, want 0 and the entry that came back\n%s", code, entries, messages)
+func TestWaitForWaiting_WritesTheSeenFileOfTheArgument(t *testing.T) {
+	t.Parallel()
+	w := newWatch(t)
+	seen := filepath.Join(t.TempDir(), "seen")
+	if entries, messages, code := w.run("--seen", seen, "--timeout", "10"); code != 0 || entries != entry20+entry21+entry30+entry40 {
+		t.Fatalf("exit code = %d, entries = %q, want 0 and the four waiting issues\n%s", code, entries, messages)
+	}
+	if got := readFile(seen); strings.Count(got, "\n") != 4 {
+		t.Errorf("the seen file of --seen holds %q, want the four waiting issues", got)
+	}
+	if _, err := os.Stat(filepath.Join(w.home, ".local")); err == nil {
+		t.Errorf("the script wrote to the home directory, though --seen names the seen file")
+	}
+}
+
+func TestWaitForWaiting_ReadsNoMonitorFile(t *testing.T) {
+	script := readText(filepath.Join("skills", "watch"), "wait-for-waiting.sh")
+	for _, name := range []string{"monitor", ".local/state/cumin/", "last_poll"} {
+		if strings.Contains(script, name) {
+			t.Errorf("the script names %q, a file of the account that runs cumin", name)
+		}
+	}
+	code := regexp.MustCompile(`(?m)^\s*#.*$`).ReplaceAllString(script, "")
+	if found := regexp.MustCompile(`\b(gh|curl|wget|nc|ssh|jq|perl|python3?)\b`).FindString(code); found != "" {
+		t.Errorf("the script names %q: it reads GitHub only through list-waiting.sh, with standard tools", found)
 	}
 }
 
@@ -292,54 +330,77 @@ func TestWaitForWaiting_RefusesAWrongArgument(t *testing.T) {
 		{"an interval of zero", []string{"--interval", "0"}, "--interval must be a number of seconds"},
 		{"an unknown argument", []string{"--forever"}, "unknown argument '--forever'"},
 		{"an argument with no value", []string{"--timeout"}, "--timeout needs a value"},
+		{"the removed monitor file", []string{"--file", "monitor.json"}, "unknown argument '--file'"},
+		{"the removed limit of an old poll", []string{"--stale", "180"}, "unknown argument '--stale'"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			w := newWatch(t, goldenMonitorFile(t))
+			w := newWatch(t)
 			entries, messages, code := w.run(tt.args...)
 			if code != 2 || entries != "" || !strings.Contains(messages, tt.want) {
 				t.Errorf("exit code = %d, entries = %q, messages = %q, want 2, no entry, and %q", code, entries, messages, tt.want)
 			}
-			if w.seenText() != "" {
-				t.Errorf("the --seen file holds %q after a wrong argument", w.seenText())
+			if readFile(filepath.Join(w.data, "calls")) != "" || readFile(w.seen()) != "" {
+				t.Errorf("the script read GitHub or wrote the seen file after a wrong argument")
 			}
 		})
 	}
 
-	out, err := exec.Command(filepath.Join("skills", "watch", "wait-for-waiting.sh"), "--timeout", "1").CombinedOutput()
-	var exit *exec.ExitError
-	if !errors.As(err, &exit) || exit.ExitCode() != 2 || !strings.Contains(string(out), "--seen <path> is missing") {
-		t.Errorf("a call with no --seen file: %v, %q, want the exit code 2 and \"--seen <path> is missing\"", err, out)
+	// A wrong time limit of one read shows at the start, not after the
+	// whole time limit of the script.
+	w := newWatch(t)
+	cmd, stdout, stderr := w.command("--timeout", "30")
+	cmd.Env = append(cmd.Env, "CUMIN_LIST_TIME_LIMIT=2m")
+	code := w.exitCode(cmd.Run())
+	if want := "CUMIN_LIST_TIME_LIMIT must be a number of seconds, got '2m'"; code != 2 || stdout.String() != "" || !strings.Contains(stderr.String(), want) {
+		t.Errorf("exit code = %d, entries = %q, messages = %q, want 2, no entry, and %q", code, stdout.String(), stderr.String(), want)
+	}
+	if readFile(filepath.Join(w.data, "calls")) != "" {
+		t.Errorf("the script read GitHub with a wrong CUMIN_LIST_TIME_LIMIT")
 	}
 }
 
-// The skill starts the script and names the skill of each kind of the
-// monitor file. The kinds are those of docs/ja/designs/status-menu-bar.md.
+// The skill starts the script, names the skill of each kind, and reports
+// each new entry in the form of report.md.
 func TestWatchSkill_StartsTheScriptAndNamesTheSkillOfEachKind(t *testing.T) {
 	text := readText(filepath.Join("skills", "watch"), "SKILL.md")
 	for _, want := range []string{
-		"Start `${CLAUDE_SKILL_DIR}/wait-for-waiting.sh --seen ~/.local/state/cumin/watch-seen` in the background",
+		"Start `${CLAUDE_SKILL_DIR}/wait-for-waiting.sh` in the background",
 		"Empty output never means \"nothing waits\".",
+		"in the form of `report.md`",
 		"| `plan-review` | A plan of the Planner waits for the review | `plan-review` |",
 		"| `merge-decision` | A pull request waits for the merge decision | `merge-decision` |",
 		"| `decision` | A stopped issue waits for an answer | `decision-request` |",
-		"| `acceptance` | A requirement issue waits for the acceptance |",
+		"| `acceptance` | A requirement issue waits for the acceptance | `acceptance-leftovers`",
 		"| 124 | The time limit ended with no new entry.",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("SKILL.md lacks %q", want)
 		}
 	}
-	// Each skill that the table names is a skill of the plugin.
+	// Each skill that the table names is a skill of the plugin, and each of
+	// the four kinds has one.
 	table, _ := section(text, "The skill of each kind")
-	for _, m := range regexp.MustCompile("(?m)^\\| `[a-z-]+` \\|[^|]+\\|[^`|]*`([a-z-]+)`").FindAllStringSubmatch(table, -1) {
-		if readText(filepath.Join("skills", m[1]), "SKILL.md") == "" {
-			t.Errorf("SKILL.md names the skill %q, which the plugin does not hold", m[1])
+	rows := regexp.MustCompile("(?m)^\\| `([a-z-]+)` \\|[^|]+\\|[^`|]*`([a-z-]+)`").FindAllStringSubmatch(table, -1)
+	kinds := map[string]bool{}
+	for _, m := range rows {
+		kinds[m[1]] = true
+		if readText(filepath.Join("skills", m[2]), "SKILL.md") == "" {
+			t.Errorf("SKILL.md names the skill %q, which the plugin does not hold", m[2])
 		}
 	}
-	commands, _ := section(text, "Commands")
-	if strings.Contains(commands, "`gh ") || strings.Contains(commands, "Recorded by GitHub, so ask first") {
-		t.Errorf("the skill watch names a command of gh:\n%s", commands)
+	for _, kind := range []string{"plan-review", "merge-decision", "decision", "acceptance"} {
+		if !kinds[kind] {
+			t.Errorf("the table \"The skill of each kind\" names no skill for the kind %q", kind)
+		}
+	}
+	if strings.Contains(text, "monitor.json") {
+		t.Errorf("SKILL.md names monitor.json, a file of the account that runs cumin")
+	}
+	for _, c := range skillCommands("watch", text) {
+		if c.askedFirst || strings.HasPrefix(c.text, "gh ") || strings.HasPrefix(c.text, "git ") {
+			t.Errorf("the section \"Commands\" of watch holds `%s`, a command that GitHub records", c.text)
+		}
 	}
 }

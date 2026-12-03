@@ -1,143 +1,204 @@
 #!/bin/sh
-# Wait until the monitor file of cumin shows an issue that waits for a person
-# and that this script did not report before.
+# Wait until GitHub shows an issue that waits for a decision of the account
+# of gh and that this script did not report before.
 #
-#   wait-for-waiting.sh --seen <path> [--timeout <seconds>] [--interval <seconds>]
-#                       [--stale <seconds>] [--file <path>]
+#   wait-for-waiting.sh [--seen <path>] [--timeout <seconds>] [--interval <seconds>]
 #
-# The script reads the monitor file at the interval. When the list "waiting"
-# holds an entry that the file of --seen does not hold, the script prints
-# each new entry on one line and ends:
+# At the interval, the script runs list-waiting.sh --no-tree of the skill
+# session-start, which reads the waiting issues of the repository of the
+# current directory from GitHub. When the list holds an entry that the seen
+# file does not hold, the script prints each new entry on one line and ends:
 #
 #   <kind> TAB <repository> TAB <issue> TAB <title> TAB <URL>
 #
-# An entry is the same when its repository, its issue, and its kind are the
-# same, as in the menu bar app. The entries go to the standard output, and
-# every other message goes to the standard error.
+# An entry is the same when its kind, its repository, and its issue are the
+# same. The entries go to the standard output, and every other message goes
+# to the standard error.
 #
 # Exit code:
 #   0    at least one new entry is printed
-#   2    a wrong argument, or the file of --seen cannot be written
+#   2    a wrong argument, or the seen file cannot be written
 #   124  the time limit ended with no new entry: the message holds "time
-#        limit", the reason of a failed last read, and an old last_poll.at
+#        limit", the number and the reason of the failed reads, and "nothing
+#        is known" when no read was good
 #
-# The file of --seen holds the entries that wait and that the script
-# reported, one line each. After a good read, the script writes the entries
-# of that read there, so an entry that left the list and comes back is new
-# again. A read that fails is skipped: a missing file, an empty file, a file
-# that is not JSON, and a file that is not a monitor file of version 1. Such
-# a read never counts as "nothing waits", and it keeps the file of --seen.
+# The seen file holds the entries that wait and that the script reported,
+# one line each. After a good read, the script writes the entries of that
+# read there, so an entry that left the list and comes back is new again. A
+# read that fails is skipped: list-waiting.sh ends with another exit code
+# than 0, or its output is not a list. Such a read never counts as "nothing
+# waits", and it keeps the seen file.
 #
-# The script reads one local file. It does not read GitHub, and it does not
-# change the monitor file. It needs only standard tools of macOS: sh, perl
-# with its core modules JSON::PP and Time::Local, awk, cmp, date, mktemp,
-# mv, sleep.
+# The default seen file is
+# ${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen-<owner>-<repository>,
+# for the repository that the first good read names. The script creates it
+# and its directory.
 #
-# Defaults: --timeout 1500, --interval 10, --stale 180 (the limit of the menu
-# bar app for an old last_poll.at), --file ~/.local/state/cumin/monitor.json.
+# The script reads GitHub only through list-waiting.sh, which only reads. It
+# reads no file of the account that runs cumin. It needs gh for
+# list-waiting.sh and standard tools: sh, awk, cat, cmp, cp, date, head,
+# mkdir, mktemp, mv, rm, sleep.
+#
+# Defaults: --timeout 1500, --interval 60. The first read has the whole time
+# limit of one read (CUMIN_LIST_TIME_LIMIT of list-waiting.sh, 120 seconds).
+# A later read has at most the time that is left, and no read starts when
+# less than one interval is left. A read that only this cut ends is no
+# failed read: GitHub did not fail.
 
 set -u
 
 TAB=$(printf '\t')
+list=$(dirname "$0")/../session-start/list-waiting.sh
+list_limit=${CUMIN_LIST_TIME_LIMIT:-120}
 
 fail() {
 	echo "error: $*" >&2
 	exit 2
 }
 
-usage="usage: wait-for-waiting.sh --seen <path> [--timeout <seconds>] [--interval <seconds>] [--stale <seconds>] [--file <path>]"
+usage="usage: wait-for-waiting.sh [--seen <path>] [--timeout <seconds>] [--interval <seconds>]"
 seen=
 timeout=1500
-interval=10
-stale=180
-file=${HOME:-}/.local/state/cumin/monitor.json
+interval=60
 while [ $# -gt 0 ]; do
 	case $1 in
-	--seen | --timeout | --interval | --stale | --file)
+	--seen | --timeout | --interval)
 		[ $# -ge 2 ] || fail "$1 needs a value. $usage"
 		case $1 in
 		--seen) seen=$2 ;;
 		--timeout) timeout=$2 ;;
 		--interval) interval=$2 ;;
-		--stale) stale=$2 ;;
-		--file) file=$2 ;;
 		esac
 		shift 2
 		;;
 	*) fail "unknown argument '$1'. $usage" ;;
 	esac
 done
-[ -n "$seen" ] || fail "--seen <path> is missing. $usage"
-for pair in "--timeout=$timeout" "--interval=$interval" "--stale=$stale"; do
+for pair in "--timeout=$timeout" "--interval=$interval" "CUMIN_LIST_TIME_LIMIT=$list_limit"; do
 	printf '%s\n' "${pair#*=}" | grep -Eq '^[1-9][0-9]*$' || fail "${pair%%=*} must be a number of seconds, got '${pair#*=}'"
 done
-if [ -e "$seen" ] && { [ ! -f "$seen" ] || [ ! -r "$seen" ]; }; then
-	fail "the file of --seen '$seen' is not a file that the script can read"
-fi
+
+# check_seen fails when the seen file exists and the script cannot read it.
+check_seen() {
+	if [ -e "$seen" ] && { [ ! -f "$seen" ] || [ ! -r "$seen" ]; }; then
+		fail "the seen file '$seen' is not a file that the script can read"
+	fi
+}
+[ -z "$seen" ] || check_seen
 
 work=$(mktemp -d) || fail "mktemp failed"
-trap 'rm -rf "$work"' EXIT
-trap 'rm -rf "$work"; trap - EXIT; exit 129' HUP
-trap 'rm -rf "$work"; trap - EXIT; exit 130' INT
-trap 'rm -rf "$work"; trap - EXIT; exit 143' TERM
+child=
+cleanup() {
+	[ -z "$child" ] || kill "$child" 2>/dev/null
+	rm -rf "$work"
+}
+trap cleanup EXIT
+# A shell runs a trap only after a foreground command ends, so the reads and
+# the sleeps run in the background, and a signal stops them here.
+on_signal() {
+	cleanup
+	trap - EXIT
+	exit "$1"
+}
+trap 'on_signal 129' HUP
+trap 'on_signal 130' INT
+trap 'on_signal 143' TERM
 
-# read_monitor writes one good read of the monitor file to $work/read: the
-# line "ok TAB <last_poll.at> TAB <its seconds since 1970>", then one line
-# for each entry of "waiting". It fails, with the reason in $work/reason, when
-# the read is not good. The two last fields of the first line are empty when
-# the file has no last_poll.at or when it is not a time.
-read_monitor() {
-	perl -MJSON::PP -MTime::Local -e '
-		sub skip { print STDERR "$_[0]\n"; exit 1 }
-		open(my $in, "<", $ARGV[0]) or skip("the file is missing or cannot be read");
-		local $/;
-		my $text = <$in>;
-		defined $text && $text =~ /\S/ or skip("the file is empty");
-		my $data = eval { JSON::PP->new->utf8->decode($text) };
-		ref $data eq "HASH" or skip("the file is not valid JSON");
-		my $version = $data->{version};
-		defined $version && !ref $version && $version =~ /^[0-9]+$/ && $version == 1
-			or skip("the file is not a monitor file of version 1");
-		my $waiting = $data->{waiting};
-		ref $waiting eq "ARRAY" or skip("the file has no list \"waiting\"");
-		my $at = ref $data->{last_poll} eq "HASH" ? $data->{last_poll}{at} : undef;
-		my ($shown, $seconds) = ("", "");
-		if (defined $at && !ref $at
-			&& $at =~ /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.\d+)?Z$/) {
-			my $time = eval { timegm($6, $5, $4, $3, $2 - 1, $1) };
-			($shown, $seconds) = ($at, $time) if defined $time;
-		}
-		my $lines = ["ok\t$shown\t$seconds"];
-		for my $entry (@$waiting) {
-			ref $entry eq "HASH" or skip("an entry of \"waiting\" is not an object");
-			my $fields = [];
-			for my $key (qw(kind repository issue title url)) {
-				my $value = $entry->{$key};
-				if (!defined $value || ref $value || $value eq "") {
-					$key eq "title" || $key eq "url" or skip("an entry of \"waiting\" has no $key");
-					$value = "";
-				}
-				$value =~ s/[\t\r\n]+/ /g;
-				push @$fields, $value;
-			}
-			push @$lines, join("\t", @$fields);
-		}
-		binmode STDOUT, ":utf8";
-		print "$_\n" for @$lines;
-	' "$file" >"$work/read" 2>"$work/reason"
+# run_child runs one command in the background, waits for it, and returns
+# its exit code.
+run_child() {
+	"$@" &
+	child=$!
+	wait "$child"
+	status=$?
+	child=
+	return "$status"
+}
+
+# read_github writes one good read of GitHub to $work/read: the line
+# "repository TAB <owner>/<repo>", then one line for each waiting issue. It
+# fails, with the reason in $work/reason, when the read is not good. It
+# returns 3 when only the time limit of this script ended the read.
+read_github() {
+	limit=$list_limit
+	if [ "$reads" -gt 1 ]; then
+		left=$((deadline - $(date +%s)))
+		[ "$left" -ge 1 ] || left=1
+		[ "$left" -ge "$limit" ] || limit=$left
+	fi
+	CUMIN_LIST_TIME_LIMIT=$limit
+	export CUMIN_LIST_TIME_LIMIT
+	run_child "$list" --no-tree >"$work/out" 2>"$work/err"
+	code=$?
+	[ "$code" -ne 124 ] || [ "$limit" -ge "$list_limit" ] || return 3
+	if [ "$code" -ne 0 ]; then
+		message=$(head -n 1 "$work/err")
+		echo "list-waiting.sh ended with $code: ${message#error: }" >"$work/reason"
+		return 1
+	fi
+	# The output of list-waiting.sh: a first line that names the repository
+	# and the count, then three lines for each waiting issue.
+	awk '
+	function bad(why) { print "the output of list-waiting.sh is not a list: " why > "/dev/stderr"; failed = 1; exit 1 }
+	NR == 1 {
+		if ($0 ~ /^Issues of [^ ]+ that wait for a decision of [^ ]+: [0-9]+$/) { repo = $3; count = $NF + 0 }
+		else if ($0 ~ /^No issue of [^ ]+ waits for a decision of [^ ]+\.$/) { repo = $4; count = 0 }
+		else bad("the first line names no repository")
+		lines[++n] = "repository\t" repo
+		next
+	}
+	/^- [a-z-]+ #[0-9]+ / {
+		if (open) bad("an issue has no address")
+		kind = $2
+		number = substr($3, 2)
+		title = substr($0, length("- " kind " #" number " ") + 1)
+		open = 1
+		next
+	}
+	/^  waiting since / { next }
+	/^  [^ ]/ {
+		if (!open) bad("an address belongs to no issue")
+		lines[++n] = kind "\t" repo "\t" number "\t" title "\t" substr($0, 3)
+		open = 0
+		next
+	}
+	{ bad("line " NR " is unknown") }
+	END {
+		if (failed) exit 1
+		if (NR == 0) bad("the output is empty")
+		if (open) bad("an issue has no address")
+		if (n - 1 != count) bad("the first line counts " count " issues, but " (n - 1) " are listed")
+		for (i = 1; i <= n; i++) print lines[i]
+	}' "$work/out" >"$work/read" 2>"$work/reason"
 }
 
 start=$(date +%s)
 deadline=$((start + timeout))
+reads=0
 good_reads=0
+failed_reads=0
 last_failed=
-at=
-at_seconds=
 while :; do
-	if read_monitor; then
+	reads=$((reads + 1))
+	read_github
+	result=$?
+	if [ "$result" -eq 3 ]; then
+		# Only the time limit of this script ended the read.
+		reads=$((reads - 1))
+		break
+	elif [ "$result" -eq 0 ]; then
 		good_reads=$((good_reads + 1))
-		last_failed=
-		IFS=$TAB read -r _ at at_seconds <"$work/read"
+		IFS=$TAB read -r _ repo <"$work/read"
+		if [ -z "$seen" ]; then
+			state=${XDG_STATE_HOME:-}
+			if [ -z "$state" ]; then
+				[ -n "${HOME:-}" ] || fail "neither XDG_STATE_HOME nor HOME is set, so the script has no place for the seen file"
+				state=$HOME/.local/state
+			fi
+			seen=$state/cumin-maintainer/watch-seen-${repo%%/*}-${repo#*/}
+			mkdir -p "$state/cumin-maintainer" 2>/dev/null || fail "the directory of the seen file '$seen' cannot be created"
+			check_seen
+		fi
 		awk 'NR > 1' "$work/read" >"$work/entries"
 		awk -F "$TAB" '{ print $1 FS $2 FS $3 }' "$work/entries" >"$work/keys"
 		awk -F "$TAB" -v seen="$seen" '
@@ -150,31 +211,30 @@ while :; do
 			# the script leaves one of the two.
 			cp "$work/keys" "$seen.tmp.$$" 2>/dev/null && mv "$seen.tmp.$$" "$seen" 2>/dev/null || {
 				rm -f "$seen.tmp.$$"
-				fail "the file of --seen '$seen' cannot be written, so the next call reports the same entries again"
+				fail "the seen file '$seen' cannot be written, so the next call reports the same entries again"
 			}
 		fi
 		[ ! -s "$work/new" ] || exit 0
 	else
+		failed_reads=$((failed_reads + 1))
 		last_failed=$(head -n 1 "$work/reason")
-		[ -n "$last_failed" ] || last_failed="the file cannot be read"
+		[ -n "$last_failed" ] || last_failed="list-waiting.sh gave no reason"
 	fi
 	now=$(date +%s)
 	[ "$now" -lt "$deadline" ] || break
 	left=$((deadline - now))
-	[ "$left" -lt "$interval" ] || left=$interval
-	sleep "$left"
+	if [ "$left" -le "$interval" ]; then
+		# The next read would start at the time limit and end at once.
+		run_child sleep "$left"
+		break
+	fi
+	run_child sleep "$interval"
 done
 
 message="the time limit of $timeout seconds ended with no new entry."
-if [ "$good_reads" -eq 0 ]; then
-	message="$message No read of the monitor file '$file' was good ($last_failed), so nothing is known about the issues that wait."
-else
-	[ -z "$last_failed" ] || message="$message The last read of the monitor file '$file' failed ($last_failed)."
-	if [ -z "$at_seconds" ]; then
-		message="$message The monitor file has no last_poll.at that is a time, so cumin may not run."
-	elif [ $((now - at_seconds)) -gt "$stale" ]; then
-		message="$message last_poll.at is $at, $((now - at_seconds)) seconds old (the limit is $stale), so cumin may not run."
-	fi
-fi
+[ "$failed_reads" -eq 0 ] || message="$message Reads of GitHub that failed: $failed_reads of $reads (the last failure: $last_failed)."
+# The first read has the whole time limit of one read, so a call with no
+# good read had at least one failed read.
+[ "$good_reads" -gt 0 ] || message="$message So nothing is known about the issues that wait."
 echo "$message" >&2
 exit 124

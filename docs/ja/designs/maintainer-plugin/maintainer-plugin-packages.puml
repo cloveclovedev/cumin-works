@@ -1,5 +1,5 @@
 @startuml maintainer-plugin-packages
-' cumin-works - the skill session-start lists the waiting decisions from GitHub only.
+' cumin-works - the skills session-start and watch read the waiting decisions from GitHub only.
 ' Document: index.md in this directory.
 ' Render: run scripts/render-diagrams.sh at the root of the repository.
 skinparam shadowing false
@@ -12,6 +12,9 @@ package "account of the Maintainer" {
   rectangle "Claude Code session\nin the target repository" as session
   rectangle "skill session-start" as skill
   rectangle "list-waiting.sh" as script
+  rectangle "skill watch" as watch
+  rectangle "wait-for-waiting.sh" as wait
+  file "watch-seen-<owner>-<repository>" as seen
   file "hand-over.md" as note
 }
 
@@ -20,12 +23,17 @@ package "account that runs cumin" {
   file "monitor.json" as monitor
 }
 
-person --> session : start, ask for the list
+person --> session : start, ask for the list,\nask to watch
 session --> skill : load
+session --> watch : load
 skill --> script : run once
+watch --> wait : run in the background
+wait -[#red,bold]-> script : run --no-tree\nevery 60 seconds
+wait --> seen : read, write
 script -[#red,bold]-> github : read only:\nwaiting issues, events,\nparents, sub-issues, pull requests
 skill --> note : read
 run --> github : poll, change labels
 run --> monitor : write
 skill .[#gray].> monitor : not read
+wait .[#gray].> monitor : not read
 @enduml

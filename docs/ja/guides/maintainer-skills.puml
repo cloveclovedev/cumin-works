@@ -26,8 +26,7 @@ rules .right.> skills : same text in every skill\n(plugin_test.go)
 report .up.> skills : same text in the four\ndecision skills (plugin_test.go)
 session --> tools : call
 session --> github : gh, after the question
-session --> github : session-start (its script):\nread only
-session --> monitor : watch (its script): read
+session --> github : session-start, watch\n(their scripts): read only
 session --> note : hand-over: write\nsession-start: read
 tools --> github : cumin status:\nread
 tools --> monitor : cumin status,\ncumin-health.sh:\nread
