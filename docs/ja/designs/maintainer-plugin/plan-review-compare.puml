@@ -1,0 +1,27 @@
+@startuml plan-review-compare
+' cumin-works - the skill plan-review compares the sub-issues with the requirement issue, and drafts the instruction to the Planner.
+' Document: index.md in this directory.
+' Render: run scripts/render-diagrams.sh at the root of the repository.
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+
+actor "Maintainer" as person
+rectangle "requirement issue\nrules under Requirements" as requirement
+rectangle "sub-issues\nacceptance criteria, risk/*, blocked by" as subs
+rectangle "Planner" as planner
+
+package "Claude Code session of the Issue Owner" {
+  rectangle "skill plan-review" as skill
+  rectangle "report: approach of the plan,\nsub-issues with a finding,\none line with a link for the rest" as report
+  rectangle "draft: instruction to the Planner\none item for each change, with its reason" as draft #FFE0E0
+}
+
+skill --> requirement : read
+skill --> subs : read
+skill -[#red,bold]-> report : compare: rules met, gaps,\nrisk labels, order
+skill -[#red,bold]-> draft : when the plan should change
+report --> person : show
+draft --> person : show, ask before the comment
+skill ..> requirement : after the answer: comment,\nthen ask again: cumin/status/ready
+requirement ..> planner : plan again
+@enduml
