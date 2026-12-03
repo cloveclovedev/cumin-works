@@ -41,6 +41,79 @@ type quotaNotices struct {
 	allowanceWarning string
 }
 
+// causeUnread is the cause of a stop when the usage was not read. The
+// other causes are the names of the windows (quota.FiveHour, quota.Weekly).
+const causeUnread = "unread"
+
+// stopCauses holds the causes that stop the agent starts now, apart from
+// the marks of the notifications, so that cumin logs once when a cause
+// begins and once when it ends (CWK-LIMIT-012). It lives in memory: a
+// restart logs a cause that goes on once more.
+type stopCauses map[string]bool
+
+// decideStopCauses takes the windows that stop the agent starts in a
+// decision from a usage. A usage was read, so the cause unread ends too.
+// It reports the causes that begin and the causes that end, in a fixed
+// order.
+func (s *Service) decideStopCauses(stopped []quota.Name) (begun, ended []string) {
+	s.quotaMu.Lock()
+	defer s.quotaMu.Unlock()
+	now := map[string]bool{}
+	for _, window := range stopped {
+		now[string(window)] = true
+	}
+	for _, cause := range []string{string(quota.FiveHour), string(quota.Weekly), causeUnread} {
+		switch {
+		case now[cause] && !s.quotaStops[cause]:
+			begun = append(begun, cause)
+		case !now[cause] && s.quotaStops[cause]:
+			ended = append(ended, cause)
+		}
+	}
+	s.quotaStops = now
+	return begun, ended
+}
+
+// beginUnreadCause adds the cause unread after a read that failed, and
+// reports whether the cause begins now. The windows keep their causes: a
+// read that fails decides nothing about them.
+func (s *Service) beginUnreadCause() bool {
+	s.quotaMu.Lock()
+	defer s.quotaMu.Unlock()
+	if s.quotaStops[causeUnread] {
+		return false
+	}
+	if s.quotaStops == nil {
+		s.quotaStops = stopCauses{}
+	}
+	s.quotaStops[causeUnread] = true
+	return true
+}
+
+// logResumes writes one info line of "resume agent starts" for each cause
+// that ended. The lines hold no usage number.
+func logResumes(log *slog.Logger, ended []string, fields ...any) {
+	for _, cause := range ended {
+		message := "resume agent starts: the quota window is under its limit"
+		if cause == causeUnread {
+			message = "resume agent starts: the quota usage was read"
+		}
+		log.Info(message, append([]any{"cause", cause}, fields...)...)
+	}
+}
+
+// logStops writes one info line of "stop agent starts" for each cause that
+// began, and one debug line when only causes that go on stop the start.
+func logStops(ctx context.Context, log *slog.Logger, message string, begun []string, fields ...any) {
+	if len(begun) == 0 {
+		log.Log(ctx, slog.LevelDebug, message, fields...)
+		return
+	}
+	for _, cause := range begun {
+		log.Info(message, append([]any{"cause", cause}, fields...)...)
+	}
+}
+
 // noteQuotaUnread records that the read of the usage failed in this poll.
 // The later requests of the poll wait without a new minimal run, which
 // would fail the same way, until the next poll reads again
@@ -103,10 +176,8 @@ func (s *Service) quotaAllowsStart(ctx context.Context, log *slog.Logger, reques
 	}
 	// A stored usage that is new enough decides, with no minimal run.
 	if usage, fresh := s.freshUsage(); fresh {
-		// Each poll decides again while the usage is new enough, so a stop
-		// is a debug line here. cumin still notifies once.
 		log.Debug("the stored quota usage is new enough; no minimal run", "request", request)
-		return s.usageAllowsStart(ctx, log, slog.LevelDebug, request, target, number, usage)
+		return s.usageAllowsStart(ctx, log, request, target, number, usage)
 	}
 	// While the stored usage stops the agent starts, no minimal run happens
 	// before the next try time. Usage only rises until a reset, so no
@@ -133,7 +204,13 @@ func (s *Service) quotaAllowsStart(ctx context.Context, log *slog.Logger, reques
 			// only, never to the notification.
 			cliFields = notRead.LogFields()
 		}
-		log.Info("stop agent starts: the quota usage was not read", append([]any{"request", request, "reason", reason}, cliFields...)...)
+		// A cause that begins is an info line; a later failure of the same
+		// cause is a debug line.
+		var begun []string
+		if s.beginUnreadCause() {
+			begun = append(begun, causeUnread)
+		}
+		logStops(ctx, log, "stop agent starts: the quota usage was not read", begun, append([]any{"request", request, "reason", reason}, cliFields...)...)
 		s.quotaMu.Lock()
 		tell := !s.quota.unreadTold
 		s.quota.unreadTold = true
@@ -147,19 +224,21 @@ func (s *Service) quotaAllowsStart(ctx context.Context, log *slog.Logger, reques
 		}
 		return false
 	}
-	return s.usageAllowsStart(ctx, log, slog.LevelInfo, request, target, number, s.keepUsage(log, read))
+	return s.usageAllowsStart(ctx, log, request, target, number, s.keepUsage(log, read))
 }
 
 // usageAllowsStart decides one start from a usage, stored or just read. At
-// a limit, cumin notifies once for each window, and the stop is logged at
-// level.
-func (s *Service) usageAllowsStart(ctx context.Context, log *slog.Logger, level slog.Level, request string, target Target, number int, usage quota.Usage) bool {
+// a limit, cumin notifies once for each window. A cause that begins or
+// ends is an info line; a stop by causes that go on is a debug line.
+func (s *Service) usageAllowsStart(ctx context.Context, log *slog.Logger, request string, target Target, number int, usage quota.Usage) bool {
 	decision := s.decideQuota(log, usage)
+	begun, ended := s.decideStopCauses(decision.Stopped)
+	logResumes(log, ended, "request", request)
 	if decision.Allows() {
 		return true
 	}
 	next, _ := quota.NextTry(usage, s.quotaSettings(), s.allowance(log), s.now(), s.location())
-	log.Log(ctx, level, "stop agent starts: the quota limit is reached", "request", request, "windows", decision.Stopped, "next_try", next)
+	logStops(ctx, log, "stop agent starts: the quota limit is reached", begun, "request", request, "windows", decision.Stopped, "next_try", next)
 	s.tellQuotaLimit(ctx, log, target, number, decision)
 	return false
 }
@@ -182,10 +261,12 @@ func (s *Service) quotaAfterRun(ctx context.Context, log *slog.Logger, target Ta
 		return
 	}
 	decision := s.decideQuota(log, s.keepUsage(log, run.Quota))
+	begun, ended := s.decideStopCauses(decision.Stopped)
+	logResumes(log, ended)
 	if decision.Allows() {
 		return
 	}
-	log.Info("stop agent starts: the quota limit is reached at the end of a run", "windows", decision.Stopped)
+	logStops(ctx, log, "stop agent starts: the quota limit is reached at the end of a run", begun, "windows", decision.Stopped)
 	s.tellQuotaLimit(ctx, log, target, number, decision)
 }
 

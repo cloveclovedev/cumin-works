@@ -861,9 +861,15 @@ func TestTheStopAfterAnUnreadUsageLogsTheReasonOfTheCLI(t *testing.T) {
 		if len(lines) != 2 {
 			t.Fatalf("%d lines %q, want one for each poll:\n%s", len(lines), message, sc.logs.String())
 		}
-		for _, line := range lines {
-			if line["level"] != "INFO" || line["exit_code"] != float64(1) || line["cli_reason"] != text || line["reason"] != "exit code 1" {
-				t.Errorf("the line %q = %v, want exit_code 1, the text of the CLI, and the reason of today", message, line)
+		for i, line := range lines {
+			// The stop goes on at the second poll, so its line is a debug
+			// line there (CWK-LIMIT-012).
+			level := "INFO"
+			if message == lineStopUnread && i == 1 {
+				level = "DEBUG"
+			}
+			if line["level"] != level || line["exit_code"] != float64(1) || line["cli_reason"] != text || line["reason"] != "exit code 1" {
+				t.Errorf("the line %q = %v, want level %s, exit_code 1, the text of the CLI, and the reason of today", message, line, level)
 			}
 		}
 	}
