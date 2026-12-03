@@ -1,12 +1,13 @@
 # Maintainerのpluginの設計
 
-plugin `cumin-maintainer` のskill `session-start` が、判断を待つIssueをどこから読み、どの形で示すかを決める。判断の4つのskillが、判断のための報告をどの形で書くかも決める。pluginの入れ方と権限のルールは、[Maintainerのセッションにskillを入れる](../../guides/maintainer-skills.md) にある。
+plugin `cumin-maintainer` のskill `session-start` が、判断を待つIssueをどこから読み、どの形で示すかを決める。判断の4つのskillが、判断のための報告をどの形で書くかと、skill `plan-review` が計画を要求Issueとどう比べるかも決める。pluginの入れ方と権限のルールは、[Maintainerのセッションにskillを入れる](../../guides/maintainer-skills.md) にある。
 
 ## 要件
 
 - [判断](../../requirements/decide/index.md)
   - `CWK-DECIDE-001` 判断を待つIssueをツリー形式で示す
   - `CWK-DECIDE-003` 判断のための報告に書くこと
+  - `CWK-DECIDE-004` 計画結果の確認で確かめること
 
 ## 全体像
 
@@ -46,3 +47,22 @@ skill `session-start` は、スクリプト `list-waiting.sh` を1回動かし�
 - 採らなかった案: 報告の形を `rules.md` に入れる。判断を準備しないskill (`hand-over`、`host` など) にも、使わない形が入る。
 - 採らなかった案: GitHubに記録が残る操作の前の質問 (承認の決まった質問など) も、この形にする。質問は1つの操作の許しで、報告のあとに、元の形のまま聞く。
 - 細部: 5つの部分の中身は、[Maintainerのセッションにskillを入れる](../../guides/maintainer-skills.md) の「判断のための報告」にある。
+
+### 計画の確認は、sub-issueを要求Issueと比べ、Plannerへの指示を下書きする
+
+![skill plan-reviewは、要求Issueとsub-issueを読んで比べ、報告の表を作る。計画を変えたほうがよいときは、Plannerへの指示を下書きする](plan-review-compare.svg)
+
+図の元ファイル: [plan-review-compare.puml](plan-review-compare.puml)
+
+赤い矢印が、比べることと、指示の下書きである。赤い箱が、下書きである。点線は、Maintainerが答えたあとにだけ起きることを示す。
+
+skill `plan-review` の報告の表は、sub-issueごとに1行を持ち、満たす決まり、riskのラベル、blocked byを並べる。どのsub-issueも満たさない決まりは、「Concerns」に挙げる。順番は、足りないblocked by、輪、要らないblocked byの3つを確かめる。計画そのものを変えたほうがよいときは、変更ごとに理由を付けた英語のコメントを下書きする。下書きを先に見せ、コメントの前に聞き、要求Issueへの `cumin/status/ready` の前にもう一度聞く。
+
+- 理由: 計画を変えるのはPlannerである。セッションが計画を直すと、Plannerの次の計画とずれる。Plannerは要求Issueのコメントを読むので、下書きをコメントにすれば、Maintainerは書き直さずに渡せる。
+- 理由: 指示のコメントと `cumin/status/ready` は、GitHubに残る別々の操作である。1つの答えは1つの操作だけを許すという、セッションの決まりに合わせる。
+- 理由: 表に全てのsub-issueを並べると、Maintainerは、所見のないsub-issueも含めて、計画の全体を要求Issueと比べられる。
+- 理由: 順番は、cuminがsub-issueを始める時を決める。足りないblocked byは先に始まる作業を、輪は始まらない作業を、要らないblocked byは無駄な待ちを生む。
+- 採らなかった案: 所見のある行だけを表に出す。比べた範囲が報告から読めない。
+- 採らなかった案: セッションが、blocked byやsub-issueを自分で直す。計画の変更はPlannerが行い、Maintainerが確認する。
+- 採らなかった案: 推奨だけを示し、指示の文章はMaintainerが書く。スマホで英語の指示を書くのは重い。
+- 細部: 手順、表の列、下書きの形は、skill `plan-review` の本文にある。
