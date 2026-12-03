@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="300" viewBox="0 0 720 300" font-family="sans-serif" font-size="12">
+<rect width="720" height="300" fill="#FFFFFF"/>
+<defs><marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#181818"/></marker>
+<marker id="r" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#D32F2F"/></marker></defs>
+<text x="170" y="24" font-size="14" font-weight="bold" text-anchor="middle">Before</text>
+<text x="540" y="24" font-size="14" font-weight="bold" text-anchor="middle">After</text>
+<line x1="360" y1="10" x2="360" y2="290" stroke="#BBBBBB" stroke-dasharray="4 4"/>
+<rect x="60" y="45" width="220" height="44" rx="10" fill="#F1F1F1" stroke="#181818"/>
+<text x="170" y="64" text-anchor="middle">a read of the usage succeeds</text>
+<text x="170" y="80" text-anchor="middle">(before a start, end of a run)</text>
+<line x1="170" y1="89" x2="170" y2="124" stroke="#181818" marker-end="url(#a)"/>
+<rect x="60" y="125" width="220" height="44" rx="10" fill="#F1F1F1" stroke="#181818"/>
+<text x="170" y="144" text-anchor="middle">state.json: the last usage only</text>
+<text x="170" y="160" text-anchor="middle">(lost at the weekly reset)</text>
+<rect x="430" y="45" width="220" height="44" rx="10" fill="#F1F1F1" stroke="#181818"/>
+<text x="540" y="64" text-anchor="middle">a read of the usage succeeds</text>
+<text x="540" y="80" text-anchor="middle">(before a start, end of a run)</text>
+<line x1="540" y1="89" x2="540" y2="124" stroke="#181818" marker-end="url(#a)"/>
+<rect x="430" y="125" width="220" height="44" rx="10" fill="#F1F1F1" stroke="#181818"/>
+<text x="540" y="144" text-anchor="middle">state.json: the last usage</text>
+<text x="540" y="160" text-anchor="middle">(unchanged)</text>
+<line x1="540" y1="169" x2="540" y2="204" stroke="#D32F2F" stroke-width="2" marker-end="url(#r)"/>
+<rect x="400" y="205" width="280" height="64" rx="10" fill="#FDECEA" stroke="#D32F2F" stroke-width="2"/>
+<text x="540" y="226" text-anchor="middle" fill="#B71C1C">quota-weeks.json: one record for each week</text>
+<text x="540" y="243" text-anchor="middle" fill="#B71C1C">before the newest reset: replace it</text>
+<text x="540" y="259" text-anchor="middle" fill="#B71C1C">at or after the reset: add a record</text>
+</svg>
