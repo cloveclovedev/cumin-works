@@ -46,7 +46,7 @@ Agentの実行が終わるたびに、その結果の使用率を、読んだ時
 
 ## 読めなかったときのログ
 
-読めなかったときの停止のログ (`quota usage not read` と `stop agent starts: the quota usage was not read`) は、次の項目を、あるときだけ持つ。
+読めなかったときの停止のログ (`quota usage not read` と `stop agent starts: the quota usage was not read`) は、次の項目を、あるときだけ持つ。停止の行は、原因 `unread` が始まったときにinfoになり、`cause` も持つ。続く間はdebugになる ([利用制限の設計](index.md) の「止めた原因ごとに、始まりと終わりを1回ずつinfoのログに出す」)。
 
 | 項目 | 中身 |
 |---|---|

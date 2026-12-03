@@ -183,6 +183,13 @@ type Service struct {
 	// (quota.go). The polls and the ends of the runs share it.
 	quotaMu sync.Mutex
 	quota   quotaNotices
+	// quotaStops holds the causes that stop the agent starts now, so that
+	// each cause is logged once when it begins and once when it ends
+	// (quota.go). quotaMu guards it.
+	quotaStops stopCauses
+	// quotaStopsReadAt is the read time of the usage of the last decision
+	// of quotaStops (quota.go). quotaMu guards it.
+	quotaStopsReadAt time.Time
 	// waitingTold says that cumin sent "tell that cumin waits" since it last
 	// did something (waiting.go). quotaMu guards it.
 	waitingTold bool

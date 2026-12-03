@@ -41,6 +41,91 @@ type quotaNotices struct {
 	allowanceWarning string
 }
 
+// causeUnread is the cause of a stop when the usage was not read. The
+// other causes are the names of the windows (quota.FiveHour, quota.Weekly).
+const causeUnread = "unread"
+
+// stopCauses holds the causes that stop the agent starts now, apart from
+// the marks of the notifications, so that cumin logs once when a cause
+// begins and once when it ends (CWK-LIMIT-012). It lives in memory: a
+// restart logs a cause that goes on once more.
+type stopCauses map[string]bool
+
+// decideStopCauses takes the windows that stop the agent starts in a
+// decision from a usage that cumin read at readAt. When read is true, the
+// usage was just read or kept, so the cause unread ends too; a decision
+// from the stored usage alone keeps it. A decision from a usage that is
+// older than the last one changes nothing, so that a poll and the end of
+// a run that decide together never undo the newer causes. It reports the
+// causes that begin and the causes that end, in a fixed order.
+func (s *Service) decideStopCauses(stopped []quota.Name, readAt time.Time, read bool) (begun, ended []string) {
+	s.quotaMu.Lock()
+	defer s.quotaMu.Unlock()
+	if readAt.Before(s.quotaStopsReadAt) {
+		return nil, nil
+	}
+	s.quotaStopsReadAt = readAt
+	now := map[string]bool{}
+	for _, window := range stopped {
+		now[string(window)] = true
+	}
+	if !read && s.quotaStops[causeUnread] {
+		now[causeUnread] = true
+	}
+	for _, cause := range []string{string(quota.FiveHour), string(quota.Weekly), causeUnread} {
+		switch {
+		case now[cause] && !s.quotaStops[cause]:
+			begun = append(begun, cause)
+		case !now[cause] && s.quotaStops[cause]:
+			ended = append(ended, cause)
+		}
+	}
+	s.quotaStops = now
+	return begun, ended
+}
+
+// beginUnreadCause adds the cause unread after a read that failed, and
+// reports whether the cause begins now. The windows keep their causes: a
+// read that fails decides nothing about them.
+func (s *Service) beginUnreadCause() bool {
+	s.quotaMu.Lock()
+	defer s.quotaMu.Unlock()
+	if s.quotaStops[causeUnread] {
+		return false
+	}
+	if s.quotaStops == nil {
+		s.quotaStops = stopCauses{}
+	}
+	s.quotaStops[causeUnread] = true
+	return true
+}
+
+// logResumes writes one info line of "resume agent starts" for each cause
+// that ended. The lines hold no usage number.
+func logResumes(log *slog.Logger, ended []string, fields ...any) {
+	for _, cause := range ended {
+		// The messages give no reason: an allowance also ends the 5h
+		// cause, and a window can still stop the start after a read.
+		message := "resume agent starts: the quota window no longer stops the start"
+		if cause == causeUnread {
+			message = "resume agent starts: the quota usage was read again"
+		}
+		log.Info(message, append([]any{"cause", cause}, fields...)...)
+	}
+}
+
+// logStops writes one info line of "stop agent starts" for each cause that
+// began, and one debug line when only causes that go on stop the start.
+func logStops(ctx context.Context, log *slog.Logger, message string, begun []string, fields ...any) {
+	if len(begun) == 0 {
+		log.Log(ctx, slog.LevelDebug, message, fields...)
+		return
+	}
+	for _, cause := range begun {
+		log.Info(message, append([]any{"cause", cause}, fields...)...)
+	}
+}
+
 // noteQuotaUnread records that the read of the usage failed in this poll.
 // The later requests of the poll wait without a new minimal run, which
 // would fail the same way, until the next poll reads again
@@ -102,16 +187,17 @@ func (s *Service) quotaAllowsStart(ctx context.Context, log *slog.Logger, reques
 		return false
 	}
 	// A stored usage that is new enough decides, with no minimal run.
-	if usage, fresh := s.freshUsage(); fresh {
-		// Each poll decides again while the usage is new enough, so a stop
-		// is a debug line here. cumin still notifies once.
+	if usage, readAt, fresh := s.freshUsage(); fresh {
 		log.Debug("the stored quota usage is new enough; no minimal run", "request", request)
-		return s.usageAllowsStart(ctx, log, slog.LevelDebug, request, target, number, usage)
+		return s.usageAllowsStart(ctx, log, request, target, number, usage, readAt)
 	}
 	// While the stored usage stops the agent starts, no minimal run happens
 	// before the next try time. Usage only rises until a reset, so no
 	// earlier read could pass.
 	if next, waiting := s.nextTry(); waiting {
+		// After a restart, the causes in memory are empty: the stored
+		// usage gives them, so that the stop and the resume are logged.
+		s.storedStopCauses(ctx, log, request, next)
 		log.Debug("agent starts stopped: the request waits for the next try time", "request", request, "next_try", next)
 		return false
 	}
@@ -133,7 +219,13 @@ func (s *Service) quotaAllowsStart(ctx context.Context, log *slog.Logger, reques
 			// only, never to the notification.
 			cliFields = notRead.LogFields()
 		}
-		log.Info("stop agent starts: the quota usage was not read", append([]any{"request", request, "reason", reason}, cliFields...)...)
+		// A cause that begins is an info line; a later failure of the same
+		// cause is a debug line.
+		var begun []string
+		if s.beginUnreadCause() {
+			begun = append(begun, causeUnread)
+		}
+		logStops(ctx, log, "stop agent starts: the quota usage was not read", begun, append([]any{"request", request, "reason", reason}, cliFields...)...)
 		s.quotaMu.Lock()
 		tell := !s.quota.unreadTold
 		s.quota.unreadTold = true
@@ -147,31 +239,51 @@ func (s *Service) quotaAllowsStart(ctx context.Context, log *slog.Logger, reques
 		}
 		return false
 	}
-	return s.usageAllowsStart(ctx, log, slog.LevelInfo, request, target, number, s.keepUsage(log, read))
+	usage, readAt := s.keepUsage(log, read)
+	return s.usageAllowsStart(ctx, log, request, target, number, usage, readAt)
+}
+
+// storedStopCauses decides the causes from the stored usage while the
+// request waits for the next try time. A cause that begins here, as after
+// a restart, is one info line; the causes that go on log nothing more.
+func (s *Service) storedStopCauses(ctx context.Context, log *slog.Logger, request string, next time.Time) {
+	stored, ok := s.State.Quota()
+	if !ok {
+		return
+	}
+	decision := quota.Decide(quota.StoredUsage(stored), s.quotaSettings(), s.allowance(log), s.now(), s.location())
+	begun, ended := s.decideStopCauses(decision.Stopped, stored.ReadAt, false)
+	logResumes(log, ended, "request", request)
+	if len(begun) > 0 {
+		logStops(ctx, log, "stop agent starts: the quota limit is reached", begun, "request", request, "windows", decision.Stopped, "next_try", next)
+	}
 }
 
 // usageAllowsStart decides one start from a usage, stored or just read. At
-// a limit, cumin notifies once for each window, and the stop is logged at
-// level.
-func (s *Service) usageAllowsStart(ctx context.Context, log *slog.Logger, level slog.Level, request string, target Target, number int, usage quota.Usage) bool {
+// a limit, cumin notifies once for each window. A cause that begins or
+// ends is an info line; a stop by causes that go on is a debug line.
+func (s *Service) usageAllowsStart(ctx context.Context, log *slog.Logger, request string, target Target, number int, usage quota.Usage, readAt time.Time) bool {
 	decision := s.decideQuota(log, usage)
+	begun, ended := s.decideStopCauses(decision.Stopped, readAt, true)
+	logResumes(log, ended, "request", request)
 	if decision.Allows() {
 		return true
 	}
 	next, _ := quota.NextTry(usage, s.quotaSettings(), s.allowance(log), s.now(), s.location())
-	log.Log(ctx, level, "stop agent starts: the quota limit is reached", "request", request, "windows", decision.Stopped, "next_try", next)
+	logStops(ctx, log, "stop agent starts: the quota limit is reached", begun, "request", request, "windows", decision.Stopped, "next_try", next)
 	s.tellQuotaLimit(ctx, log, target, number, decision)
 	return false
 }
 
-// freshUsage returns the stored usage when cumin read it a short time ago
-// (quota.Fresh), so that a start decides from it without a minimal run.
-func (s *Service) freshUsage() (quota.Usage, bool) {
+// freshUsage returns the stored usage and its read time when cumin read
+// it a short time ago (quota.Fresh), so that a start decides from it
+// without a minimal run.
+func (s *Service) freshUsage() (quota.Usage, time.Time, bool) {
 	stored, ok := s.State.Quota()
 	if !ok || !quota.Fresh(stored.ReadAt, s.now()) {
-		return quota.Usage{}, false
+		return quota.Usage{}, time.Time{}, false
 	}
-	return quota.StoredUsage(stored), true
+	return quota.StoredUsage(stored), stored.ReadAt, true
 }
 
 // quotaAfterRun applies "stop agent starts" at the end of an agent run: the
@@ -181,20 +293,23 @@ func (s *Service) quotaAfterRun(ctx context.Context, log *slog.Logger, target Ta
 	if run == nil || !run.QuotaRead {
 		return
 	}
-	decision := s.decideQuota(log, s.keepUsage(log, run.Quota))
+	usage, readAt := s.keepUsage(log, run.Quota)
+	decision := s.decideQuota(log, usage)
+	begun, ended := s.decideStopCauses(decision.Stopped, readAt, true)
+	logResumes(log, ended)
 	if decision.Allows() {
 		return
 	}
-	log.Info("stop agent starts: the quota limit is reached at the end of a run", "windows", decision.Stopped)
+	logStops(ctx, log, "stop agent starts: the quota limit is reached at the end of a run", begun, "windows", decision.Stopped)
 	s.tellQuotaLimit(ctx, log, target, number, decision)
 }
 
 // keepUsage stores a usage that was read, ends the silence after an unread
 // usage, and returns the usage that the state now holds, which the caller
-// decides from. The lock covers the read and the write of the state, so
+// decides from, with its read time. The lock covers the read and the write of the state, so
 // that two runs that end together do not lose a reading: a later read that fails is a new failure. A state that
 // cannot be saved costs only a minimal run after a restart.
-func (s *Service) keepUsage(log *slog.Logger, read agent.QuotaUsage) quota.Usage {
+func (s *Service) keepUsage(log *slog.Logger, read agent.QuotaUsage) (quota.Usage, time.Time) {
 	s.quotaMu.Lock()
 	defer s.quotaMu.Unlock()
 	s.quota.unreadTold = false
@@ -221,7 +336,7 @@ func (s *Service) keepUsage(log *slog.Logger, read agent.QuotaUsage) quota.Usage
 		log.Error("the quota usage was not kept", "error", err.Error())
 	}
 	s.keepWeek(log, read)
-	return usage
+	return usage, readAt
 }
 
 // keepWeek updates the record of the week with one read of the usage
