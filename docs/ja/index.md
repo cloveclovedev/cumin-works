@@ -36,6 +36,7 @@ GitHubのIssueとラベルを状態として、Agentに計画、実装、レビ�
 - [ソースコード全体構成](architecture/overview.md)
 - [レビューの提案とフォローアップノートの項目](designs/review-follow-up/index.md)
 - [Maintainerのplugin](designs/maintainer-plugin/index.md)
+- [利用制限](designs/usage-limits/index.md)
 
 ## 要件の外の文書
 

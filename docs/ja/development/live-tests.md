@@ -161,7 +161,7 @@ fixture の workflow は、sandbox の全ての Pull Request で動く。`live-f
 
 定期確認や着手を sandbox で確かめるときは、`go build -o cumin ./cmd/cumin` で組み込んだバイナリを動かす。`go run` で動かすと、親のプロセスに送った SIGTERM が `cumin` の子プロセスに届かず、止め方の確認にならない (2026-09-21 に確かめた)。launchd は組み込んだバイナリを起動するので、Host の運用には関係しない。
 
-`cumin run` は、`cumin/status/ready` の付いた sub-issue を見つけると本物の Implementer を、`cumin/status/ready` の付いた要求Issueか、sub-issue が全て閉じた `cumin/status/implementing` の要求Issueを見つけると本物の Planner を起動する。どれも利用枠を使う。新しい着手 (「request the split」、「request the implementation」) は、使用率の最小の実行が0回か1回と、Agent の実行が1回である。読んだばかり (5分以内) の使用率が状態ファイルにあれば、最小の実行はなく、`quota usage read` も出ない ([利用枠の設計](../designs/quota.md) の「着手の前の確認」)。前の Agent の実行が終わってから5分以内の着手が、これに当たる。受け入れの確認 (「request the acceptance check」) と続きの依頼 (「request a check fix」、「request a review fix」、Reviewer) は Agent の実行の1回である。下の場面に書いた起動の回数は、最小の実行を毎回行ったときの数であり、最小の実行の分だけ少なくなりうる。動かす前に確かめること。
+`cumin run` は、`cumin/status/ready` の付いた sub-issue を見つけると本物の Implementer を、`cumin/status/ready` の付いた要求Issueか、sub-issue が全て閉じた `cumin/status/implementing` の要求Issueを見つけると本物の Planner を起動する。どれも利用枠を使う。新しい着手 (「request the split」、「request the implementation」) は、使用率の最小の実行が0回か1回と、Agent の実行が1回である。読んだばかり (5分以内) の使用率が状態ファイルにあれば、最小の実行はなく、`quota usage read` も出ない ([利用制限の設計](../designs/usage-limits/index.md) の「読んだばかりの使用率を5分のあいだ使う」)。前の Agent の実行が終わってから5分以内の着手が、これに当たる。受け入れの確認 (「request the acceptance check」) と続きの依頼 (「request a check fix」、「request a review fix」、Reviewer) は Agent の実行の1回である。下の場面に書いた起動の回数は、最小の実行を毎回行ったときの数であり、最小の実行の分だけ少なくなりうる。動かす前に確かめること。
 
 - Host の設定ファイルに、sandbox のリポジトリと、4つの App (`cumin-core` と3つの role) の Client ID がある。秘密鍵が Keychain にある。
 - `work_dir` が、捨ててよいディレクトリを指している。cumin はその下に clone と worktree を作る。

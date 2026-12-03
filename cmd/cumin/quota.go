@@ -5,8 +5,7 @@ package main
 // window. The command reads the
 // latest usage that cumin run kept and writes the reset time of that 5h
 // window to the allowance file. It writes nothing else, so each file of the
-// Host keeps one writer (docs/ja/designs/quota.md, the topic on the
-// allowance).
+// Host keeps one writer (docs/ja/designs/usage-limits/index.md).
 
 import (
 	"errors"

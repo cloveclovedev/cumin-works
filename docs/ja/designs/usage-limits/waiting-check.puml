@@ -1,6 +1,6 @@
-@startuml quota-waiting
+@startuml waiting-check
 ' cumin works - the waiting check after a poll (tell that cumin waits).
-' Document: quota.md, section on how cumin avoids a repeated notification.
+' Document: notifications.md.
 ' Render: run scripts/render-diagrams.sh at the root of the repository.
 skinparam shadowing false
 skinparam defaultFontName sans-serif
@@ -12,7 +12,7 @@ if (cumin stops after the current runs?) then (yes)
   stop
 else (no)
 endif
-if (the poll decided an action in any repository\n(a start that only the quota or only the tool checks stop counts,\nstop agent starts)\nor an agent runs?) then (yes)
+if (the poll decided an action in any repository\n(a start that only the usage limits or only the tool checks stop counts,\nstop agent starts)\nor an agent runs?) then (yes)
   :clear the mark:\na later wait is new;
   stop
 else (no)
@@ -22,7 +22,7 @@ if (the poll of every repository succeeded?) then (no)
   stop
 else (yes)
 endif
-if (a start of an agent waits only for the quota,\nor only for the tool checks of its repository,\nin any repository, in any state of the issue?) then (yes)
+if (a start of an agent waits only for the usage limits,\nor only for the tool checks of its repository,\nin any repository, in any state of the issue?) then (yes)
   :no notification:\nstop agent starts already named the cause;\nthe mark stays as it is;
   stop
 else (no)
