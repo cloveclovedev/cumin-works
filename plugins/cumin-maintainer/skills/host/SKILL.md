@@ -17,7 +17,7 @@ The checkout of cumin holds three general tools under `scripts/`. A person runs 
 
 | Tool | When to call it | Ask first |
 |---|---|---|
-| `cumin-health.sh` | The Maintainer asks "is it running", or a watch reports an old last poll | No. The tool only reads |
+| `cumin-health.sh` | The Maintainer asks "is it running" | No. The tool only reads |
 | `install.sh --after-current-runs` | A merge changed code outside the tests, and cumin must run the new binary | Yes. The tool stops cumin and replaces its binary |
 | `live-scenario.sh` | The Maintainer asks for the live scenario E2E-1 | Yes. The tool stops cumin and points the Host at the sandbox |
 

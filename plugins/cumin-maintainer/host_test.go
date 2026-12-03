@@ -21,7 +21,7 @@ func TestHostSkill_NamesEveryCommandAndLinksToTheGuide(t *testing.T) {
 		// The shell expands "$CUMIN_SOURCE_DIR" before an assignment in front
 		// of the command, so the skill sets the variable first.
 		"set the variable first in the same command: `export CUMIN_SOURCE_DIR=<path>; <command>`",
-		"| `cumin-health.sh` | The Maintainer asks \"is it running\", or a watch reports an old last poll | No.",
+		"| `cumin-health.sh` | The Maintainer asks \"is it running\" | No.",
 		"| `install.sh --after-current-runs` | A merge changed code outside the tests, and cumin must run the new binary | Yes.",
 		"| `live-scenario.sh` | The Maintainer asks for the live scenario E2E-1 | Yes.",
 		"## The new binary before the next approval\n",
