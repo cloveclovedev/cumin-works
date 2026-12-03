@@ -83,9 +83,66 @@ func frontMatter(text string) (map[string]string, bool) {
 	return nil, false
 }
 
+// The skills that prepare a decision of a Maintainer copy report.md under one
+// section, as every skill copies rules.md.
+const reportSection = "The report for a decision"
+
+var reportSkills = map[string]bool{
+	"plan-review":          true,
+	"merge-decision":       true,
+	"decision-request":     true,
+	"acceptance-leftovers": true,
+}
+
+// reportParts returns the parts of the report, in their order: the lines
+// "### <part>" in the code blocks of report.md.
+func reportParts(report string) []string {
+	var parts []string
+	var inBlock bool
+	for _, line := range strings.Split(report, "\n") {
+		switch {
+		case strings.HasPrefix(line, "```"):
+			inBlock = !inBlock
+		case inBlock && strings.HasPrefix(line, "### "):
+			parts = append(parts, strings.TrimPrefix(line, "### "))
+		}
+	}
+	return parts
+}
+
+// checkReport returns the problems of the report for a decision in one
+// SKILL.md. A skill of reportSkills holds the section with the text of
+// report.md, and one row of a table for each part outside that section: what
+// its kind writes under the part. Another skill may hold the section too, with
+// the same text.
+func checkReport(rel, name, text, report string, parts []string) []string {
+	got, ok := section(text, reportSection)
+	switch {
+	case !ok && reportSkills[name]:
+		return []string{fmt.Sprintf("%s: the section \"## %s\" is missing", rel, reportSection)}
+	case !ok:
+		return nil
+	case got != report:
+		return []string{fmt.Sprintf("%s: the section \"## %s\" differs from report.md: copy the text below the title of report.md", rel, reportSection)}
+	case !reportSkills[name]:
+		return nil
+	}
+	rest := strings.Replace(text, got, "", 1)
+	last := -1
+	for _, part := range parts {
+		at := strings.Index(rest, "\n| "+part+" | ")
+		if at <= last {
+			return []string{fmt.Sprintf("%s: no row of a table says what the skill writes under the part %q of the report, or the order of the rows differs from report.md", rel, part)}
+		}
+		last = at
+	}
+	return nil
+}
+
 // checkSkill returns the problems of one SKILL.md. rules is the text that the
-// section "Rules of the session" must hold.
-func checkSkill(rel, name, text, rules string) []string {
+// section "Rules of the session" must hold, and report the text of the report
+// for a decision with its parts.
+func checkSkill(rel, name, text, rules, report string, parts []string) []string {
 	var problems []string
 	keys, ok := frontMatter(text)
 	switch {
@@ -115,7 +172,7 @@ func checkSkill(rel, name, text, rules string) []string {
 	case !strings.Contains(commands, "`"):
 		problems = append(problems, fmt.Sprintf("%s: the section \"## Commands\" names no command in backticks", rel))
 	}
-	return problems
+	return append(problems, checkReport(rel, name, text, report, parts)...)
 }
 
 // The skill hand-over writes the note that the skill session-start reads. Both
@@ -179,6 +236,8 @@ func checkNoteHeadings(texts map[string]string) []string {
 //   - the marketplace lists the plugin under its name, with a relative source;
 //   - every skill has a front matter, the rules of the session as rules.md
 //     has them, and the commands that it runs;
+//   - the skills of a decision hold the report for a decision as report.md
+//     has it, and say what they write under each of its parts;
 //   - the skills session-start and hand-over list the same four headings of
 //     the hand-over note;
 //   - no file of the plugin holds a fact of one Organization.
@@ -223,6 +282,18 @@ func checkPlugin(root string) ([]string, error) {
 	if strings.Contains(rules, "\n## ") {
 		problems = append(problems, "rules.md: a heading \"## \" would end the section of a skill: use \"### \"")
 	}
+	title, report, ok := strings.Cut(strings.ReplaceAll(readText(dir, "report.md"), "\r\n", "\n"), "\n")
+	if !ok || title != "# "+reportSection {
+		return nil, errors.New("report.md must start with the line \"# " + reportSection + "\"")
+	}
+	report = strings.TrimSpace(report)
+	if strings.Contains(report, "\n## ") {
+		problems = append(problems, "report.md: a heading \"## \" would end the section of a skill: use \"### \"")
+	}
+	parts := reportParts(report)
+	if len(parts) == 0 {
+		problems = append(problems, "report.md: no code block lists a part \"### <part>\" of the report")
+	}
 
 	skills, err := os.ReadDir(filepath.Join(dir, "skills"))
 	if err != nil {
@@ -245,7 +316,7 @@ func checkPlugin(root string) ([]string, error) {
 			return nil, err
 		}
 		texts[skill.Name()] = string(text)
-		problems = append(problems, checkSkill(rel, skill.Name(), string(text), rules)...)
+		problems = append(problems, checkSkill(rel, skill.Name(), string(text), rules, report, parts)...)
 	}
 	if count == 0 {
 		return nil, errors.New("found no skill under skills/")
@@ -306,6 +377,8 @@ func TestPlugin_EverySkillFollowsTheForm(t *testing.T) {
 
 const testRules = "### One part\n\n- Ask before an action."
 
+const testReport = "### The parts\n\n```text\n### What to decide\n### Options\n```\n\n- At most 30 lines."
+
 // writePlugin writes a plugin with one good skill under a new root, then the
 // files of changed, and returns the root.
 func writePlugin(t *testing.T, changed map[string]string) string {
@@ -316,6 +389,7 @@ func writePlugin(t *testing.T, changed map[string]string) string {
 		filepath.Join(".claude-plugin", "marketplace.json"):        `{"name":"cumin-works","owner":{"name":"x"},"plugins":[{"name":"cumin-maintainer","source":"./plugins/cumin-maintainer"}]}`,
 		filepath.Join(plugin, ".claude-plugin", "plugin.json"):     `{"name":"cumin-maintainer"}`,
 		filepath.Join(plugin, "rules.md"):                          "# Rules of the session\n\n" + testRules + "\n",
+		filepath.Join(plugin, "report.md"):                         "# The report for a decision\n\n" + testReport + "\n",
 		filepath.Join(plugin, "skills", "good", "SKILL.md"):        testSkill("good", "## Rules of the session\n\n"+testRules+"\n\n## Commands\n\n- `gh issue view <number>`\n"),
 		filepath.Join(plugin, "skills", "good", "scripts", "x.sh"): "#!/bin/sh\ngh api repos/{owner}/{repo}/issues/\"$1\"\necho \"<plugin>@<marketplace>\"\n",
 		filepath.Join(plugin, "skills", "README.md"):               "A file next to the skills is not a skill.\n",
@@ -344,6 +418,8 @@ func testSkill(name, body string) string {
 func TestCheckPlugin_FindsEachProblem(t *testing.T) {
 	rulesSection := "## Rules of the session\n\n" + testRules + "\n\n"
 	commands := "## Commands\n\n- `gh issue view <number>`\n"
+	reportSection := "## The report for a decision\n\n" + testReport + "\n\n"
+	reportRows := "## The report\n\n| Part | What this skill writes |\n|---|---|\n| What to decide | The question. |\n| Options | A and B. |\n\n"
 	skill := func(name string) string { return filepath.Join("skills", name, "SKILL.md") }
 	tests := []struct {
 		name    string
@@ -399,6 +475,27 @@ func TestCheckPlugin_FindsEachProblem(t *testing.T) {
 		{"the rules hold a heading of the level of a section",
 			map[string]string{"rules.md": "# Rules of the session\n\n" + testRules + "\n\n## More\n\n- A rule.\n"},
 			[]string{`rules.md: a heading "## "`, `differs from rules.md`}},
+		{"a skill of a decision lacks the report section",
+			map[string]string{skill("merge-decision"): testSkill("merge-decision", rulesSection+reportRows+commands)},
+			[]string{`merge-decision/SKILL.md: the section "## The report for a decision" is missing`}},
+		{"a skill of a decision holds another report than report.md",
+			map[string]string{skill("plan-review"): testSkill("plan-review", rulesSection+"## The report for a decision\n\n### The parts\n\n- At most 50 lines.\n\n"+reportRows+commands)},
+			[]string{`plan-review/SKILL.md: the section "## The report for a decision" differs from report.md`}},
+		{"a skill of a decision says nothing for one part",
+			map[string]string{skill("decision-request"): testSkill("decision-request", rulesSection+reportSection+"## The report\n\n| What to decide | The question. |\n\n"+commands)},
+			[]string{`decision-request/SKILL.md: no row of a table says what the skill writes under the part "Options"`}},
+		{"a skill of a decision says what it writes in another order",
+			map[string]string{skill("acceptance-leftovers"): testSkill("acceptance-leftovers", rulesSection+reportSection+"## The report\n\n| Options | A and B. |\n| What to decide | The question. |\n\n"+commands)},
+			[]string{`acceptance-leftovers/SKILL.md: no row of a table says what the skill writes under the part "Options"`}},
+		{"another skill holds another report than report.md",
+			map[string]string{skill("bad"): testSkill("bad", rulesSection+"## The report for a decision\n\n- Any form.\n\n"+commands)},
+			[]string{`bad/SKILL.md: the section "## The report for a decision" differs from report.md`}},
+		{"a good skill of a decision has no problem",
+			map[string]string{skill("merge-decision"): testSkill("merge-decision", rulesSection+reportSection+reportRows+commands)},
+			nil},
+		{"the report holds a heading of the level of a section",
+			map[string]string{"report.md": "# The report for a decision\n\n" + testReport + "\n\n## More\n\n- A rule.\n"},
+			[]string{`report.md: a heading "## "`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -415,6 +512,26 @@ func TestCheckPlugin_FindsEachProblem(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestReport_HoldsTheFivePartsAndTheRules checks the committed form of the
+// report for a decision: the five parts in their order, the limit of its
+// length, and the rules on a fact and on a guess.
+func TestReport_HoldsTheFivePartsAndTheRules(t *testing.T) {
+	text := readText(".", "report.md")
+	want := []string{"What to decide", "What was checked", "Concerns", "Recommendation", "Options"}
+	if got := reportParts(text); strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Errorf("the parts of report.md = %q, want %q", got, want)
+	}
+	for _, rule := range []string{
+		"The report has at most 30 lines.",
+		"Each line under \"What was checked\" is a fact with its source: a command, a file and line, or an address.",
+		"A guess of the session starts with `Guess:`. A guess stands only under \"Concerns\" or \"Recommendation\".",
+	} {
+		if !strings.Contains(text, rule) {
+			t.Errorf("report.md lacks the rule %q", rule)
+		}
 	}
 }
 

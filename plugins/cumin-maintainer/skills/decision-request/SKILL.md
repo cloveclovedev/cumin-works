@@ -15,8 +15,9 @@ An issue with the label `cumin/status/awaiting-decision` waits for an answer of 
 4. Read what the request links to: the pull request, the failed check, the parent requirement issue, and the document that "Not decided" names.
 5. Read the options of the request. A stop note has no options: its line `To continue:` names what a Maintainer does.
 6. Sort the request with the questions under "The two kinds".
-7. For the operational or technical kind, follow "The answer". For the kind of the Maintainer, follow "The hand-over".
-8. End with the state: what the session wrote with its links, and what waits for the Maintainer.
+7. Report in the form under "The report for a decision", with the content under "The report". Report both kinds.
+8. For the operational or technical kind, follow "The answer". For the kind of the Maintainer, follow "The hand-over".
+9. End with the state: what the session wrote with its links, and what waits for the Maintainer.
 
 ## Where the request is
 
@@ -65,6 +66,18 @@ Examples of the kind of the Maintainer:
 - The Reviewer and the Implementer disagree on what a rule of the requirement means.
 - The same stop comes back after an operational answer. Something is not decided, so the Maintainer reads it.
 
+## The report
+
+The form is under "The report for a decision". This skill writes under each part:
+
+| Part | What this skill writes |
+|---|---|
+| What to decide | The stopped issue with its meaning, and the question of the request in one sentence. The kind of the request. For the kind of the Maintainer, which of the five questions made it so |
+| What was checked | The request with its address, its form, and its author. Each fact that the session read for the five questions, with its source |
+| Concerns | What the session did not read or could not check. A stop that came back after an operational answer |
+| Recommendation | One of the options, with the reason in one line. For the kind of the Maintainer, where the decision belongs: the requirement issue, the stopped issue, or a document |
+| Options | The options of the request with their letters, each with its good and bad points. An option that the request lacks, marked as an option of the session. For a stop note: the action of its line `To continue:`, and the other ways that the session sees |
+
 ## The answer
 
 The form of the answer comes from the section "Next step" of `templates/decision-request.md`: the decision as a comment on the stopped issue, then the label `cumin/status/ready` on the stopped issue. `templates/stop-note.md` asks for the same two parts in its line `To continue:`. The template gives the answer no heading, so the comment has none.
@@ -87,15 +100,8 @@ The form of the answer comes from the section "Next step" of `templates/decision
 
 ## The hand-over
 
-The session writes nothing on GitHub for this kind: no comment and no label. It gives the Maintainer three parts, in the language of the Maintainer:
+The session writes nothing on GitHub for this kind: no comment and no label. The report under "The report" is the whole hand-over.
 
-| Part | Content |
-|---|---|
-| The question | The stopped issue with its meaning, and the question in one sentence. Say which of the five questions made it a request of the Maintainer |
-| The options | The options of the request, each with its good and bad points. Add an option that the request lacks, and mark it as an option of the session. For a stop note, give the action of its line `To continue:` and the other ways that the session sees |
-| A recommendation | One option, with the reason in one sentence. Say what the session did not read or could not check |
-
-- Say where the decision belongs: the requirement issue, the stopped issue, or a document.
 - The Maintainer writes the decision and adds `cumin/status/ready`.
 - A change of a requirement document goes through a pull request of the Maintainer, not through the answer.
 
@@ -125,6 +131,39 @@ These rules hold in every skill of this plugin. The session helps a Maintainer o
 - Ask before an action that changes the Host: the settings of cumin, its binary, its process.
 - The question names the action and its target, with the number of the issue or of the pull request.
 - An answer covers one action. Skip the question only for an action that the Maintainer allowed in this conversation.
+
+## The report for a decision
+
+Every skill that prepares a decision of a Maintainer reports it in this form. The Maintainer learns the form once and reads it on a phone. The skill says what its kind writes under each part.
+
+### The five parts
+
+Write the report in the language of the Maintainer. Keep these five headings, in this order:
+
+```text
+### What to decide
+### What was checked
+### Concerns
+### Recommendation
+### Options
+```
+
+| Part | Content |
+|---|---|
+| What to decide | The issue or the pull request with its meaning, and the question in one sentence |
+| What was checked | The facts that the session checked on GitHub or in the code, one fact on each line |
+| Concerns | What can go wrong, what differs from a source, and what the session did not read or could not check |
+| Recommendation | One option of the list under "Options", by its letter, with the reason in one line |
+| Options | Each way that the Maintainer can take, with a letter: A, B, C. Say what happens next for each one |
+
+### The rules of the form
+
+- The report has at most 30 lines. Link to a long text, and do not copy it.
+- Each line under "What was checked" is a fact with its source: a command, a file and line, or an address.
+- A guess of the session starts with `Guess:`. A guess stands only under "Concerns" or "Recommendation".
+- Write "None" under a part that has no content. Keep the heading.
+- Several decisions get one report each.
+- A question before an action that GitHub records keeps its own form. It comes after the report.
 
 ## Commands
 

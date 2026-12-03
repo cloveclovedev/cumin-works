@@ -463,23 +463,19 @@ func TestCheckPullRequest_ReadsTheRulesOfTheBaseBranch(t *testing.T) {
 	}
 }
 
-// The report of the skill and the question of the approval have a fixed
-// form. A Maintainer learns them once.
-func TestMergeDecisionSkill_HoldsTheFourHeadingsAndTheFixedQuestion(t *testing.T) {
+// The report of the skill takes the form of the report for a decision, and the
+// question of the approval has a fixed form. A Maintainer learns them once.
+func TestMergeDecisionSkill_HoldsTheReportForADecisionAndTheFixedQuestion(t *testing.T) {
 	dir := filepath.Join("skills", "merge-decision")
 	text := readText(dir, "SKILL.md")
-	last := -1
-	for _, heading := range []string{
-		"### What changes\n",
-		"### What was checked and how\n",
-		"### What the Maintainer should look at\n",
-		"### Recommendation\n",
-	} {
-		at := strings.Index(text, heading)
-		if at <= last {
-			t.Errorf("SKILL.md lacks the heading %q, or its order is wrong", strings.TrimSpace(heading))
+	if _, ok := section(text, reportSection); !ok {
+		t.Errorf("SKILL.md lacks the section %q", "## "+reportSection)
+	}
+	// The four headings of the earlier report are another form of a report.
+	for _, old := range []string{"### What changes", "### What was checked and how", "### What the Maintainer should look at"} {
+		if strings.Contains(text, old) {
+			t.Errorf("SKILL.md holds the heading %q of another form of a report", old)
 		}
-		last = at
 	}
 	for _, want := range []string{
 		"`Approve pull request <number> (<meaning>) at commit <first 7 characters of the head commit>?`",

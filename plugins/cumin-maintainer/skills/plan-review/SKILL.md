@@ -16,7 +16,7 @@ The Planner of cumin splits a requirement issue into sub-issues, and writes one 
 5. Check each risk label against the risk criteria of the repository. Find the criteria as "The risk criteria" below says. Every sub-issue has exactly one `risk/*` label. Note a label that is lower than the criteria ask for, with the row of the criteria. When two rows fit, the higher risk applies.
 6. Check each acceptance criterion against the time limit of an agent run. Read the limit as "The time limit" below says. For each criterion and each command under "How to verify", estimate how long the check takes: a repeated test run, a wait, a live run. Note a criterion whose check does not fit in one run together with the work itself. Note also a criterion that no command of an agent run can check. When no estimate is possible, say so; do not guess.
 7. Check the rows of the requirement documents that the plan touches. The instructions of the repository and its document index name the requirement documents. For each sub-issue, open the documents under "Related documents" and "Where this fits", and find the rows on the behavior that the issue changes. Note an issue whose behavior differs from a row, and an issue that needs a new row or a changed row. Such a change is requirement content: the Maintainer decides it, and an Owner task or a pull request by hand carries it. Say "no requirement change is needed" only after this step read the rows.
-8. Show the report in the form under "The report".
+8. Report in the form under "The report for a decision", with the content under "The report".
 9. Correct the text of a sub-issue when a check found an error in it, as "A correction of a sub-issue" says.
 10. Add `cumin/status/ready` as "The label `cumin/status/ready`" says. End with the state: which sub-issues have the label now, and which points wait for the Maintainer.
 
@@ -41,7 +41,17 @@ cumin gives the Planner and the Reviewer one file of risk criteria. The session 
 
 ## The report
 
-First one table, with one row for each sub-issue, in the order of the plan:
+The form is under "The report for a decision". This skill writes under each part:
+
+| Part | What this skill writes |
+|---|---|
+| What to decide | The requirement issue with its meaning. The question: which sub-issues get `cumin/status/ready` now |
+| What was checked | The table of the sub-issues below. Then one line for each check of steps 2 to 7: the name of the check, its finding or "no finding", and its source |
+| Concerns | Each rule of the requirement that no sub-issue covers. Each assumption that contradicts a source, or that only the Maintainer can decide. Each correction of a sub-issue that the session proposes. The most important one first |
+| Recommendation | One of the options, with the reason in one line. Name the sub-issues that can get the label now, and the ones that wait, with the reason |
+| Options | For example: A: add the label to the named sub-issues. B: correct the named sub-issues first. C: ask the Planner to change the plan, with each recommendation on the plan itself |
+
+The table of the sub-issues has one row for each sub-issue, in the order of the plan. Its sources are the sub-issues with their labels, the risk criteria, the time limit, and the rows that step 7 read.
 
 | Column | What it holds |
 |---|---|
@@ -51,16 +61,6 @@ First one table, with one row for each sub-issue, in the order of the plan:
 | Risk | The label, and "fits" or the row of the criteria that asks for another label |
 | Time limit | "Fits", or the criterion that is too long, with the estimate and the limit |
 | Requirement rows | The rows that the issue touches, and "agrees" or the difference |
-
-Then the points for the Maintainer, the most important one first:
-
-- each rule of the requirement that no sub-issue covers;
-- each assumption that contradicts a source, or that only the Maintainer can decide;
-- each correction of a sub-issue that the session proposes;
-- each recommendation on the plan itself;
-- the sub-issues that can get `cumin/status/ready` now, and the ones that wait, with the reason.
-
-A check that found nothing is one line: the name of the check, and "no finding".
 
 ## A correction of a sub-issue
 
@@ -107,6 +107,39 @@ These rules hold in every skill of this plugin. The session helps a Maintainer o
 - Ask before an action that changes the Host: the settings of cumin, its binary, its process.
 - The question names the action and its target, with the number of the issue or of the pull request.
 - An answer covers one action. Skip the question only for an action that the Maintainer allowed in this conversation.
+
+## The report for a decision
+
+Every skill that prepares a decision of a Maintainer reports it in this form. The Maintainer learns the form once and reads it on a phone. The skill says what its kind writes under each part.
+
+### The five parts
+
+Write the report in the language of the Maintainer. Keep these five headings, in this order:
+
+```text
+### What to decide
+### What was checked
+### Concerns
+### Recommendation
+### Options
+```
+
+| Part | Content |
+|---|---|
+| What to decide | The issue or the pull request with its meaning, and the question in one sentence |
+| What was checked | The facts that the session checked on GitHub or in the code, one fact on each line |
+| Concerns | What can go wrong, what differs from a source, and what the session did not read or could not check |
+| Recommendation | One option of the list under "Options", by its letter, with the reason in one line |
+| Options | Each way that the Maintainer can take, with a letter: A, B, C. Say what happens next for each one |
+
+### The rules of the form
+
+- The report has at most 30 lines. Link to a long text, and do not copy it.
+- Each line under "What was checked" is a fact with its source: a command, a file and line, or an address.
+- A guess of the session starts with `Guess:`. A guess stands only under "Concerns" or "Recommendation".
+- Write "None" under a part that has no content. Keep the heading.
+- Several decisions get one report each.
+- A question before an action that GitHub records keeps its own form. It comes after the report.
 
 ## Commands
 

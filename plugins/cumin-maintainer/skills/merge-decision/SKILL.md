@@ -1,6 +1,6 @@
 ---
 name: merge-decision
-description: Check one pull request that waits for the merge decision of a Maintainer, and report in a fixed form. Use when an implementation issue has the label cumin/status/awaiting-merge-decision, or when the Maintainer asks whether a pull request of cumin can merge. A script checks the approval, the required checks, and the protected paths.
+description: Check one pull request that waits for the merge decision of a Maintainer, and report in the form of the report for a decision. Use when an implementation issue has the label cumin/status/awaiting-merge-decision, or when the Maintainer asks whether a pull request of cumin can merge. A script checks the approval, the required checks, and the protected paths.
 ---
 
 # Prepare the merge decision of one pull request
@@ -15,7 +15,7 @@ cumin asks a Maintainer for the merge decision of a pull request with `risk/medi
 4. Read the implementation issue that the pull request closes, and the rules of its requirement issue.
 5. Read the whole diff outside the tests with `gh pr diff <number>`. Read every changed file that is not a test, to its end. Read the tests for what they prove.
 6. Compare the diff with the acceptance criteria of the issue and with the rules of the requirement issue.
-7. Report under the four headings of "The report". Copy the output of the script into the second heading.
+7. Report in the form under "The report for a decision", with the content under "The report". Copy the output of the script under "What was checked".
 8. Wait for the answer of the Maintainer. Approve only as "The approval" says.
 
 ## What the script says
@@ -33,29 +33,23 @@ cumin asks a Maintainer for the merge decision of a pull request with `risk/medi
 - A draft, a closed, or a merged pull request is not ready.
 - A cancelled check is not a failed check. The Implementer cannot fix it. Propose to run it again with `gh run rerun <run id> --failed`, and ask first.
 - A queued, a skipped, a neutral, or a missing check is not a pass. Say which check it is, and that the pull request is not ready.
-- The script lists each changed file under a protected path. An agent of cumin must not change such a file. Name each one under the third heading.
+- The script lists each changed file under a protected path. An agent of cumin must not change such a file. Name each one under "Concerns".
 - The script reads the protected paths from `.cumin/config.toml` of the default branch. It folds the case of ASCII letters only.
 
 ## The report
 
-Write the report in the language of the Maintainer. Keep these four headings, in this order:
+The form is under "The report for a decision". This skill writes under each part:
 
-```text
-### What changes
-### What was checked and how
-### What the Maintainer should look at
-### Recommendation
-```
-
-| Heading | Content |
+| Part | What this skill writes |
 |---|---|
-| What changes | The pull request with its meaning, the issue that it closes, and the behavior that changes, in a few lines. Name the files outside the tests |
-| What was checked and how | The output of the script with its exit code. Then what the session read: the diff outside the tests, and each acceptance criterion with "met" or "not met" |
-| What the Maintainer should look at | Each changed file under a protected path. Each place where the diff and the issue differ. Each choice that the issue did not decide. Write "Nothing" when the list is empty |
-| Recommendation | One of: approve, request changes, wait. One line with the reason |
+| What to decide | The pull request with its meaning, and the issue that it closes. The behavior that changes, in a few lines, with the files outside the tests. The question: approve the head commit or not |
+| What was checked | The output of the script with its exit code. The diff outside the tests that the session read. Each acceptance criterion with "met" or "not met", and the file and line that show it. The author of each approval |
+| Concerns | Each changed file under a protected path. Each place where the diff and the issue differ. Each choice that the issue did not decide. What the session did not read or could not check |
+| Recommendation | One of the options, with the reason in one line |
+| Options | A: approve, with the fixed question under "The approval". B: request changes. C: wait. Add "run a cancelled check again" when the script names one |
 
 - Recommend "approve" only after the exit code 0 and a full read of the diff outside the tests.
-- Say what the session did not read or could not check. Do not write that a test passes when the session only read it.
+- Do not write that a test passes when the session only read it.
 
 ## The approval
 
@@ -94,6 +88,39 @@ These rules hold in every skill of this plugin. The session helps a Maintainer o
 - Ask before an action that changes the Host: the settings of cumin, its binary, its process.
 - The question names the action and its target, with the number of the issue or of the pull request.
 - An answer covers one action. Skip the question only for an action that the Maintainer allowed in this conversation.
+
+## The report for a decision
+
+Every skill that prepares a decision of a Maintainer reports it in this form. The Maintainer learns the form once and reads it on a phone. The skill says what its kind writes under each part.
+
+### The five parts
+
+Write the report in the language of the Maintainer. Keep these five headings, in this order:
+
+```text
+### What to decide
+### What was checked
+### Concerns
+### Recommendation
+### Options
+```
+
+| Part | Content |
+|---|---|
+| What to decide | The issue or the pull request with its meaning, and the question in one sentence |
+| What was checked | The facts that the session checked on GitHub or in the code, one fact on each line |
+| Concerns | What can go wrong, what differs from a source, and what the session did not read or could not check |
+| Recommendation | One option of the list under "Options", by its letter, with the reason in one line |
+| Options | Each way that the Maintainer can take, with a letter: A, B, C. Say what happens next for each one |
+
+### The rules of the form
+
+- The report has at most 30 lines. Link to a long text, and do not copy it.
+- Each line under "What was checked" is a fact with its source: a command, a file and line, or an address.
+- A guess of the session starts with `Guess:`. A guess stands only under "Concerns" or "Recommendation".
+- Write "None" under a part that has no content. Keep the heading.
+- Several decisions get one report each.
+- A question before an action that GitHub records keeps its own form. It comes after the report.
 
 ## Commands
 
