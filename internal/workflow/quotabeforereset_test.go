@@ -29,7 +29,7 @@ func storeOldUsage(service *workflow.Service, weekly float64, reset time.Time) {
 // With no issue to start, a poll 5 minutes before the weekly reset makes
 // one minimal run, and the record of the week holds its usage. A second
 // poll in the same 10 minutes makes no minimal run.
-func TestAPollBeforeTheWeeklyResetReadsTheUsageOnce(t *testing.T) {
+func TestAPollBeforeTheResetReadsTheUsageOnce(t *testing.T) {
 	sc := newScene(t)
 	noIssueToStart(t, sc)
 	reset := sceneNow.Add(5 * time.Minute)
@@ -58,9 +58,33 @@ func TestAPollBeforeTheWeeklyResetReadsTheUsageOnce(t *testing.T) {
 	}
 }
 
+// In a week with no agent start, the stored usage holds the reset of the
+// week before. The read before the reset still happens 5 minutes before
+// the reset of this week, and the week record gets a record for it.
+func TestAPollBeforeTheResetReadsInAWeekWithNoStart(t *testing.T) {
+	sc := newScene(t)
+	noIssueToStart(t, sc)
+	reset := sceneNow.Add(5 * time.Minute)
+	lastWeek := reset.Add(-7 * 24 * time.Hour)
+	service := sc.service()
+	withState(t, service)
+	path := withWeeks(t, service)
+	workflow.KeepUsage(service, weeklyRead(0.60, lastWeek, lastWeek.Add(-5*time.Minute)))
+	sc.setQuota(t, 0.10, sceneNow.Add(2*time.Hour), 0.30, reset)
+
+	sc.pollAndWait(t, service)
+	if n := sc.quotaRuns(t); n != 1 {
+		t.Fatalf("%d minimal runs, want 1", n)
+	}
+	weeks := readWeeks(t, path)
+	if len(weeks) != 2 || !weeks[1].ResetsAt.Equal(reset) || weeks[1].Utilization != 0.30 {
+		t.Errorf("records = %+v, want a second record with reset %v and usage 0.30", weeks, reset)
+	}
+}
+
 // A poll 11 minutes before the weekly reset, and a poll after the reset,
 // make no minimal run.
-func TestAPollOutsideTheTenMinutesBeforeTheWeeklyResetReadsNothing(t *testing.T) {
+func TestAPollOutsideTheTenMinutesBeforeTheResetReadsNothing(t *testing.T) {
 	sc := newScene(t)
 	noIssueToStart(t, sc)
 	reset := sceneNow.Add(11 * time.Minute)
@@ -78,7 +102,7 @@ func TestAPollOutsideTheTenMinutesBeforeTheWeeklyResetReadsNothing(t *testing.T)
 
 // A stored usage that cumin read 3 minutes before the poll, inside the 10
 // minutes, makes no minimal run.
-func TestAUsageReadInTheTenMinutesBeforeTheWeeklyResetIsNotReadAgain(t *testing.T) {
+func TestAUsageReadInTheTenMinutesBeforeTheResetIsNotReadAgain(t *testing.T) {
 	sc := newScene(t)
 	noIssueToStart(t, sc)
 	reset := sceneNow.Add(5 * time.Minute)
@@ -95,7 +119,7 @@ func TestAUsageReadInTheTenMinutesBeforeTheWeeklyResetIsNotReadAgain(t *testing.
 // While the weekly limit stops the agent starts and the next try time is
 // the reset, the read before the reset still happens. The start then
 // decides from that read, with no second minimal run.
-func TestTheReadBeforeTheWeeklyResetHappensWhileTheStartsWait(t *testing.T) {
+func TestTheReadBeforeTheResetHappensWhileTheStartsWait(t *testing.T) {
 	sc := newScene(t)
 	sc.addPullRequest(21, sc.remoteHead, implementerSlug, true)
 	reset := sceneNow.Add(5 * time.Minute)
@@ -116,7 +140,7 @@ func TestTheReadBeforeTheWeeklyResetHappensWhileTheStartsWait(t *testing.T) {
 // A failed read before the weekly reset sends no notification about the
 // quota. A start of
 // an agent in the same poll still reads the usage and starts.
-func TestAFailedReadBeforeTheWeeklyResetStopsNoStart(t *testing.T) {
+func TestAFailedReadBeforeTheResetStopsNoStart(t *testing.T) {
 	sc := newScene(t)
 	sc.addPullRequest(21, sc.remoteHead, implementerSlug, true)
 	reset := sceneNow.Add(5 * time.Minute)
@@ -142,7 +166,7 @@ func TestAFailedReadBeforeTheWeeklyResetStopsNoStart(t *testing.T) {
 
 // After a failed read before the weekly reset, cumin does not try again
 // before this reset, and sends no notification about the quota.
-func TestAFailedReadBeforeTheWeeklyResetIsNotTriedAgain(t *testing.T) {
+func TestAFailedReadBeforeTheResetIsNotTriedAgain(t *testing.T) {
 	sc := newScene(t)
 	noIssueToStart(t, sc)
 	reset := sceneNow.Add(5 * time.Minute)

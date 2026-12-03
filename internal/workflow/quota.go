@@ -151,7 +151,8 @@ func (s *Service) quotaAllowsStart(ctx context.Context, log *slog.Logger, reques
 }
 
 // readBeforeReset is "read before the reset" (CWK-LIMIT-010): in the
-// quota.ReadBeforeReset before the weekly reset of the stored usage, the
+// quota.ReadBeforeReset before the weekly reset of the stored usage,
+// moved forward by whole weeks when it has passed, the
 // poll reads the usage once, with no agent to start and while the starts
 // wait for the next try time too. A read that succeeds is kept as every
 // other read (keepUsage), so the record of the week gets it. A read that
@@ -165,8 +166,8 @@ func (s *Service) readBeforeReset(ctx context.Context) {
 	if !ok {
 		return
 	}
-	reset := quota.StoredUsage(stored).Weekly.ResetsAt
-	if !quota.ReadsBeforeReset(reset, stored.ReadAt, s.now()) {
+	reset, read := quota.ReadsBeforeReset(quota.StoredUsage(stored).Weekly.ResetsAt, stored.ReadAt, s.now())
+	if !read {
 		return
 	}
 	s.quotaMu.Lock()
@@ -177,8 +178,14 @@ func (s *Service) readBeforeReset(ctx context.Context) {
 		return
 	}
 	log := s.logger()
-	read, err := s.Agents.ReadQuota(ctx, config.RolePlanner)
+	usage, err := s.Agents.ReadQuota(ctx, config.RolePlanner)
 	if err != nil {
+		if ctx.Err() != nil {
+			// The stop of cumin ended the read: it was not a try.
+			s.quotaMu.Lock()
+			s.readBeforeResetTried = time.Time{}
+			s.quotaMu.Unlock()
+		}
 		var notRead *agent.QuotaNotRead
 		reason := err.Error()
 		var cliFields []any
@@ -186,11 +193,11 @@ func (s *Service) readBeforeReset(ctx context.Context) {
 			reason = notRead.Reason
 			cliFields = notRead.LogFields()
 		}
-		log.Info("the quota usage was not read before the weekly reset", append([]any{"reason", reason}, cliFields...)...)
+		log.Info("read before the reset: the quota usage was not read", append([]any{"reason", reason}, cliFields...)...)
 		return
 	}
-	log.Debug("the quota usage was read before the weekly reset", "weekly_reset", reset)
-	s.keepUsage(log, read)
+	log.Debug("read before the reset: the quota usage was read", "weekly_reset", reset)
+	s.keepUsage(log, usage)
 }
 
 // usageAllowsStart decides one start from a usage, stored or just read. At

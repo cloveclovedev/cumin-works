@@ -247,18 +247,26 @@ func Newer(a, b Window) Window {
 const ReadBeforeReset = 10 * time.Minute
 
 // ReadsBeforeReset reports whether cumin reads the usage at now because
-// the weekly reset is near: now is in the ReadBeforeReset before
-// weeklyReset, and the stored usage was read at readAt, before that span.
-// A missing reset time reads nothing. As in Fresh, the times compare by
-// the wall clock.
-func ReadsBeforeReset(weeklyReset, readAt, now time.Time) bool {
+// the weekly reset is near (CWK-LIMIT-010, read before the reset), and
+// which reset that read is for. A weekly reset that has passed moves
+// forward by whole weeks: with no agent start, nothing reads the reset of
+// the next week, and the reset time does not move in a week. cumin reads
+// when now is in the ReadBeforeReset before that reset, and the stored
+// usage was read at readAt, before that span. A read time after now, as
+// after the clock moved back, also reads, as in Fresh. A missing reset
+// time reads nothing. The times compare by the wall clock.
+func ReadsBeforeReset(weeklyReset, readAt, now time.Time) (time.Time, bool) {
 	weeklyReset, readAt, now = weeklyReset.Round(0), readAt.Round(0), now.Round(0)
 	if weeklyReset.IsZero() {
-		return false
+		return time.Time{}, false
+	}
+	if !weeklyReset.After(now) {
+		weeks := now.Sub(weeklyReset)/week + 1
+		weeklyReset = weeklyReset.Add(weeks * week)
 	}
 	start := weeklyReset.Add(-ReadBeforeReset)
-	if now.Before(start) || !now.Before(weeklyReset) {
-		return false
+	if now.Before(start) {
+		return time.Time{}, false
 	}
-	return readAt.Before(start)
+	return weeklyReset, readAt.Before(start) || readAt.After(now)
 }

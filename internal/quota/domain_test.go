@@ -348,10 +348,18 @@ func TestReadsBeforeReset_OnceInTheTenMinutesBeforeTheWeeklyReset(t *testing.T) 
 		{"read just before the 10 minutes", weeklyReset, weeklyReset.Add(-10*time.Minute - time.Second), weeklyReset.Add(-5 * time.Minute), true},
 		{"never read", weeklyReset, time.Time{}, weeklyReset.Add(-5 * time.Minute), true},
 		{"no reset time", time.Time{}, longAgo, weeklyReset.Add(-5 * time.Minute), false},
+		{"read after now", weeklyReset, weeklyReset.Add(time.Hour), weeklyReset.Add(-5 * time.Minute), true},
+		{"a reset of the week before, 5 minutes before the next reset", weeklyReset.Add(-week), longAgo, weeklyReset.Add(-5 * time.Minute), true},
+		{"a reset of two weeks before, 5 minutes before the next reset", weeklyReset.Add(-2 * week), longAgo, weeklyReset.Add(-5 * time.Minute), true},
+		{"a reset of the week before, 11 minutes before the next reset", weeklyReset.Add(-week), longAgo, weeklyReset.Add(-11 * time.Minute), false},
 	}
 	for _, tt := range tests {
-		if got := ReadsBeforeReset(tt.reset, tt.readAt, tt.now); got != tt.want {
+		reset, got := ReadsBeforeReset(tt.reset, tt.readAt, tt.now)
+		if got != tt.want {
 			t.Errorf("%s: ReadsBeforeReset = %v, want %v", tt.name, got, tt.want)
+		}
+		if got && !reset.Equal(weeklyReset) {
+			t.Errorf("%s: the reset of the read = %v, want %v", tt.name, reset, weeklyReset)
 		}
 	}
 }
