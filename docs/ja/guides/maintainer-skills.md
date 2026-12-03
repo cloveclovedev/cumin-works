@@ -82,6 +82,28 @@ skill `session-start` は、次の4つを聞かずにしてよいかを、1回�
 - 要るものは、`gh` と標準の道具 (`sh`、`awk`、`grep`、`sed`、`sort`、`mktemp`、`sleep`) だけである。
 - テスト (`plugins/cumin-maintainer/merge_decision_test.go`) は、偽の `gh` を `PATH` に置いてスクリプトを動かす。
 
+### `session-start` のスクリプト
+
+`plugins/cumin-maintainer/skills/session-start/list-waiting.sh [--no-tree] [<owner>/<repo>]` は、端末からも使える。決定を待つIssueを、モニターファイルではなくGitHubから読む。Maintainerは、cuminを動かすアカウントとは別のアカウントで働くので、モニターファイルを読めないからである (`CWK-DECIDE-001` (待つ決定を木で示す))。GitHubを読むだけで、待たず、何も書かない。skillがこのスクリプトを呼ぶのは、後のIssueである。
+
+- リポジトリを省くと、今のディレクトリのリポジトリ (`gh repo view`) を読む。
+- 選ぶのは、開いたIssueのうち、4つのラベル `cumin/status/awaiting-plan-review`、`cumin/status/awaiting-merge-decision`、`cumin/status/awaiting-acceptance`、`cumin/status/awaiting-decision` のどれかを持ち、`gh` のアカウント (`gh api user`) が担当者 (assignee) であるものだけである。Pull Requestは除く。
+- 待つIssueごとに、種類 (`plan-review`、`merge-decision`、`acceptance`、`decision`)、番号、題名、URL、状態のラベルの最新の `labeled` のイベントの時刻 (`waiting since`) を出す。イベントがなければ `unknown` と出す。
+- 続けて、要求のIssue (待つIssue自身か、その親) ごとに1回、木を出す。木は、要求のIssue、各sub-issueとその状態と状態のラベル、各sub-issueを閉じる開いたPull Requestを持つ。待つIssueには `<- waits: <種類>` が付く。
+- `--no-tree` は、待つIssueだけを出す。親、sub-issue、Pull Requestを読まない。
+
+| 終了コード | 意味 |
+|---|---|
+| 0 | 読めた。待つIssueを出した。待つIssueがなければ、そう言う1行 (`No issue of <owner>/<repo> waits for a decision of <login>.`) を出す |
+| 2 | 引数が違う。または、`gh` の読み取りが失敗したか、空だった。sub-issueが100件を超えるか、1つのsub-issueを閉じるPull Requestが10件を超えるか、1つのIssueのラベルが50件を超えるときも、一部を全部と見せないために、2で終わる。親が別のリポジトリにあるときも、同じ番号の別のIssueを見せないために、2で終わる。何も出さない |
+| 124 | 制限時間 (120秒。環境変数 `CUMIN_LIST_TIME_LIMIT` で秒数を変える) が来た。何も出さない。ほかのプロセスからの `TERM` は、制限時間とは数えず、143で終わる |
+
+- 読み取りは、`gh repo view` と、メソッドを付けない `gh api` (GET) と、mutationを持たない `gh api graphql` のqueryだけである。
+- 親、sub-issue、閉じるPull Requestは、cuminと同じGraphQLのフィールド (`Issue.parent`、`Issue.subIssues`、`Issue.closedByPullRequestsReferences`) で読む。
+- GitHubの題名は、そのまま出す。`\` を含む題名も変えない。
+- 要るものは、`gh` と標準の道具 (`sh`、`awk`、`cat`、`grep`、`mktemp`、`rm`、`sleep`) だけである。
+- テスト (`plugins/cumin-maintainer/list_waiting_test.go`) は、偽の `gh` を `PATH` に置いてスクリプトを動かす。
+
 ### `watch` のスクリプト
 
 `plugins/cumin-maintainer/skills/watch/wait-for-waiting.sh --seen <path>` は、セッションのためのスクリプトである。人には、メニューバーのアプリがある ([メニューバーのアプリを作って起動する](status-menu-bar.md))。モニターファイルを間隔を空けて読み、前に報告していない `waiting` の項目が出たら、新しい項目だけを1行ずつ (種類、リポジトリ、Issueの番号、題名、URL。タブ区切り) 標準出力に出して終わる。
@@ -285,5 +307,16 @@ Claude Codeの公式の文書 (https://code.claude.com/docs/) を、2026-10-09�
 | Create a marketplace | `marketplace.json` は `name`、`owner`、`plugins` が必須である。相対パスの `source` は、`.claude-plugin/` を持つディレクトリから書く。項目の名前と `plugin.json` の名前を同じにする |
 | Configure permissions | ルールの形 `Tool(specifier)`。Bashのルールの `*` の合い方。つないだコマンドの分け方。`deny`、`ask`、`allow` の順序。`Edit` と `Read` のパスの形。ルールがなくても実行する読むだけのコマンド (「権限のルール」) |
 | Host and maintain a marketplace | `version` を持たないpluginは、コミットを追う。`version` を持つpluginは、その文字列が変わるまで更新されない |
+
+`session-start` のスクリプトが使う `gh` のコマンドとGitHubのAPIは、次の公式の文書で確かめた (2026-12-02)。
+
+| ページ | 読んだこと |
+|---|---|
+| GitHub CLI manual: `gh api` | メソッドの初期値はGETで、`-f` か `-F` があるとPOSTになる。`graphql` のエンドポイントは、`-f query=` でqueryを送る。`-F` は数を数に変える。`--paginate` と `--jq` |
+| GitHub CLI manual: `gh repo view` | `--json nameWithOwner` と `--jq` |
+| REST API: Issues、List repository issues | `state`、`assignee`、`per_page`。Pull Requestも返し、それは `pull_request` を持つ |
+| REST API: Issue events、List issue events | `labeled` のイベントは `label.name` と `created_at` を持つ。並びの順は書かれていないので、スクリプトは時刻を比べて最新を選ぶ |
+| REST API: Users、Get the authenticated user | `login` |
+| GraphQL API: Issues | `Issue.parent`、`Issue.subIssues`、`Issue.closedByPullRequestsReferences`。`includeClosedPrs` の初期値は `false` で、閉じたPull Requestを含めない。スクリプトも `OPEN` だけを出す |
 
 実機では、`claude plugin validate .` と `claude plugin validate ./plugins/cumin-maintainer` が通ることを確かめた。`version` と `author` がないという警告が出る。`version` は上の理由で、`author` は1つのOrganizationの事実を持たないために、書いていない。対象のリポジトリへの実際のインストールは、Maintainerが1回行って確かめる。
