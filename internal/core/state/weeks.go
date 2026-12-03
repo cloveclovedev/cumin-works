@@ -79,22 +79,39 @@ func WriteWeeks(path string, weeks []WeekRecord) error {
 // AddWeekRead applies the rule of the week to one read of the usage and
 // returns the new list. A read before the reset time of the newest record
 // replaces that record, with the reset time of the read. A read at or after
-// that reset time adds a new record. No record is removed. A read that is
-// older than the newest record changes nothing: runs that overlap can end
-// in any order.
+// that reset time adds a new record. No record is removed. Runs that
+// overlap can end in any order, so a read that is older than the newest
+// record goes to the record of its week: the first record whose reset time
+// is after the read. The read replaces that record only when it is newer
+// than the read of the record.
 func AddWeekRead(weeks []WeekRecord, read WeekRecord) []WeekRecord {
 	if len(weeks) == 0 {
 		return []WeekRecord{read}
 	}
-	newest := weeks[len(weeks)-1]
+	last := len(weeks) - 1
+	newest := weeks[last]
 	switch {
 	case read.ReadAt.Before(newest.ReadAt):
+		for i, week := range weeks {
+			if !week.ResetsAt.After(read.ReadAt) {
+				continue
+			}
+			if !read.ReadAt.After(week.ReadAt) {
+				return weeks
+			}
+			return replaceWeek(weeks, i, read)
+		}
 		return weeks
 	case read.ReadAt.Before(newest.ResetsAt):
-		out := append([]WeekRecord(nil), weeks...)
-		out[len(out)-1] = read
-		return out
+		return replaceWeek(weeks, last, read)
 	default:
 		return append(append([]WeekRecord(nil), weeks...), read)
 	}
+}
+
+// replaceWeek returns a copy of weeks with the record i replaced by read.
+func replaceWeek(weeks []WeekRecord, i int, read WeekRecord) []WeekRecord {
+	out := append([]WeekRecord(nil), weeks...)
+	out[i] = read
+	return out
 }

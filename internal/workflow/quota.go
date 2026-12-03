@@ -241,7 +241,7 @@ func (s *Service) keepWeek(log *slog.Logger, read agent.QuotaUsage) {
 		s.weeks = &weeks
 	}
 	// The record keeps the time of this read, so that a read that came in
-	// late changes nothing (state.AddWeekRead).
+	// late goes to the record of its week (state.AddWeekRead).
 	readAt := read.ReadAt
 	if readAt.IsZero() {
 		readAt = s.now()

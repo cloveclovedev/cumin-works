@@ -80,6 +80,23 @@ func TestAddWeekRead_TheRuleOfTheWeek(t *testing.T) {
 	next := state.WeekRecord{ResetsAt: weekReset.Add(7 * 24 * time.Hour), Utilization: 0.01, ReadAt: later.ResetsAt, Target: 70}
 	weeks = state.AddWeekRead(weeks, next)
 	if len(weeks) != 2 || weeks[0] != later || weeks[1] != next {
-		t.Errorf("read at the reset: %+v, want %+v then %+v", weeks, later, next)
+		t.Fatalf("read at the reset: %+v, want %+v then %+v", weeks, later, next)
+	}
+
+	// A long run reports at its end a read from just before the reset,
+	// after the record of the new week exists. The read goes to the record
+	// of its week.
+	late := state.WeekRecord{ResetsAt: later.ResetsAt, Utilization: 0.40, ReadAt: weekReset.Add(-time.Minute), Target: 70}
+	weeks = state.AddWeekRead(weeks, late)
+	if len(weeks) != 2 || weeks[0] != late || weeks[1] != next {
+		t.Fatalf("late read of the past week: %+v, want %+v then %+v", weeks, late, next)
+	}
+
+	// A late read that is older than the record of its week changes
+	// nothing.
+	stale := state.WeekRecord{ResetsAt: later.ResetsAt, Utilization: 0.35, ReadAt: weekReset.Add(-30 * time.Minute), Target: 70}
+	weeks = state.AddWeekRead(weeks, stale)
+	if len(weeks) != 2 || weeks[0] != late || weeks[1] != next {
+		t.Errorf("stale read of the past week: %+v, want %+v then %+v", weeks, late, next)
 	}
 }
