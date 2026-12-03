@@ -810,10 +810,10 @@ Maintainer が merge した Pull Request の残りの作業が、フォローア
     | ログの行 | 意味 |
     |---|---|
     | `quota usage read` | 着手の前の最小の実行 |
-    | `stop agent starts: the quota limit is reached` (`windows` が `weekly`、`next_try` がweekly枠のリセット時刻) | 着手を止めた。ラベルは替えない |
+    | `stop agent starts: the quota limit is reached` (`cause` が `weekly`、`windows` が `weekly`、`next_try` がweekly枠のリセット時刻) | 着手を止めた。ラベルは替えない |
     | `the notification was sent` | 「stop agent starts」の通知 |
 
-11. 定期確認を3回以上待つ。`quota usage read` は増えない。読んでから5分以内は、残した使用率で判定する。そのあとは、次に試す時刻まで読まない (「resume agent starts」)。`the notification was sent` も増えない。
+11. 定期確認を3回以上待つ。`quota usage read` は増えない。読んでから5分以内は、残した使用率で判定する。そのあとは、次に試す時刻まで読まない (「resume agent starts」)。`the notification was sent` も増えない。止めたことのinfoの行も増えない。原因が続く間はdebugの行だけになる。
 12. `./cumin status --config <前半の設定ファイル>` を実行する。`agent starts: stopped by the weekly window` が出る。
 13. `./cumin quota allow` を実行し、定期確認を2回待つ。着手は起きない (Core-16: 許可はweekly枠のペースの上限を上げない)。
 14. SIGTERM で止める。
@@ -827,7 +827,7 @@ Maintainer が merge した Pull Request の残りの作業が、フォローア
     | ログの行 | 意味 |
     |---|---|
     | `quota usage read` | 着手の前の最小の実行 |
-    | `stop agent starts: the quota limit is reached` (`windows` が `5h`、`next_try` が5h枠のリセット時刻) | 着手を止めた |
+    | `stop agent starts: the quota limit is reached` (`cause` が `5h`、`windows` が `5h`、`next_try` が5h枠のリセット時刻) | 着手を止めた |
     | `the notification was sent` | 「stop agent starts」の通知。本文に `cumin quota allow` がある |
 
 18. `./cumin quota allow` を実行する。5h枠のリセット時刻と、weekly枠の上限は変わらないことが表示される。
@@ -836,6 +836,7 @@ Maintainer が merge した Pull Request の残りの作業が、フォローア
     | ログの行 | 意味 |
     |---|---|
     | `quota usage read` | 許可で次に試す時刻の待ちが終わり、読み直した (「resume agent starts」)。手順17の `quota usage read` から5分以内なら、この行は出ない。残した使用率と許可で判定し、次の行に進む |
+    | `resume agent starts: the quota window no longer stops the start` (`cause` が `5h`) | 許可で5h枠の原因が終わった |
     | `request the implementation: claimed the issue` | ラベルを `cumin/status/implementing` に替えた |
     | `request the implementation: requested the work`、`agent start`、`agent end`、`the agent run ended` | Implementer の実行 |
 
