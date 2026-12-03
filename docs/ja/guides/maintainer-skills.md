@@ -11,14 +11,14 @@ cuminと並んで働くMaintainerやOperatorのClaude Codeのセッションに�
 | 部分 | 場所 | 役目 |
 |---|---|---|
 | セッション | 対象のリポジトリで起動したClaude Code | Maintainerと話し、skillの手順に従う |
-| plugin | cumin-worksのリポジトリの `plugins/cumin-maintainer/` | skillと、全てのskillが繰り返すセッションの決まり (`rules.md`) を持つ。skillは、自分のスクリプトを、自分のディレクトリに持てる |
+| plugin | cumin-worksのリポジトリの `plugins/cumin-maintainer/` | skillと、全てのskillが繰り返すセッションの決まり (`rules.md`) と、判断の4つのskillが繰り返す判断のための報告の形 (`report.md`) を持つ。skillは、自分のスクリプトを、自分のディレクトリに持てる |
 | 一般の道具 | `cumin status` と `scripts/` | Claude Codeなしでも端末から使える。skillは道具を呼ぶだけで、自分の手順を足さない。今ある道具は、Hostの設定とGitHubとモニターファイルを読み、最後の定期確認と失敗した道具の確認とcuminが持っている実行中のAgentも示す `cumin status` と、モニターファイルを読む `scripts/cumin-health.sh` と、バイナリを入れ替える `scripts/install.sh --after-current-runs` と、実機の場面 E2E-1 を実行する `scripts/live-scenario.sh` である ([Hostの一般の道具](host-tools.md)) |
 | モニターファイル | `~/.local/state/cumin/monitor.json` | `cumin run` が書く。cuminを動かすアカウントのファイルなので、skill `session-start` は読まない。`scripts/cumin-health.sh` は、最後の定期確認と実行中のAgentを、GitHubに問い合わせ直さずにこのファイルから読む。cuminのコードでは、`cumin status` だけが、表示のためにこのファイルを読む。待つIssueは、skill `watch` のスクリプトが、このファイルから読む (「`watch` のスクリプト」、[モニターファイルとメニューバーのアプリの設計](../designs/status-menu-bar.md)) |
 | 引き継ぎのメモ | `~/.local/state/cumin/hand-over.md` | skill `hand-over` が、Maintainerに聞いてから書く。次のセッションのskill `session-start` が読む。Hostの手元のファイルで、cuminは読まず、どのリポジトリにも入れない |
 
 - cumin-worksのリポジトリが、そのままpluginのmarketplaceである。`.claude-plugin/marketplace.json` が、marketplaceの名前 `cumin-works` と、pluginの場所を相対パスで持つ。
 - pluginは、1つのOrganizationの事実 (Organization、リポジトリ、App、人の名前) を持たない。skillがGitHubに書く先のリポジトリは、セッションを起動した場所で決まる。skill `session-start` が待つ決定を読むリポジトリも、セッションを起動した場所で決まる (「`session-start` のスクリプト」)。
-- 全てのskillは、同じ「セッションの決まり」と、自分が実行するコマンドの一覧を持つ。テスト (`plugins/cumin-maintainer/plugin_test.go`) が確かめる。
+- 全てのskillは、同じ「セッションの決まり」と、自分が実行するコマンドの一覧を持つ。判断の4つのskillは、同じ「判断のための報告」も持つ。テスト (`plugins/cumin-maintainer/plugin_test.go`) が確かめる。
 
 ## セッションの決まり
 
@@ -30,16 +30,32 @@ cuminと並んで働くMaintainerやOperatorのClaude Codeのセッションに�
 | 話し方 | Maintainerの言語で話す。IssueやPull Requestは、最初に出すときに短い意味を添える。複数あるときは、要求Issue、sub-issue、Pull Requestの木を先に示す。判断の依頼は、選択肢と推奨を付けて短くする。自分の間違いは、何をしたかと合わせて、はっきり言う |
 | 聞いてから行う | GitHubに記録が残る操作と、Hostを変える操作は、行う前に聞く。Maintainerが会話の中で許したものだけ、聞かずに行う |
 
+## 判断のための報告
+
+`plugins/cumin-maintainer/report.md` にある。`plan-review`、`merge-decision`、`decision-request`、`acceptance-leftovers` の4つのskillは、これを節「The report for a decision」に写し、判断を同じ5つの部分で報告する。
+
+| 部分 | 中身 |
+|---|---|
+| What to decide | IssueかPull Requestと、その意味。決めることを1文で |
+| What was checked | GitHubかコードで確かめた事実。1行に1つ、出典 (コマンド、ファイルと行、アドレス) を付ける |
+| Concerns | 気になる点、出典と違う点、読めなかったことや確かめられなかったこと |
+| Recommendation | 選べることの1つを記号で示し、理由を1行で |
+| Options | 選べることを、A、B、Cの記号を付けて並べる。それぞれのあとに何が起きるかも書く |
+
+- 報告は30行までにする。
+- セッションの推測は `Guess:` で始め、「Concerns」か「Recommendation」にだけ置く。
+- 各skillは、自分の種類が5つの部分に何を書くかを、節「The report」の表に持つ。GitHubに記録が残る操作の前の質問は、報告とは別で、元の形のままである。
+
 ## 今あるskill
 
 | skill | 呼び方 | すること |
 |---|---|---|
-| `acceptance-leftovers` | `/cumin-maintainer:acceptance-leftovers` | 受け入れの確認のコメントに残った作業を、1つずつ、sub-issue、backlog、調査・実測で確定した制約の一覧、新しい要求Issueのどれかに振り分ける |
-| `plan-review` | `/cumin-maintainer:plan-review` | レビューを待つ計画を、Maintainerが `cumin/status/ready` を付ける前に確かめる。要求Issueの決まり、Plannerの前提、Owner task、riskのラベル、Agentの実行の制限時間、要件の文書の行を、sub-issueと比べる。sub-issueの文章は、要るときだけ、聞いてから直し、何を変えたかを言う。計画そのものの変更は、推奨としてMaintainerに渡す |
-| `decision-request` | `/cumin-maintainer:decision-request` | `cumin/status/awaiting-decision` のIssueの判断依頼か、cuminが止めた理由のコメントを1つ読み、2種類に分ける。要件も方針も範囲も変えない、運用か技術の質問には、`templates/decision-request.md` が求める形 (止まったIssueへのコメント、そのあと `cumin/status/ready`) で答える。答えるのは、セッションが許された範囲の中か、Maintainerの言葉があるときだけである。それ以外の質問と、どちらか分からない質問は、GitHubに何も書かず、質問、選択肢、推奨をMaintainerに渡す |
+| `acceptance-leftovers` | `/cumin-maintainer:acceptance-leftovers` | 受け入れを待つ要求Issueを、判断のための報告の形で報告する。確認のコメントに残った作業がないときも、同じ形で報告する。残った作業は、1つずつ、sub-issue、backlog、調査・実測で確定した制約の一覧、新しい要求Issueのどれかに振り分ける |
+| `plan-review` | `/cumin-maintainer:plan-review` | レビューを待つ計画を、Maintainerが `cumin/status/ready` を付ける前に確かめる。要求Issueの決まり、Plannerの前提、Owner task、riskのラベル、Agentの実行の制限時間、要件の文書の行を、sub-issueと比べる。sub-issueの文章は、要るときだけ、聞いてから直し、何を変えたかを言う。計画そのものの変更は、推奨としてMaintainerに渡す。結果は、判断のための報告の形で示す |
+| `decision-request` | `/cumin-maintainer:decision-request` | `cumin/status/awaiting-decision` のIssueの判断依頼か、cuminが止めた理由のコメントを1つ読み、2種類に分ける。要件も方針も範囲も変えない、運用か技術の質問には、`templates/decision-request.md` が求める形 (止まったIssueへのコメント、そのあと `cumin/status/ready`) で答える。答えるのは、セッションが許された範囲の中か、Maintainerの言葉があるときだけである。それ以外の質問と、どちらか分からない質問は、GitHubに何も書かない。どちらの種類も、判断のための報告の形でMaintainerに報告する |
 | `session-start` | `/cumin-maintainer:session-start` | セッションの始めに、スクリプト `list-waiting.sh` で、自分が担当者である決定を待つIssueをGitHubから読み、要求Issue、sub-issue、Pull Requestの木で示す。それぞれに短い意味と状態を付け、待つIssueには待っている時間も付ける。引き継ぎのメモも読む。そのあと、聞かずにしてよいことを1回だけ聞く。頼まれたときも、同じ木を示す。そのときは、メモを読まず、質問もしない。cuminの健康、実行中のAgent、Hostのリポジトリは示さない |
 | `hand-over` | `/cumin-maintainer:hand-over` | セッションの終わりに、状態、開いている判断、Maintainerを待つもの、セッションが学んだことの4つの見出しで、引き継ぎのメモを書く |
-| `merge-decision` | `/cumin-maintainer:merge-decision` | mergeの判断を待つPull Requestを1つ確かめて、決まった形で報告する。スクリプト `check-pull-request.sh` が、先頭のコミットへの承認、必須のcheck、保護されたパスの変更を、GitHubから1回読んで確かめる。差分はテスト以外を全部読む。承認は、Pull Requestの番号を入れた決まった質問のあとか、セッションが許された範囲の中だけで、1つずつ行う |
+| `merge-decision` | `/cumin-maintainer:merge-decision` | mergeの判断を待つPull Requestを1つ確かめて、判断のための報告の形で報告する。スクリプト `check-pull-request.sh` が、先頭のコミットへの承認、必須のcheck、保護されたパスの変更を、GitHubから1回読んで確かめる。差分はテスト以外を全部読む。承認は、Pull Requestの番号を入れた決まった質問のあとか、セッションが許された範囲の中だけで、1つずつ行う |
 | `watch` | `/cumin-maintainer:watch` | Maintainerを待つIssueが新しく現れるのを待つ。スクリプト `wait-for-waiting.sh` を裏で動かし、モニターファイルの `waiting` に新しい項目が出たら、その項目だけを報告して、種類 (`kind`) ごとのskillを示す。GitHubは読まない |
 | `host` | `/cumin-maintainer:host` | Hostの3つの一般の道具 (`scripts/cumin-health.sh`、`scripts/install.sh --after-current-runs`、`scripts/live-scenario.sh`) を呼ぶ。道具ごとに、いつ呼ぶか、コマンド、終了コードの読み方を持ち、自分の手順を足さない。道具のあるチェックアウトは、環境変数 `CUMIN_SOURCE_DIR` から読み、なければMaintainerに聞く。`install.sh --after-current-runs` と `live-scenario.sh` はHostを変えるので、呼ぶ前に聞く。テスト以外のコードを変えるmergeのあとは、次の承認の前にバイナリを入れ替える。mergeのあとは、Maintainerに聞いてから、チェックアウトを `git pull --ff-only` で合わせて、道具を呼ぶ |
 | `requirement-change` | `/cumin-maintainer:requirement-change` | Agentが書けない保護されたパスの文書 (要件の文書) を、Maintainerと手で変える。内容は、ファイルを変える前に会話の中でMaintainerが決める。1つの話題を1つのPull Requestにし、既定のブランチからブランチを作る。複数のファイルの置き換えは、新しい文章を全て計算してから書き込む。差分の大きさ (`git diff --stat`) を、Pull Requestを開く前とmergeの前に確かめ、空になったファイルや予定にないファイルがあれば止まる。図は、リポジトリが文書に書いた道具で書き出す。mergeは、Maintainerの言葉があるときか、セッションが許された範囲の中だけで行う |
@@ -186,7 +202,7 @@ skillは、セッションの中で `/cumin-maintainer:<skill>` と打って呼�
 | `plan-review` | 要求Issueが計画のレビューを待つとき | sub-issueの本文の修正、`cumin/status/ready`、riskのラベルの付け替え | 計画そのものの変更 (Issueを足す、消す、分け直す、順序を変える)。要求Issueの本文とPlannerのコメントの変更 |
 | `merge-decision` | Pull Requestがmergeの判断を待つとき | 承認 (番号を入れた決まった質問)、変更の依頼、checkのやり直し | `risk/high` の承認。2つ以上のまとめての承認。merge |
 | `decision-request` | Issueが判断の依頼で止まったとき | 止まったIssueへの答えのコメント、`cumin/status/ready`、checkのやり直し | 要件、方針、範囲を変える質問への答え。その質問は、推奨を付けてMaintainerに渡す |
-| `acceptance-leftovers` | 要求Issueが受け入れを待ち、確認のコメントに作業が残るとき | Issueの作成、sub-issueへの追加、ブランチのpush、Pull Requestの作成 | 要求Issueを閉じること。受け入れは、Maintainerが決める |
+| `acceptance-leftovers` | 要求Issueが受け入れを待つとき。確認のコメントに作業が残らないときも使う | Issueの作成、sub-issueへの追加、ブランチのpush、Pull Requestの作成 | 要求Issueを閉じること。受け入れは、Maintainerが決める |
 | `requirement-change` | 保護されたパスの文書を手で変えるとき | 下書きの内容 (ファイルを変える前)、push、Pull Requestの作成と更新、merge | Maintainerが決めていない内容の変更。2つの話題を1つのPull Requestにすること。差分の大きさを確かめないmerge |
 | `host` | cuminが動いているかを知りたいとき、mergeのあとでバイナリを入れ替えるとき、実機の場面 E2E-1 を実行するとき | `git pull --ff-only`、`install.sh --after-current-runs`、`live-scenario.sh` | 道具にない手順を足すこと。道具の中身は [Hostの一般の道具](host-tools.md) にある |
 | `hand-over` | セッションの終わり、またはMaintainerが引き継ぎを頼んだとき | 引き継ぎのメモの書き込み | 許しをメモに書くこと。メモをリポジトリに入れること。GitHubへの書き込み |
@@ -211,7 +227,7 @@ skillは、セッションの中で `/cumin-maintainer:<skill>` と打って呼�
 | `plan-review` | 計画のレビュー | `plan-review` |
 | `merge-decision` | mergeの判断 | `merge-decision` |
 | `decision` | 判断の依頼への答え | `decision-request` |
-| `acceptance` | 要求Issueの受け入れ | 受け入れるskillはない。確認のコメントをMaintainerに報告する。作業が残るときは `acceptance-leftovers` |
+| `acceptance` | 要求Issueの受け入れ | `acceptance-leftovers`。作業が残らないときも使う。受け入れるskillはなく、Maintainerが決める |
 
 要件の文書を変える必要が出たときは、順序に関係なく `requirement-change` を使う。
 
