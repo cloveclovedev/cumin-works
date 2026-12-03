@@ -1,6 +1,7 @@
 package workflow
 
 import (
+	"context"
 	"slices"
 	"time"
 
@@ -15,7 +16,16 @@ func StopGraceOf(s *Service) time.Duration { return s.stopGrace() }
 
 // KeepUsage stores one reading as the end of a run or a minimal run does,
 // and returns the usage that the decision uses.
-func KeepUsage(s *Service, read agent.QuotaUsage) quota.Usage { return s.keepUsage(s.logger(), read) }
+func KeepUsage(s *Service, read agent.QuotaUsage) quota.Usage {
+	usage, _ := s.keepUsage(s.logger(), read)
+	return usage
+}
+
+// QuotaAfterRun applies "stop agent starts" at the end of a run that
+// reported this usage, as the end of an agent run does.
+func QuotaAfterRun(s *Service, read agent.QuotaUsage) {
+	s.quotaAfterRun(context.Background(), s.logger(), Target{}, 0, &agent.Run{QuotaRead: true, Quota: read})
+}
 
 // decideReadyOfMaintainer is Decide on a snapshot where the Maintainer added every
 // cumin/status/ready, as the poll stores it after its read

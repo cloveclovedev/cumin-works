@@ -9,6 +9,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/cloveclovedev/cumin-works/internal/agent"
+	"github.com/cloveclovedev/cumin-works/internal/core/state"
+	"github.com/cloveclovedev/cumin-works/internal/workflow"
 )
 
 const (
@@ -79,17 +83,7 @@ func TestAFiveHourStopLogsOneStopAndOneResume(t *testing.T) {
 	if got := infoCauses(t, sc.logs.String(), prefixResume); !slices.Equal(got, []string{"5h"}) {
 		t.Errorf("causes of the info resume lines = %q, want one 5h:\n%s", got, sc.logs.String())
 	}
-	for _, prefix := range []string{prefixStop, prefixResume} {
-		for _, line := range infoLinesWith(t, sc.logs.String(), prefix) {
-			data, err := json.Marshal(line)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if logLineHoldsUsage(t, string(data)) {
-				t.Errorf("an info line holds the usage:\n%s", data)
-			}
-		}
-	}
+	assertNoUsageInInfoLines(t, sc.logs.String())
 }
 
 // When both windows stop the start, the log holds one info line for each
@@ -157,7 +151,7 @@ func TestAFailedNotificationKeepsTheLogLines(t *testing.T) {
 		sc.pollAndWait(t, service)
 	}
 
-	if n := len(sc.quotaStopMessages()); n < 2 {
+	if n := len(sc.quotaStopMessages()); n != 3 {
 		t.Fatalf("%d notifications, want one try for each poll", n)
 	}
 	if got := infoCauses(t, sc.logs.String(), prefixStop); !slices.Equal(got, []string{"5h"}) {
@@ -186,4 +180,82 @@ func TestTheEndOfARunAtALimitLogsOneStop(t *testing.T) {
 	if len(lines) != 1 || lines[0]["msg"] != "stop agent starts: the quota limit is reached at the end of a run" || lines[0]["cause"] != "weekly" {
 		t.Errorf("info stop lines = %v, want one at the end of the run with the cause weekly:\n%s", lines, sc.logs.String())
 	}
+}
+
+// assertNoUsageInInfoLines fails when an info line of the stop or the
+// resume holds a usage number.
+func assertNoUsageInInfoLines(t *testing.T, logs string) {
+	t.Helper()
+	for _, prefix := range []string{prefixStop, prefixResume} {
+		for _, line := range infoLinesWith(t, logs, prefix) {
+			data, err := json.Marshal(line)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if logLineHoldsUsage(t, string(data)) {
+				t.Errorf("an info line holds the usage:\n%s", data)
+			}
+		}
+	}
+}
+
+// After a restart during a stop, the stored usage that waits for the next
+// try time gives one info line of the stop. After the reset, the
+// permitted start gives one info line of the resume.
+func TestARestartDuringAStopLogsOneStopAndOneResume(t *testing.T) {
+	sc := newScene(t)
+	sc.addPullRequest(21, sc.remoteHead, implementerSlug, true)
+	reset := sceneNow.Add(2 * time.Hour)
+	sc.setQuota(t, 0.90, reset, 0.10, sceneNow.Add(time.Hour))
+	first := sc.service()
+	path := withState(t, first)
+	sc.pollAndWait(t, first)
+
+	// The restart is later than the 5 minutes of a new enough usage, so
+	// the polls wait for the next try time with no minimal run.
+	before := len(sc.logs.String())
+	sc.clock.Set(sceneNow.Add(5*time.Minute + time.Second))
+	again := sc.service()
+	again.State = state.Open(path, nil)
+	sc.pollAndWait(t, again)
+	sc.pollAndWait(t, again)
+	if n := sc.quotaRuns(t); n != 1 {
+		t.Fatalf("%d minimal runs across the restart, want 1", n)
+	}
+	if got := infoCauses(t, sc.logs.String()[before:], prefixStop); !slices.Equal(got, []string{"5h"}) {
+		t.Errorf("causes of the info stop lines after the restart = %q, want one 5h:\n%s", got, sc.logs.String()[before:])
+	}
+
+	sc.clock.Set(reset)
+	sc.setQuota(t, 0.05, reset.Add(5*time.Hour), 0.10, reset.Add(time.Hour))
+	sc.pollAndWait(t, again)
+	if n := sc.agentRuns(t); n != 1 {
+		t.Fatalf("%d agent runs after the reset, want 1", n)
+	}
+	if got := infoCauses(t, sc.logs.String()[before:], prefixResume); !slices.Equal(got, []string{"5h"}) {
+		t.Errorf("causes of the info resume lines after the restart = %q, want one 5h:\n%s", got, sc.logs.String()[before:])
+	}
+	assertNoUsageInInfoLines(t, sc.logs.String())
+}
+
+// The end of a run under the limits, after a stop, gives one info line of
+// the resume with its cause and no usage number.
+func TestTheEndOfARunUnderTheLimitsLogsOneResume(t *testing.T) {
+	sc := newScene(t)
+	reset := sceneNow.Add(2 * time.Hour)
+	sc.setQuota(t, 0.90, reset, 0.10, sceneNow.Add(time.Hour))
+	service := sc.service()
+	withState(t, service)
+	sc.pollAndWait(t, service)
+
+	sc.clock.Set(reset)
+	workflow.QuotaAfterRun(service, agent.QuotaUsage{
+		FiveHour: agent.QuotaWindow{Utilization: 0.05, ResetsAt: reset.Add(5 * time.Hour)},
+		Weekly:   agent.QuotaWindow{Utilization: 0.10, ResetsAt: reset.Add(time.Hour)},
+	})
+	lines := infoLinesWith(t, sc.logs.String(), prefixResume)
+	if len(lines) != 1 || lines[0]["cause"] != "5h" {
+		t.Errorf("info resume lines = %v, want one with the cause 5h:\n%s", lines, sc.logs.String())
+	}
+	assertNoUsageInInfoLines(t, sc.logs.String())
 }
