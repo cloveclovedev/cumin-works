@@ -41,7 +41,7 @@ skill `session-start` は、スクリプト `list-waiting.sh` を1回動かし�
 - 理由: Maintainerは、スマホで、形を1回だけ覚えればよい。skillごとに見出しが違うと、報告ごとに読み方を変えることになる。
 - 理由: `rules.md` と同じく、skillの本文だけで形が分かり、別のファイルを読む手順に頼らない。写しが `report.md` と同じことと、各skillが5つの部分の全てに何を書くかを持つことは、テスト (`plugin_test.go`) が確かめる。
 - 理由: 確かめた事実には出典を付け、推測は `Guess:` で始めて「Concerns」か「Recommendation」にだけ置く。Maintainerは、確かめ直すものと、そのまま使えるものを分けられる。
-- 理由: `acceptance-leftovers` は、確認のコメントに作業が残らない要求Issueも報告する。受け入れを待つ全ての要求Issueが、同じ形の報告を受ける。
+- 理由: `acceptance-leftovers` は、確認のコメントに残った作業 (`Fail` の行、満たさない制約、提案された直し、要求のあとに残る作業) がない要求Issueも報告する。受け入れを待つ全ての要求Issueが、同じ形の報告を受ける。
 - 採らなかった案: skillごとに自分の形を持つ。`merge-decision` の4つの見出し、`plan-review` の表、`decision-request` の3つの部分があり、Maintainerが形ごとに覚えることになった。
 - 採らなかった案: 報告の形を `rules.md` に入れる。判断を準備しないskill (`hand-over`、`host` など) にも、使わない形が入る。
 - 採らなかった案: GitHubに記録が残る操作の前の質問 (承認の決まった質問など) も、この形にする。質問は1つの操作の許しで、報告のあとに、元の形のまま聞く。

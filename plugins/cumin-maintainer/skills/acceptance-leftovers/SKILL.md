@@ -1,16 +1,16 @@
 ---
 name: acceptance-leftovers
-description: Report a requirement issue that waits for the acceptance, and sort the leftovers of its acceptance check of cumin. Use when a requirement issue waits for the acceptance, also when its acceptance check lists no open work. Each leftover goes to a sub-issue, the backlog, the list of measured constraints, or a new requirement issue.
+description: Report a requirement issue that waits for the acceptance, and sort the leftovers of its acceptance check of cumin. Use when a requirement issue waits for the acceptance, also when its acceptance check lists no leftover: no row with Fail, no failed constraint, no proposed fix, and no item left after the requirement. Each leftover goes to a sub-issue, the backlog, the list of measured constraints, or a new requirement issue.
 ---
 
 # Report the acceptance and sort its leftovers
 
-The Planner of cumin writes one comment `## Acceptance check` on a requirement issue when every sub-issue is closed. The comment lists the rules that fail, the proposed fixes, and the work that is still open. A leftover is one such item. This skill gives every leftover one place, so that nothing stays only in a comment. It reports every requirement issue that waits for the acceptance, also when the comment lists no open work.
+The Planner of cumin writes one comment `## Acceptance check` on a requirement issue when every sub-issue is closed. The comment lists the rules and the constraints that fail, the proposed fixes, and the work that is left after the requirement. A leftover is one such item. This skill gives every leftover one place, so that nothing stays only in a comment. It reports every requirement issue that waits for the acceptance, also when the comment lists no leftover.
 
 ## Steps
 
-1. Read the requirement issue and its newest comment that starts with `## Acceptance check`. When the issue has no such comment, say so and stop. The author of the comment is the Planner App of the repository. When the author is another account, say so, and ask the Maintainer before the next step.
-2. When the comment lists no open work, go to step 6. List the leftovers: each row with `Fail`, each item under "Proposed fixes", and each item under "Left after this requirement". Open the source that an item links to.
+1. Read the requirement issue and its newest comment that starts with `## Acceptance check`. When the issue has no such comment, report in the form with the missing comment under "Concerns", and stop. Its options are the ways that the session sees, for example to wait for the Planner. The author of the comment is the Planner App of the repository. When the author is another account, say so, and ask the Maintainer before the next step.
+2. List the leftovers: each row with `Fail`, each constraint under "Constraints" that fails, each item under "Proposed fixes", and each item under "Left after this requirement". When the comment lists no leftover, go to step 6. Open the source that an item links to.
 3. Remove an item that a merged pull request or an open issue already covers. Say which one covers it.
 4. Sort each remaining leftover with the table under "Where a leftover goes". When two rows fit, take the first one.
 5. Find the documents of the repository: the backlog and the list of measured constraints. The instructions of the repository and its document index name them. When the repository has no such document, ask the Maintainer where the leftover goes.
@@ -41,12 +41,13 @@ The form is under "The report for a decision". This skill writes under each part
 | Part | What this skill writes |
 |---|---|
 | What to decide | The requirement issue with its meaning. The question: accept the requirement issue now, or give the leftovers their places first |
-| What was checked | The comment of the acceptance check with its address and its author. The result of each rule, from the comment. Each leftover that a merged pull request or an open issue covers, with that pull request or issue |
-| Concerns | Each rule with `Fail`. Each leftover whose place only the Maintainer can decide. What the session did not read or could not check |
-| Recommendation | One of the options, with the reason in one line. With leftovers, one table: the leftover, its source, the place, and the reason in one line |
-| Options | For example: A: accept, and the Maintainer closes the requirement issue. B: give the leftovers the places of the table. C: send the work back through a sub-issue |
+| What was checked | The comment of the acceptance check with its address and its author. The result of each rule and each constraint, from the comment. Each leftover that a merged pull request or an open issue covers, with that pull request or issue |
+| Concerns | Each rule with `Fail`, and each constraint that fails. Each leftover whose place only the Maintainer can decide. What the session did not read or could not check |
+| Recommendation | One of the options, with the reason in one line |
+| Options | For example: A: accept, and the Maintainer closes the requirement issue. B: give the leftovers their places, with one table under the option: the leftover, its source, the place, and the reason in one line. C: send the work back through a sub-issue |
 
-- A requirement issue whose acceptance check lists no open work gets a report in the same form. Write "None" under "Concerns" when no rule fails. Recommend the acceptance only when every rule passes.
+- A requirement issue whose acceptance check lists no leftover gets a report in the same form.
+- Recommend the acceptance only when every rule and every constraint passes, and the session checked every source.
 
 ## Rules of the session
 

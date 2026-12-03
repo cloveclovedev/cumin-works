@@ -76,7 +76,7 @@ The form is under "The report for a decision". This skill writes under each part
 | What was checked | The request with its address, its form, and its author. Each fact that the session read for the five questions, with its source |
 | Concerns | What the session did not read or could not check. A stop that came back after an operational answer |
 | Recommendation | One of the options, with the reason in one line. For the kind of the Maintainer, where the decision belongs: the requirement issue, the stopped issue, or a document |
-| Options | The options of the request with their letters, each with its good and bad points. An option that the request lacks, marked as an option of the session. For a stop note: the action of its line `To continue:`, and the other ways that the session sees |
+| Options | The options of the request with their letters of the request, each with its good and bad points. An option that the request lacks gets the next free letter, marked as an option of the session. For a stop note: the action of its line `To continue:`, and the other ways that the session sees |
 
 ## The answer
 
@@ -84,7 +84,7 @@ The form of the answer comes from the section "Next step" of `templates/decision
 
 1. Do first what the request names before the work can start again, for example run a cancelled check again with `gh run rerun <run id> --failed`. Ask first.
 2. Write the comment in English, in a few lines:
-   - The first line holds the decision. For a decision request, name the option by its letter in the table under "Options" and by its words.
+   - The first line holds the decision. For a decision request, name an option of the request by its letter in the request and by its words. Name an option of the session by its words only.
    - The next line holds the reason in one sentence, with the fact that the session checked.
    - The last line says what cumin does next, by the name of its action: "request the implementation" for an implementation issue, and "request the split" for a requirement issue. The label leads to no other action.
 3. Write the comment with `gh issue comment <number> --body-file <file>` on the stopped issue. For a request on a pull request, the comment still goes to the stopped issue.

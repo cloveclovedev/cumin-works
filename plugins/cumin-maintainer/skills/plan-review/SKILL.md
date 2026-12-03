@@ -18,7 +18,7 @@ The Planner of cumin splits a requirement issue into sub-issues, and writes one 
 7. Check the rows of the requirement documents that the plan touches. The instructions of the repository and its document index name the requirement documents. For each sub-issue, open the documents under "Related documents" and "Where this fits", and find the rows on the behavior that the issue changes. Note an issue whose behavior differs from a row, and an issue that needs a new row or a changed row. Such a change is requirement content: the Maintainer decides it, and an Owner task or a pull request by hand carries it. Say "no requirement change is needed" only after this step read the rows.
 8. Report in the form under "The report for a decision", with the content under "The report".
 9. Correct the text of a sub-issue when a check found an error in it, as "A correction of a sub-issue" says.
-10. Add `cumin/status/ready` as "The label `cumin/status/ready`" says. End with the state: which sub-issues have the label now, and which points wait for the Maintainer.
+10. Add `cumin/status/ready` as "The label `cumin/status/ready`" says. End with the state: which sub-issues have the label now, and which lines under "Concerns" or findings in the table of the sub-issues wait for the Maintainer.
 
 ## The risk criteria
 
@@ -51,7 +51,7 @@ The form is under "The report for a decision". This skill writes under each part
 | Recommendation | One of the options, with the reason in one line. Name the sub-issues that can get the label now, and the ones that wait, with the reason |
 | Options | For example: A: add the label to the named sub-issues. B: correct the named sub-issues first. C: ask the Planner to change the plan, with each recommendation on the plan itself |
 
-The table of the sub-issues has one row for each sub-issue, in the order of the plan. Its sources are the sub-issues with their labels, the risk criteria, the time limit, and the rows that step 7 read.
+The table of the sub-issues has one row for each sub-issue, in the order of the plan. When the rows do not fit in the limit of 30 lines, show only the rows with a finding, and say how many sub-issues have no finding. Its sources are the sub-issues with their labels, the risk criteria, the time limit, and the rows that step 7 read.
 
 | Column | What it holds |
 |---|---|
@@ -75,7 +75,7 @@ The table of the sub-issues has one row for each sub-issue, in the order of the 
 
 ## The label `cumin/status/ready`
 
-- The session adds the label in one of two cases only: the Maintainer says so for the named issues after the report, or the Maintainer allowed it in this conversation for a plan that the session read. In the second case, the session adds the label only when the report holds no open point for that issue.
+- The session adds the label in one of two cases only: the Maintainer says so for the named issues after the report, or the Maintainer allowed it in this conversation for a plan that the session read. In the second case, the session adds the label only when the report holds no line under "Concerns" and no finding in the table of the sub-issues for that issue.
 - The label goes on a sub-issue, never on the requirement issue: there it asks the Planner to read the requirement again.
 - An Owner task gets no label from the session. The Maintainer does the task and closes the issue.
 - Add the label to one issue at a time, and say each issue with its meaning.
