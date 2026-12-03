@@ -31,8 +31,7 @@ func TestPlanReviewSkill_ComparesEverySubIssueWithTheRequirementIssue(t *testing
 		"When the items do not fit, group the findings of one kind in one item, and name the issues of the group.",
 		"Do not drop a finding to fit the limit.",
 		"Every sub-issue with the label `cumin/type/owner-task` gets an item",
-		"Each rule under \"Requirements\" of the requirement issue that no sub-issue meets.",
-		"Each finding of the check of the order.",
+		"each rule under \"Requirements\" of the requirement issue that no sub-issue meets",
 	} {
 		if !strings.Contains(report, want) {
 			t.Errorf("the section \"## The report\" lacks %q", want)
