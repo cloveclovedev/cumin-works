@@ -150,6 +150,49 @@ func (s *Service) quotaAllowsStart(ctx context.Context, log *slog.Logger, reques
 	return s.usageAllowsStart(ctx, log, slog.LevelInfo, request, target, number, s.keepUsage(log, read))
 }
 
+// readBeforeReset is "read before the reset" (CWK-LIMIT-010): in the
+// quota.ReadBeforeReset before the weekly reset of the stored usage, the
+// poll reads the usage once, with no agent to start and while the starts
+// wait for the next try time too. A read that succeeds is kept as every
+// other read (keepUsage), so the record of the week gets it. A read that
+// fails is logged only: it stops no start and sends no notification, and
+// cumin does not try again before this reset.
+func (s *Service) readBeforeReset(ctx context.Context) {
+	if s.Agents == nil {
+		return
+	}
+	stored, ok := s.State.Quota()
+	if !ok {
+		return
+	}
+	reset := quota.StoredUsage(stored).Weekly.ResetsAt
+	if !quota.ReadsBeforeReset(reset, stored.ReadAt, s.now()) {
+		return
+	}
+	s.quotaMu.Lock()
+	tried := s.readBeforeResetTried.Equal(reset)
+	s.readBeforeResetTried = reset
+	s.quotaMu.Unlock()
+	if tried {
+		return
+	}
+	log := s.logger()
+	read, err := s.Agents.ReadQuota(ctx, config.RolePlanner)
+	if err != nil {
+		var notRead *agent.QuotaNotRead
+		reason := err.Error()
+		var cliFields []any
+		if errors.As(err, &notRead) {
+			reason = notRead.Reason
+			cliFields = notRead.LogFields()
+		}
+		log.Info("the quota usage was not read before the weekly reset", append([]any{"reason", reason}, cliFields...)...)
+		return
+	}
+	log.Debug("the quota usage was read before the weekly reset", "weekly_reset", reset)
+	s.keepUsage(log, read)
+}
+
 // usageAllowsStart decides one start from a usage, stored or just read. At
 // a limit, cumin notifies once for each window, and the stop is logged at
 // level.

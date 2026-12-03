@@ -239,3 +239,26 @@ func Newer(a, b Window) Window {
 		return b
 	}
 }
+
+// ReadBeforeReset is the time before the weekly reset in which cumin reads
+// the usage once, also with no agent to start (CWK-LIMIT-010, read before
+// the reset). It is a fixed value, not a setting
+// (docs/ja/designs/usage-limits/index.md).
+const ReadBeforeReset = 10 * time.Minute
+
+// ReadsBeforeReset reports whether cumin reads the usage at now because
+// the weekly reset is near: now is in the ReadBeforeReset before
+// weeklyReset, and the stored usage was read at readAt, before that span.
+// A missing reset time reads nothing. As in Fresh, the times compare by
+// the wall clock.
+func ReadsBeforeReset(weeklyReset, readAt, now time.Time) bool {
+	weeklyReset, readAt, now = weeklyReset.Round(0), readAt.Round(0), now.Round(0)
+	if weeklyReset.IsZero() {
+		return false
+	}
+	start := weeklyReset.Add(-ReadBeforeReset)
+	if now.Before(start) || !now.Before(weeklyReset) {
+		return false
+	}
+	return readAt.Before(start)
+}

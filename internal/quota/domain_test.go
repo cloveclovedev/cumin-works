@@ -327,3 +327,31 @@ func TestFresh_AStoredUsageIsNewEnoughForFiveMinutes(t *testing.T) {
 		}
 	}
 }
+
+// CWK-LIMIT-010 (read before the reset): cumin reads the usage once in the
+// 10 minutes before the weekly reset, unless it already read in them.
+func TestReadsBeforeReset_OnceInTheTenMinutesBeforeTheWeeklyReset(t *testing.T) {
+	longAgo := weeklyReset.Add(-24 * time.Hour)
+	tests := []struct {
+		name   string
+		reset  time.Time
+		readAt time.Time
+		now    time.Time
+		want   bool
+	}{
+		{"5 minutes before the reset", weeklyReset, longAgo, weeklyReset.Add(-5 * time.Minute), true},
+		{"10 minutes before the reset", weeklyReset, longAgo, weeklyReset.Add(-10 * time.Minute), true},
+		{"11 minutes before the reset", weeklyReset, longAgo, weeklyReset.Add(-11 * time.Minute), false},
+		{"at the reset", weeklyReset, longAgo, weeklyReset, false},
+		{"after the reset", weeklyReset, longAgo, weeklyReset.Add(time.Minute), false},
+		{"read 3 minutes ago, inside the 10 minutes", weeklyReset, weeklyReset.Add(-8 * time.Minute), weeklyReset.Add(-5 * time.Minute), false},
+		{"read just before the 10 minutes", weeklyReset, weeklyReset.Add(-10*time.Minute - time.Second), weeklyReset.Add(-5 * time.Minute), true},
+		{"never read", weeklyReset, time.Time{}, weeklyReset.Add(-5 * time.Minute), true},
+		{"no reset time", time.Time{}, longAgo, weeklyReset.Add(-5 * time.Minute), false},
+	}
+	for _, tt := range tests {
+		if got := ReadsBeforeReset(tt.reset, tt.readAt, tt.now); got != tt.want {
+			t.Errorf("%s: ReadsBeforeReset = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}

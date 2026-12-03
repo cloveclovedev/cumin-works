@@ -189,6 +189,10 @@ type Service struct {
 	// quotaUnread says that the read of the usage failed in this poll
 	// (quota.go). quotaMu guards it.
 	quotaUnread bool
+	// readBeforeResetTried is the weekly reset time for which the poll
+	// already tried the read before the reset (quota.go). A failed read is
+	// not tried again before that reset. quotaMu guards it.
+	readBeforeResetTried time.Time
 	// quotaWaits holds the repositories where a start of an agent waits
 	// only for the quota (waiting.go). quotaMu guards it.
 	quotaWaits map[string]bool
