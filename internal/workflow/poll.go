@@ -84,6 +84,12 @@ func (s *Service) Poll(ctx context.Context) error {
 	// A failed read of the quota usage is kept for one poll only: this
 	// poll reads again.
 	s.forgetQuotaUnread()
+	// The read before the weekly reset comes before the repositories, so
+	// that it also happens with no agent to start. A stop request starts
+	// no new run.
+	if !finishing {
+		s.readBeforeReset(ctx)
+	}
 	for _, target := range s.Targets {
 		// The stop signal came while this poll was running. Start nothing
 		// more: the requests that are going on are the ones to wait for.

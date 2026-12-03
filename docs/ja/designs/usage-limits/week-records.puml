@@ -6,7 +6,7 @@ skinparam shadowing false
 skinparam defaultFontName sans-serif
 
 start
-:a read of the usage succeeds\n(before a start, or at the end of a run);
+:a read of the usage succeeds\n(before a start, at the end of a run,\nor once in the 10 minutes before the weekly reset);
 :store the usage in the state file;
 if (week record file read since cumin run started?) then (no)
   :read quota-weeks.json;\nmissing, broken, or another version:\nan empty list (broken: one warning);
