@@ -4,7 +4,7 @@ cuminと並んで働くMaintainerやOperatorのClaude Codeのセッションに�
 
 ## pluginとは何か
 
-![MaintainerのClaude Codeのセッションがpluginのskillを読み込み、skillが一般の道具を呼ぶ。skill session-startのスクリプトは、GitHubだけを読む。セッションは、引き継ぎのメモを読み書きする。skill watchのスクリプトは、モニターファイルを読む。道具は、GitHubか、モニターファイルを読む](maintainer-skills.svg)
+![MaintainerのClaude Codeのセッションがpluginのskillを読み込み、skillが一般の道具を呼ぶ。pluginのrules.mdは全てのskillに、report.mdは判断の4つのskillに、同じ文章で写される。skill session-startのスクリプトは、GitHubだけを読む。セッションは、引き継ぎのメモを読み書きする。skill watchのスクリプトは、モニターファイルを読む。道具は、GitHubか、モニターファイルを読む](maintainer-skills.svg)
 
 図の元ファイル: [maintainer-skills.puml](maintainer-skills.puml)
 
