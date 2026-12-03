@@ -19,7 +19,8 @@
 #   0    at least one new entry is printed
 #   2    a wrong argument, or the seen file cannot be written
 #   124  the time limit ended with no new entry: the message holds "time
-#        limit", and the number and the reason of the failed reads
+#        limit", the number and the reason of the failed reads, and "nothing
+#        is known" when no read was good
 #
 # The seen file holds the entries that wait and that the script reported,
 # one line each. After a good read, the script writes the entries of that
@@ -38,9 +39,11 @@
 # list-waiting.sh and standard tools: sh, awk, cat, cmp, cp, date, head,
 # mkdir, mktemp, mv, rm, sleep.
 #
-# Defaults: --timeout 1500, --interval 60. A read that takes longer than the
-# time that is left ends at the time limit (CUMIN_LIST_TIME_LIMIT of
-# list-waiting.sh).
+# Defaults: --timeout 1500, --interval 60. The first read has the whole time
+# limit of one read (CUMIN_LIST_TIME_LIMIT of list-waiting.sh, 120 seconds).
+# A later read has at most the time that is left, and no read starts when
+# less than one interval is left. A read that only this cut ends is no
+# failed read: GitHub did not fail.
 
 set -u
 
@@ -71,7 +74,7 @@ while [ $# -gt 0 ]; do
 	*) fail "unknown argument '$1'. $usage" ;;
 	esac
 done
-for pair in "--timeout=$timeout" "--interval=$interval"; do
+for pair in "--timeout=$timeout" "--interval=$interval" "CUMIN_LIST_TIME_LIMIT=$list_limit"; do
 	printf '%s\n' "${pair#*=}" | grep -Eq '^[1-9][0-9]*$' || fail "${pair%%=*} must be a number of seconds, got '${pair#*=}'"
 done
 
@@ -114,18 +117,20 @@ run_child() {
 
 # read_github writes one good read of GitHub to $work/read: the line
 # "repository TAB <owner>/<repo>", then one line for each waiting issue. It
-# fails, with the reason in $work/reason, when the read is not good.
+# fails, with the reason in $work/reason, when the read is not good. It
+# returns 3 when only the time limit of this script ended the read.
 read_github() {
 	limit=$list_limit
-	left=$((deadline - $(date +%s)))
-	[ "$left" -ge 1 ] || left=1
-	if printf '%s\n' "$limit" | grep -Eq '^[1-9][0-9]*$' && [ "$left" -lt "$limit" ]; then
-		limit=$left
+	if [ "$reads" -gt 1 ]; then
+		left=$((deadline - $(date +%s)))
+		[ "$left" -ge 1 ] || left=1
+		[ "$left" -ge "$limit" ] || limit=$left
 	fi
 	CUMIN_LIST_TIME_LIMIT=$limit
 	export CUMIN_LIST_TIME_LIMIT
 	run_child "$list" --no-tree >"$work/out" 2>"$work/err"
 	code=$?
+	[ "$code" -ne 124 ] || [ "$limit" -ge "$list_limit" ] || return 3
 	if [ "$code" -ne 0 ]; then
 		message=$(head -n 1 "$work/err")
 		echo "list-waiting.sh ended with $code: ${message#error: }" >"$work/reason"
@@ -170,11 +175,19 @@ read_github() {
 start=$(date +%s)
 deadline=$((start + timeout))
 reads=0
+good_reads=0
 failed_reads=0
 last_failed=
 while :; do
 	reads=$((reads + 1))
-	if read_github; then
+	read_github
+	result=$?
+	if [ "$result" -eq 3 ]; then
+		# Only the time limit of this script ended the read.
+		reads=$((reads - 1))
+		break
+	elif [ "$result" -eq 0 ]; then
+		good_reads=$((good_reads + 1))
 		IFS=$TAB read -r _ repo <"$work/read"
 		if [ -z "$seen" ]; then
 			state=${XDG_STATE_HOME:-}
@@ -210,15 +223,18 @@ while :; do
 	now=$(date +%s)
 	[ "$now" -lt "$deadline" ] || break
 	left=$((deadline - now))
-	[ "$left" -lt "$interval" ] || left=$interval
-	run_child sleep "$left"
+	if [ "$left" -le "$interval" ]; then
+		# The next read would start at the time limit and end at once.
+		run_child sleep "$left"
+		break
+	fi
+	run_child sleep "$interval"
 done
 
 message="the time limit of $timeout seconds ended with no new entry."
-if [ "$failed_reads" -eq "$reads" ]; then
-	message="$message Reads of GitHub that failed: $failed_reads of $reads (the last failure: $last_failed), so nothing is known about the issues that wait."
-elif [ "$failed_reads" -gt 0 ]; then
-	message="$message Reads of GitHub that failed: $failed_reads of $reads (the last failure: $last_failed)."
-fi
+[ "$failed_reads" -eq 0 ] || message="$message Reads of GitHub that failed: $failed_reads of $reads (the last failure: $last_failed)."
+# The first read has the whole time limit of one read, so a call with no
+# good read had at least one failed read.
+[ "$good_reads" -gt 0 ] || message="$message So nothing is known about the issues that wait."
 echo "$message" >&2
 exit 124

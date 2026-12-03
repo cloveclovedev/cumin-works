@@ -140,7 +140,9 @@ skill `session-start` は、次の4つを聞かずにしてよいかを、1回�
 - 失敗した読み取りは、飛ばす。`list-waiting.sh` が0以外で終わったときと、その出力が一覧の形ではないときである。「待つものがない」とは数えず、報告したIssueのファイルも変えない。
 - 読めたときは、報告したIssueのファイルを、そのときの待つIssueに書き換える。一覧から消えて、また現れたIssueは、新しいIssueとして報告する。
 - GitHubの読み取りは、`list-waiting.sh` が行う読み取りだけである。書くのは、報告したIssueのファイルだけである。
-- 1回の読み取りは、残りの時間で切る (`list-waiting.sh` の `CUMIN_LIST_TIME_LIMIT`)。
+- 最初の読み取りは、1回の読み取りの制限時間 (`list-waiting.sh` の `CUMIN_LIST_TIME_LIMIT`、120秒) を全部使う。そのあとの読み取りは、残りの時間で切る。残りが1回の間隔以下なら、読み取りを始めずに終わる。スクリプトの時間の上限だけが切った読み取りは、失敗した読み取りと数えない。GitHubは失敗していないからである。
+- `CUMIN_LIST_TIME_LIMIT` が秒数でなければ、始めに終了コード2で終わる。
+- 1回の読み取りは、`gh` を、3回と待つIssueの数だけ呼ぶ (リポジトリ、アカウント、Issueの一覧、待つIssueごとのイベント)。
 - 要るものは、`gh` と標準の道具 (`sh`、`awk`、`cat`、`cmp`、`cp`、`date`、`head`、`mkdir`、`mktemp`、`mv`、`rm`、`sleep`) だけである。
 - テスト (`plugins/cumin-maintainer/watch_test.go`) は、`list_waiting_test.go` と同じ偽の `gh` を `PATH` に置き、空のホームディレクトリでスクリプトを動かす。
 

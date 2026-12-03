@@ -29,6 +29,7 @@ The script prints one line for each new entry, with a tab between the fields: th
 - The default time limit is 1500 seconds. `--timeout <seconds>` changes it. Every wait has a limit, so a script that hangs shows.
 - At the exit code 124, the message names the reads of GitHub that failed, with the last reason. Tell the Maintainer, because the watch saw nothing during that time.
 - A message of the exit code 124 that names no failed read means that nothing new waits. Start again without a word to the Maintainer.
+- A read that only the time limit of the script ends is no failed read. The script starts no read when less than one interval is left.
 - The script skips a read that fails. Such a read reports nothing as new, and it keeps the seen file.
 - The seen file holds the entries that wait and that the script reported. An entry that leaves the list and comes back is new again. An issue whose kind changes is a new entry.
 - The script keeps one seen file for each repository, in `${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/`, and creates it. `--seen <path>` names another file.

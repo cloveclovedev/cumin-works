@@ -263,6 +263,34 @@ func TestWaitForWaiting_SkipsAReadOfGitHubThatFailsAndKeepsTheSeenFile(t *testin
 	}
 }
 
+func TestWaitForWaiting_CountsNoFailedReadWhenOnlyTheTimeLimitEndsARead(t *testing.T) {
+	t.Parallel()
+	w := newWatch(t)
+	if _, messages, code := w.run("--timeout", "10"); code != 0 {
+		t.Fatalf("the first call: exit code = %d\n%s", code, messages)
+	}
+
+	// One waiting issue and a gh that answers in half a second: one read
+	// makes four calls and takes about 2 seconds. The read at the start has
+	// the whole time limit of one read. The read after the first interval
+	// has less than one second, so only the time limit of the script ends
+	// it, and GitHub did not fail.
+	w.answer("issues", "page\n"+issue30)
+	w.answer("sleep", "0.5")
+	entries, messages, code := w.run("--timeout", "5", "--interval", "2")
+	if entries != "" || code != exitTimeLimit || !strings.Contains(messages, "time limit") {
+		t.Fatalf("exit code = %d, entries = %q, messages = %q, want %d, no entry, and \"time limit\"", code, entries, messages, exitTimeLimit)
+	}
+	for _, unwanted := range []string{"failed", "nothing is known"} {
+		if strings.Contains(messages, unwanted) {
+			t.Errorf("the message at the limit holds %q, though every read of GitHub that ended was good:\n%s", unwanted, messages)
+		}
+	}
+	if seen := readFile(w.seen()); seen != "decision\tsome-owner/some-repo\t30\n" {
+		t.Errorf("the seen file holds %q, want only issue 30 from the slow good read", seen)
+	}
+}
+
 func TestWaitForWaiting_WritesTheSeenFileOfTheArgument(t *testing.T) {
 	t.Parallel()
 	w := newWatch(t)
@@ -317,6 +345,19 @@ func TestWaitForWaiting_RefusesAWrongArgument(t *testing.T) {
 				t.Errorf("the script read GitHub or wrote the seen file after a wrong argument")
 			}
 		})
+	}
+
+	// A wrong time limit of one read shows at the start, not after the
+	// whole time limit of the script.
+	w := newWatch(t)
+	cmd, stdout, stderr := w.command("--timeout", "30")
+	cmd.Env = append(cmd.Env, "CUMIN_LIST_TIME_LIMIT=2m")
+	code := w.exitCode(cmd.Run())
+	if want := "CUMIN_LIST_TIME_LIMIT must be a number of seconds, got '2m'"; code != 2 || stdout.String() != "" || !strings.Contains(stderr.String(), want) {
+		t.Errorf("exit code = %d, entries = %q, messages = %q, want 2, no entry, and %q", code, stdout.String(), stderr.String(), want)
+	}
+	if readFile(filepath.Join(w.data, "calls")) != "" {
+		t.Errorf("the script read GitHub with a wrong CUMIN_LIST_TIME_LIMIT")
 	}
 }
 
