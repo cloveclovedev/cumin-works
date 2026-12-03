@@ -24,7 +24,8 @@ session --> skills : load at local scope
 rules .right.> skills : same text in every skill\n(plugin_test.go)
 session --> tools : call
 session --> github : gh, after the question
-session --> monitor : session-start: read\nwatch (its script): read
+session --> github : session-start (its script):\nread only
+session --> monitor : watch (its script): read
 session --> note : hand-over: write\nsession-start: read
 tools --> github : cumin status:\nread
 tools --> monitor : cumin status,\ncumin-health.sh:\nread

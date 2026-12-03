@@ -1,0 +1,31 @@
+@startuml maintainer-plugin-packages
+' cumin-works - the skill session-start lists the waiting decisions from GitHub only.
+' Document: index.md in this directory.
+' Render: run scripts/render-diagrams.sh at the root of the repository.
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+
+actor "Maintainer" as person
+cloud "GitHub" as github
+
+package "account of the Maintainer" {
+  rectangle "Claude Code session\nin the target repository" as session
+  rectangle "skill session-start" as skill
+  rectangle "list-waiting.sh" as script
+  file "hand-over.md" as note
+}
+
+package "account that runs cumin" {
+  rectangle "cumin run" as run
+  file "monitor.json" as monitor
+}
+
+person --> session : start, ask for the list
+session --> skill : load
+skill --> script : run once
+script -[#red,bold]-> github : read only:\nwaiting issues, events,\nparents, sub-issues, pull requests
+skill --> note : read
+run --> github : poll, change labels
+run --> monitor : write
+skill .[#gray].> monitor : not read
+@enduml
