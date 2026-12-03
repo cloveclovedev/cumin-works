@@ -32,7 +32,7 @@ The script prints one line for each new entry, with a tab between the fields: th
 - A message of the exit code 124 with neither of the two means that nothing new waits. Start again without a word to the Maintainer.
 - The script skips a read that fails. Such a read reports nothing as new, and it keeps the `--seen` file.
 - The `--seen` file holds the entries that wait and that the script reported. An entry that leaves the list and comes back is new again. An issue whose kind changes is a new entry.
-- The first call with a new `--seen` file prints every entry that waits. Do not remove the `--seen` file to see the list again: the skill `session-start` reads the whole list.
+- The first call with a new `--seen` file prints every entry that waits. Do not remove the `--seen` file to see the list again. To see the waiting decisions of your account in this repository again, use the skill `session-start`.
 
 ## The skill of each kind
 
@@ -67,7 +67,7 @@ These rules hold in every skill of this plugin. The session helps a Maintainer o
 
 ### Ask before an action that GitHub records or that changes the Host
 
-- Read without asking: issues, pull requests, files, and the output of `cumin status`.
+- Read without asking: issues, pull requests, files, and the output of the commands that this skill lists under "Read, without asking".
 - Ask before an action that GitHub records: a comment, a label, an issue, a pull request, a review, a merge, a push.
 - Ask before an action that changes the Host: the settings of cumin, its binary, its process.
 - The question names the action and its target, with the number of the issue or of the pull request.
