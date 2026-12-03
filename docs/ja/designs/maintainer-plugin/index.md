@@ -71,7 +71,7 @@ skill `watch` は、スクリプト `wait-for-waiting.sh` を裏で動かす。�
 
 赤い矢印が、比べることと、指示の下書きである。赤い箱が、下書きである。点線は、Maintainerが答えたあとにだけ起きることを示す。コメントとラベルは、セッションが自分のアカウントで行うので、そのアカウントが要求IssueのIssue Ownerであるときだけ、Plannerに届く。
 
-skill `plan-review` は、sub-issueごとに、満たす決まり、riskのラベル、blocked byを確かめる。報告の「What was checked」は、計画の進め方 (分け方、順番、主な設計の選択) を1、2文で書き、所見のあるsub-issueだけを、意味と所見と出典を付けて1つずつ挙げる。残りのsub-issueは、Plan for approvalのコメントへのリンクを付けた1行にする。「Concerns」は、挙げたsub-issueごとにMaintainerが決めることを1行で書き、どのsub-issueも満たさない決まりも挙げる。順番は、足りないblocked by、輪、要らないblocked byの3つを確かめる。計画そのものを変えたほうがよいときは、Plannerがする変更 (Issueやblocked byを足す) を、変更ごとに理由を付けた英語のコメントとして下書きする。下書きを先に見せ、コメントの前に聞き、要求Issueへの `cumin/status/ready` の前にもう一度聞く。Issueを消す、分ける、blocked byを消す変更は、Maintainerが手で行うものとして推奨に書く。報告の全体は、30行の制限を守る。
+skill `plan-review` は、sub-issueごとに、満たす決まり、riskのラベル、blocked byを確かめる。報告の「What was checked」は、計画の進め方 (分け方、順番、主な設計の選択) を1、2文で書き、所見のあるsub-issueだけを、意味と所見と出典を付けて1つずつ挙げる。Owner taskは、いつも挙げる。残りのsub-issueは、番号とPlan for approvalのコメントへのリンクを付けた1行にする。入りきらないときは、同じ種類の所見を1つにまとめ、所見を落とさない。「Concerns」は、挙げたsub-issueごとにMaintainerが決めることを1行で書き、どのsub-issueも満たさない決まりも挙げる。順番は、足りないblocked by、輪、要らないblocked byの3つを確かめる。計画そのものを変えたほうがよいときは、Plannerがする変更 (Issueやblocked byを足す) を、変更ごとに理由を付けた英語のコメントとして下書きする。下書きを先に見せ、コメントの前に聞き、要求Issueへの `cumin/status/ready` の前にもう一度聞く。Issueを消す、分ける、blocked byを消す変更は、Maintainerが手で行うものとして推奨に書く。報告の全体は、30行の制限を守る。
 
 - 理由: 計画を変えるのはPlannerである。セッションが計画を直すと、Plannerの次の計画とずれる。Plannerは要求Issueのコメントを読むので、下書きをコメントにすれば、Maintainerは書き直さずに渡せる。
 - 理由: 指示のコメントと `cumin/status/ready` は、GitHubに残る別々の操作である。1つの答えは1つの操作だけを許すという、セッションの決まりに合わせる。

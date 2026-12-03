@@ -62,19 +62,19 @@ The form is under "The report for a decision". This skill writes under each part
 |---|---|
 | What to decide | The requirement issue with its meaning. The question: which sub-issues get `cumin/status/ready` now |
 | What was checked | The parts under "What was checked" below, in their order |
-| Concerns | For each sub-issue under "What was checked", what the Maintainer decides, in one line. Each rule under "Requirements" of the requirement issue that no sub-issue meets. Each finding of the check of the order. Each assumption that contradicts a source, or that only the Maintainer can decide. Each correction of a sub-issue that the session proposes. The most important one first |
-| Recommendation | One of the options, with the reason in one line. Name the sub-issues that can get the label now, and the ones that wait, with the reason |
+| Concerns | For each item of a sub-issue under "What was checked", what the Maintainer decides, in one line. That line also covers the finding of the order and the correction of the same sub-issues. Then only what concerns no listed sub-issue: each rule under "Requirements" of the requirement issue that no sub-issue meets, and each assumption that contradicts a source, or that only the Maintainer can decide. The most important one first |
+| Recommendation | One of the options, with the reason in one line. Name the sub-issues that wait, with the reason. For the sub-issues that can get the label now, refer to the line for the rest under "What was checked" |
 | Options | For example: A: add the label to the named sub-issues. B: correct the named sub-issues first. C: send the draft of the instruction to the Planner, then ask the Planner to plan again. C excludes A and B: see "The instruction to the Planner" |
 
-The whole report keeps to the limit of 30 lines. The plan is already in the comment `## Plan for approval`, so the report links to that comment and does not copy the plan.
+The whole report keeps to the limit of 30 lines. The plan is already in the comment `## Plan for approval`, so the report links to that comment and does not copy the plan. When the items do not fit, group the findings of one kind in one item, and name the issues of the group. Do not drop a finding to fit the limit.
 
 ### What was checked
 
 Write these parts, in this order:
 
 1. The approach of the plan, in one or two sentences: how the work is split and ordered, and its main design choice. The source is the comment `## Plan for approval`. Write no list of issue numbers.
-2. Each sub-issue with a finding, one item each: the issue with its meaning, and the finding with its source. The kinds of finding are in the table below.
-3. One line for the rest: the number of sub-issues with no finding, with a link to the comment `## Plan for approval`.
+2. Each sub-issue with a finding, one item each: the issue with its meaning, and the finding with its source. Sub-issues that form one finding, such as a circle, share one item. The kinds of finding are in the table below.
+3. One line for the rest: the numbers of the sub-issues with no finding, with a link to the comment `## Plan for approval`.
 4. One line that names the checks of steps 2 to 8 that found nothing.
 
 | Kind of finding | What the item says | Source |
@@ -85,6 +85,8 @@ Write these parts, in this order:
 | Blocked by | The case of the check of the order, and the other issues | The "blocked by" of the sub-issues |
 | Time limit | The criterion that is too long, with the estimate and the limit | The time limit |
 | Requirement rows | The row that the issue touches, and the difference | The rows that step 8 read |
+
+Every sub-issue with the label `cumin/type/owner-task` gets an item, also an Owner task that the plan names under "Please check": the Maintainer must learn which issues wait for a task by hand.
 
 ## A correction of a sub-issue
 
