@@ -1,22 +1,23 @@
 # Maintainerのpluginの設計
 
-plugin `cumin-maintainer` のskill `session-start` が、判断を待つIssueをどこから読み、どの形で示すかを決める。判断の4つのskillが、判断のための報告をどの形で書くかも決める。pluginの入れ方と権限のルールは、[Maintainerのセッションにskillを入れる](../../guides/maintainer-skills.md) にある。
+plugin `cumin-maintainer` のskill `session-start` が、判断を待つIssueをどこから読み、どの形で示すかを決める。skill `watch` が、新しく待つIssueをどこから読むかも決める。判断の4つのskillが、判断のための報告をどの形で書くかも決める。pluginの入れ方と権限のルールは、[Maintainerのセッションにskillを入れる](../../guides/maintainer-skills.md) にある。
 
 ## 要件
 
 - [判断](../../requirements/decide/index.md)
   - `CWK-DECIDE-001` 判断を待つIssueをツリー形式で示す
+  - `CWK-DECIDE-002` 新しく判断を待つIssueを報告する
   - `CWK-DECIDE-003` 判断のための報告に書くこと
 
 ## 全体像
 
 [ソースコード全体構成](../../architecture/overview.md) の `plugins/cumin-maintainer` にあたる。cuminのバイナリには入らない。
 
-![skill session-startは、スクリプトlist-waiting.shを1回動かし、GitHubだけを読む。cuminを動かすアカウントのモニターファイルは読まない](maintainer-plugin-packages.svg)
+![skill session-startは、スクリプトlist-waiting.shを1回動かし、GitHubだけを読む。skill watchのスクリプトwait-for-waiting.shは、list-waiting.shを60秒ごとに動かし、報告したIssueのファイルを読み書きする。どちらも、cuminを動かすアカウントのモニターファイルは読まない](maintainer-plugin-packages.svg)
 
 図の元ファイル: [maintainer-plugin-packages.puml](maintainer-plugin-packages.puml)
 
-赤い矢印が、待つ決定の読み取りである。セッションは、Maintainerのアカウントで動く。灰色の点線は、読まないものを示す。
+赤い矢印が、待つ決定の読み取りと、`watch` がそれを間隔を空けて繰り返すところである。セッションは、Maintainerのアカウントで動く。灰色の点線は、読まないものを示す。
 
 ## 決めたこと
 
@@ -33,6 +34,19 @@ skill `session-start` は、スクリプト `list-waiting.sh` を1回動かし�
 - 採らなかった案: Hostが扱う全てのリポジトリを読む。Hostの設定を読むことになる。一覧は、今のリポジトリだけを読む。
 - 採らなかった案: セッションが `gh` のコマンドを1つずつ実行して木を作る。手順が長く、テストで確かめられない。
 - 細部: スクリプトの引数、出力、終了コードは、ガイドの「`session-start` のスクリプト」にある。
+
+### watchは、一覧のスクリプトを間隔を空けて動かす
+
+skill `watch` は、スクリプト `wait-for-waiting.sh` を裏で動かす。スクリプトは、60秒ごとに `list-waiting.sh --no-tree` を動かし、前に報告していない待つIssueだけを出して終わる。セッションは、新しいIssueごとに、種類ごとのskillで、判断のための報告の形で報告する。
+
+- 理由: Maintainerは、cuminを動かすアカウントとは別のアカウントで働くので、モニターファイルを読めない。モニターファイルは、全ての担当者の待つIssueも持つ。
+- 理由: `session-start` と同じスクリプトを使うと、一覧と見張りで、待つIssueの選び方が同じになる。読み取りは `list-waiting.sh` の読み取りだけで、GitHubに何も書かない。
+- 理由: 報告したIssueのファイルは、リポジトリごとに `${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/` に置く。Maintainerのアカウントのファイルで、cuminの状態のディレクトリと分ける。
+- 理由: 間隔は、cuminの定期確認の間隔の初期値 (`poll.interval`) と同じ60秒にする。それより短くしても、新しく待つIssueは早く現れない。1回の読み取りは、待つIssueごとにイベントを1回読むだけである。
+- 採らなかった案: モニターファイルを読み続け、読めないときだけGitHubを読む。Maintainerのアカウントでは、いつも読めない。
+- 採らなかった案: cuminの通知 (Discord) を受け取る。通知は、cuminを動かす側の設定で、セッションからは受け取れない。見張りは通知と別にする。
+- 採らなかった案: セッションが、チャットで `gh` の読み取りを繰り返す。手順が長く、テストで確かめられない。
+- 細部: スクリプトの引数、出力、終了コードは、ガイドの「`watch` のスクリプト」にある。
 
 ### 判断のための報告は1つのファイルに置き、4つのskillが写す
 

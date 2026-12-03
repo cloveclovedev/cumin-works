@@ -4,7 +4,7 @@ cuminと並んで働くMaintainerやOperatorのClaude Codeのセッションに�
 
 ## pluginとは何か
 
-![MaintainerのClaude Codeのセッションがpluginのskillを読み込み、skillが一般の道具を呼ぶ。pluginのrules.mdは全てのskillに、report.mdは判断の4つのskillに、同じ文章で写される。skill session-startのスクリプトは、GitHubだけを読む。セッションは、引き継ぎのメモを読み書きする。skill watchのスクリプトは、モニターファイルを読む。道具は、GitHubか、モニターファイルを読む](maintainer-skills.svg)
+![MaintainerのClaude Codeのセッションがpluginのskillを読み込み、skillが一般の道具を呼ぶ。pluginのrules.mdは全てのskillに、report.mdは判断の4つのskillに、同じ文章で写される。skill session-startとskill watchのスクリプトは、GitHubだけを読む。セッションは、引き継ぎのメモを読み書きする。道具は、GitHubか、モニターファイルを読む](maintainer-skills.svg)
 
 図の元ファイル: [maintainer-skills.puml](maintainer-skills.puml)
 
@@ -13,7 +13,7 @@ cuminと並んで働くMaintainerやOperatorのClaude Codeのセッションに�
 | セッション | 対象のリポジトリで起動したClaude Code | Maintainerと話し、skillの手順に従う |
 | plugin | cumin-worksのリポジトリの `plugins/cumin-maintainer/` | skillと、全てのskillが繰り返すセッションの決まり (`rules.md`) と、判断の4つのskillが繰り返す判断のための報告の形 (`report.md`) を持つ。skillは、自分のスクリプトを、自分のディレクトリに持てる |
 | 一般の道具 | `cumin status` と `scripts/` | Claude Codeなしでも端末から使える。skillは道具を呼ぶだけで、自分の手順を足さない。今ある道具は、Hostの設定とGitHubとモニターファイルを読み、最後の定期確認と失敗した道具の確認とcuminが持っている実行中のAgentも示す `cumin status` と、モニターファイルを読む `scripts/cumin-health.sh` と、バイナリを入れ替える `scripts/install.sh --after-current-runs` と、実機の場面 E2E-1 を実行する `scripts/live-scenario.sh` である ([Hostの一般の道具](host-tools.md)) |
-| モニターファイル | `~/.local/state/cumin/monitor.json` | `cumin run` が書く。cuminを動かすアカウントのファイルなので、skill `session-start` は読まない。`scripts/cumin-health.sh` は、最後の定期確認と実行中のAgentを、GitHubに問い合わせ直さずにこのファイルから読む。cuminのコードでは、`cumin status` だけが、表示のためにこのファイルを読む。待つIssueは、skill `watch` のスクリプトが、このファイルから読む (「`watch` のスクリプト」、[モニターファイルとメニューバーのアプリの設計](../designs/status-menu-bar.md)) |
+| モニターファイル | `~/.local/state/cumin/monitor.json` | `cumin run` が書く。cuminを動かすアカウントのファイルなので、skill `session-start` は読まない。`scripts/cumin-health.sh` は、最後の定期確認と実行中のAgentを、GitHubに問い合わせ直さずにこのファイルから読む。cuminのコードでは、`cumin status` だけが、表示のためにこのファイルを読む。skill `watch` も読まない ([モニターファイルとメニューバーのアプリの設計](../designs/status-menu-bar.md)) |
 | 引き継ぎのメモ | `~/.local/state/cumin/hand-over.md` | skill `hand-over` が、Maintainerに聞いてから書く。次のセッションのskill `session-start` が読む。Hostの手元のファイルで、cuminは読まず、どのリポジトリにも入れない |
 
 - cumin-worksのリポジトリが、そのままpluginのmarketplaceである。`.claude-plugin/marketplace.json` が、marketplaceの名前 `cumin-works` と、pluginの場所を相対パスで持つ。
@@ -56,7 +56,7 @@ cuminと並んで働くMaintainerやOperatorのClaude Codeのセッションに�
 | `session-start` | `/cumin-maintainer:session-start` | セッションの始めに、スクリプト `list-waiting.sh` で、自分が担当者である決定を待つIssueをGitHubから読み、要求Issue、sub-issue、Pull Requestの木で示す。それぞれに短い意味と状態を付け、待つIssueには待っている時間も付ける。引き継ぎのメモも読む。そのあと、聞かずにしてよいことを1回だけ聞く。頼まれたときも、同じ木を示す。そのときは、メモを読まず、質問もしない。cuminの健康、実行中のAgent、Hostのリポジトリは示さない |
 | `hand-over` | `/cumin-maintainer:hand-over` | セッションの終わりに、状態、開いている判断、Maintainerを待つもの、セッションが学んだことの4つの見出しで、引き継ぎのメモを書く |
 | `merge-decision` | `/cumin-maintainer:merge-decision` | mergeの判断を待つPull Requestを1つ確かめて、判断のための報告の形で報告する。スクリプト `check-pull-request.sh` が、先頭のコミットへの承認、必須のcheck、保護されたパスの変更を、GitHubから1回読んで確かめる。差分はテスト以外を全部読む。承認は、Pull Requestの番号を入れた決まった質問のあとか、セッションが許された範囲の中だけで、1つずつ行う |
-| `watch` | `/cumin-maintainer:watch` | Maintainerを待つIssueが新しく現れるのを待つ。スクリプト `wait-for-waiting.sh` を裏で動かし、モニターファイルの `waiting` に新しい項目が出たら、その項目だけを報告して、種類 (`kind`) ごとのskillを示す。GitHubは読まない |
+| `watch` | `/cumin-maintainer:watch` | 自分が担当者である決定を待つIssueが、新しく現れるのを待つ。スクリプト `wait-for-waiting.sh` を裏で動かす。スクリプトは、GitHubを間隔を空けて読み、新しく待つIssueが出たら、そのIssueだけを出して終わる。セッションは、新しいIssueごとに、種類ごとのskillで、判断のための報告の形で報告する。モニターファイルは読まない |
 | `host` | `/cumin-maintainer:host` | Hostの3つの一般の道具 (`scripts/cumin-health.sh`、`scripts/install.sh --after-current-runs`、`scripts/live-scenario.sh`) を呼ぶ。道具ごとに、いつ呼ぶか、コマンド、終了コードの読み方を持ち、自分の手順を足さない。道具のあるチェックアウトは、環境変数 `CUMIN_SOURCE_DIR` から読み、なければMaintainerに聞く。`install.sh --after-current-runs` と `live-scenario.sh` はHostを変えるので、呼ぶ前に聞く。テスト以外のコードを変えるmergeのあとは、次の承認の前にバイナリを入れ替える。mergeのあとは、Maintainerに聞いてから、チェックアウトを `git pull --ff-only` で合わせて、道具を呼ぶ |
 | `requirement-change` | `/cumin-maintainer:requirement-change` | Agentが書けない保護されたパスの文書 (要件の文書) を、Maintainerと手で変える。内容は、ファイルを変える前に会話の中でMaintainerが決める。1つの話題を1つのPull Requestにし、既定のブランチからブランチを作る。複数のファイルの置き換えは、新しい文章を全て計算してから書き込む。差分の大きさ (`git diff --stat`) を、Pull Requestを開く前とmergeの前に確かめ、空になったファイルや予定にないファイルがあれば止まる。図は、リポジトリが文書に書いた道具で書き出す。mergeは、Maintainerの言葉があるときか、セッションが許された範囲の中だけで行う |
 
@@ -122,28 +122,27 @@ skill `session-start` は、次の4つを聞かずにしてよいかを、1回�
 
 ### `watch` のスクリプト
 
-`plugins/cumin-maintainer/skills/watch/wait-for-waiting.sh --seen <path>` は、セッションのためのスクリプトである。人には、メニューバーのアプリがある ([メニューバーのアプリを作って起動する](status-menu-bar.md))。モニターファイルを間隔を空けて読み、前に報告していない `waiting` の項目が出たら、新しい項目だけを1行ずつ (種類、リポジトリ、Issueの番号、題名、URL。タブ区切り) 標準出力に出して終わる。
+`plugins/cumin-maintainer/skills/watch/wait-for-waiting.sh [--seen <path>] [--timeout <seconds>] [--interval <seconds>]` は、セッションのためのスクリプトである。間隔を空けて、skill `session-start` の `list-waiting.sh --no-tree` を動かし、今のディレクトリのリポジトリで自分が担当者である決定を待つIssueを、GitHubから読む。前に報告していないIssueが出たら、新しいIssueだけを1行ずつ (種類、リポジトリ、Issueの番号、題名、URL。タブ区切り) 標準出力に出して終わる (`CWK-DECIDE-002` (新しく待つIssueを報告する))。モニターファイルは読まない。Maintainerは、cuminを動かすアカウントとは別のアカウントで働くからである。
 
 | 終了コード | 意味 |
 |---|---|
-| 0 | 新しい項目を1つ以上出した |
-| 2 | 引数が違う。または、`--seen` のファイルに書けない |
-| 124 | 時間の上限まで、新しい項目がなかった。標準エラー出力の文が「time limit」を含む。最後の読み取りが失敗していれば、その理由を言う。`last_poll.at` が古ければ、その時刻と古さを言う |
+| 0 | 新しいIssueを1つ以上出した |
+| 2 | 引数が違う。または、報告したIssueのファイルに書けない |
+| 124 | 時間の上限まで、新しいIssueがなかった。標準エラー出力の文が「time limit」を含む。失敗した読み取りがあれば、その数と最後の理由を言う |
 
 | 引数 | 初期値 | 意味 |
 |---|---|---|
-| `--seen <path>` | なし (必須) | 報告した項目を持つファイル。skillは `~/.local/state/cumin/watch-seen` を渡す |
+| `--seen <path>` | `${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen-<owner>-<repository>` | 報告したIssueを持つファイル。初期値のファイルは、リポジトリごとにあり、スクリプトが作る |
 | `--timeout <seconds>` | 1500 | 時間の上限 |
-| `--interval <seconds>` | 10 | 読む間隔 |
-| `--stale <seconds>` | 180 | `last_poll.at` を古いとする上限。メニューバーのアプリの初期値と同じである |
-| `--file <path>` | `~/.local/state/cumin/monitor.json` | モニターファイル |
+| `--interval <seconds>` | 60 | GitHubを読む間隔 |
 
-- 項目は、メニューバーのアプリと同じく、`repository`、`issue`、`kind` の組で見分ける。
-- 失敗した読み取りは、飛ばす。ファイルがない、空である、JSONではない、`version` が1ではない、`waiting` の配列がない、のどれでも同じである。「待つものがない」とは数えず、`--seen` のファイルも変えない。
-- 読めたときは、`--seen` のファイルを、そのときの `waiting` の項目に書き換える。`waiting` から消えて、また現れた項目は、新しい項目として報告する。
-- GitHubもネットワークも読まず、モニターファイルを変えない。書くのは、`--seen` のファイルだけである。
-- 要るものは、macOSの標準の道具 (`sh`、`perl` とその標準のモジュール `JSON::PP` と `Time::Local`、`awk`、`cmp`、`date`、`mktemp`、`mv`、`sleep`) だけである。`jq` は、古いmacOSにないので使わない。
-- テスト (`plugins/cumin-maintainer/watch_test.go`) は、Goの受け入れテストのgolden file (`internal/workflow/testdata/monitor-file.json`) でスクリプトを動かす。
+- Issueは、種類、リポジトリ、Issueの番号の組で見分ける。種類が変わったIssueは、新しいIssueである。
+- 失敗した読み取りは、飛ばす。`list-waiting.sh` が0以外で終わったときと、その出力が一覧の形ではないときである。「待つものがない」とは数えず、報告したIssueのファイルも変えない。
+- 読めたときは、報告したIssueのファイルを、そのときの待つIssueに書き換える。一覧から消えて、また現れたIssueは、新しいIssueとして報告する。
+- GitHubの読み取りは、`list-waiting.sh` が行う読み取りだけである。書くのは、報告したIssueのファイルだけである。
+- 1回の読み取りは、残りの時間で切る (`list-waiting.sh` の `CUMIN_LIST_TIME_LIMIT`)。
+- 要るものは、`gh` と標準の道具 (`sh`、`awk`、`cat`、`cmp`、`cp`、`date`、`head`、`mkdir`、`mktemp`、`mv`、`rm`、`sleep`) だけである。
+- テスト (`plugins/cumin-maintainer/watch_test.go`) は、`list_waiting_test.go` と同じ偽の `gh` を `PATH` に置き、空のホームディレクトリでスクリプトを動かす。
 
 ## インストールする
 
@@ -198,7 +197,7 @@ skillは、セッションの中で `/cumin-maintainer:<skill>` と打って呼�
 | skill | いつ使う | 先に聞くこと | しないこと |
 |---|---|---|---|
 | `session-start` | セッションの始め。ほかのskillより先。待つ決定の一覧を、もう一度見たいとき | 聞かずにしてよいこと (4つの項目) を1回。一覧だけを頼まれたときは聞かない | cuminの起動、停止、再起動。GitHubへの書き込み。許しをファイルに残すこと。モニターファイルと `cumin status` を読むこと |
-| `watch` | Maintainerを待つIssueが現れるのを待つとき | なし。スクリプトを1つ、裏で動かす | GitHubの読み取り。モニターファイルの変更。待つ項目への対応 (種類ごとのskillを示すだけ) |
+| `watch` | 自分を待つIssueが新しく現れるのを待つとき | なし。スクリプトを1つ、裏で動かす | スクリプトの外でのGitHubの読み取り。モニターファイルを読むこと。GitHubへの書き込み (報告のあとは、種類ごとのskillが聞く) |
 | `plan-review` | 要求Issueが計画のレビューを待つとき | sub-issueの本文の修正、`cumin/status/ready`、riskのラベルの付け替え | 計画そのものの変更 (Issueを足す、消す、分け直す、順序を変える)。要求Issueの本文とPlannerのコメントの変更 |
 | `merge-decision` | Pull Requestがmergeの判断を待つとき | 承認 (番号を入れた決まった質問)、変更の依頼、checkのやり直し | `risk/high` の承認。2つ以上のまとめての承認。merge |
 | `decision-request` | Issueが判断の依頼で止まったとき | 止まったIssueへの答えのコメント、`cumin/status/ready`、checkのやり直し | 要件、方針、範囲を変える質問への答え。その質問は、推奨を付けてMaintainerに渡す |
@@ -220,7 +219,7 @@ skillは、セッションの中で `/cumin-maintainer:<skill>` と打って呼�
 | 4 | テスト以外のコードを変えるmergeのあとは、次の承認の前に、バイナリを入れ替える。動いているかは、いつでも確かめられる | `host` |
 | 5 | セッションの終わりに、引き継ぎのメモを書く。次のセッションが、1で読む | `hand-over` |
 
-`watch` が報告する種類は、モニターファイルの `waiting` の `kind` である ([モニターファイルとメニューバーのアプリの設計](../designs/status-menu-bar.md))。
+`watch` が報告する種類は、`list-waiting.sh` が状態のラベルから決める種類である (「`session-start` のスクリプト」)。新しく待つIssueごとに、下の表のskillが、判断のための報告の形で報告する。
 
 | 種類 (`kind`) | 待っているもの | skill |
 |---|---|---|
@@ -242,7 +241,7 @@ Claude Codeは、shellのコマンドとファイルの書き込みの前に、�
 
 | ルール | 記録・変更 | 使うskill |
 |---|---|---|
-| `Bash(cumin status)` | - | `hand-over`、`watch`、`decision-request`、`acceptance-leftovers` |
+| `Bash(cumin status)` | - | `hand-over`、`decision-request`、`acceptance-leftovers` |
 | `Bash(date -u)` | - | `session-start`、`hand-over` |
 | `Bash(cat ~/.local/state/cumin/hand-over.md)` | - | `session-start`、`hand-over` |
 | `Bash(test -d ~/.local/state/cumin)` | - | `hand-over` |
