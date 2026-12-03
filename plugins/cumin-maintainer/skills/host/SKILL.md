@@ -68,7 +68,7 @@ These rules hold in every skill of this plugin. The session helps a Maintainer o
 
 ### Ask before an action that GitHub records or that changes the Host
 
-- Read without asking: issues, pull requests, files, and the output of the commands that a skill lists under "Read, without asking".
+- Read without asking: issues, pull requests, files, and the output of the commands that this skill lists under "Read, without asking".
 - Ask before an action that GitHub records: a comment, a label, an issue, a pull request, a review, a merge, a push.
 - Ask before an action that changes the Host: the settings of cumin, its binary, its process.
 - The question names the action and its target, with the number of the issue or of the pull request.

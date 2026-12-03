@@ -49,10 +49,10 @@ func TestSessionStartSkill_ShowsTheTreeAtTheStartAndOnRequest(t *testing.T) {
 	for _, want := range []string{
 		"1. Run `${CLAUDE_SKILL_DIR}/list-waiting.sh` once",
 		"Show the tree at the start, and again each time that the Maintainer asks for the list.",
-		"On request, run the script and show the tree only: skip the hand-over note and the question at the start.",
+		"On request, run the script and `date -u`, and show the tree only: skip the hand-over note and the question at the start.",
 		"| A short meaning |",
 		"| The state |",
-		"| The waiting time | The time now minus `waiting since`.",
+		"| The waiting time | Only for an entry with `<- waits: <kind>`: the time now minus its `waiting since`",
 		"Empty output never means \"nothing waits\".",
 	} {
 		if !strings.Contains(text, want) {
