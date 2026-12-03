@@ -17,8 +17,8 @@ The Planner of cumin splits a requirement issue into sub-issues, and writes one 
 6. Check the order of the sub-issues, as "The check of the order" says.
 7. Check each acceptance criterion against the time limit of an agent run. Read the limit as "The time limit" below says. For each criterion and each command under "How to verify", estimate how long the check takes: a repeated test run, a wait, a live run. Note a criterion whose check does not fit in one run together with the work itself. Note also a criterion that no command of an agent run can check. When no estimate is possible, say so; do not guess.
 8. Check the rows of the requirement documents that the plan touches. The instructions of the repository and its document index name the requirement documents. For each sub-issue, open the documents under "Related documents" and "Where this fits", and find the rows on the behavior that the issue changes. Note an issue whose behavior differs from a row, and an issue that needs a new row or a changed row. Such a change is requirement content: the Maintainer decides it, and an Owner task or a pull request by hand carries it. Say "no requirement change is needed" only after this step read the rows.
-9. Report in the form under "The report for a decision", with the content under "The report".
-10. Draft the instruction to the Planner when a check found that the plan itself should change, as "The instruction to the Planner" says.
+9. Draft the instruction to the Planner when a check found that the plan itself should change, as "The instruction to the Planner" says.
+10. Report in the form under "The report for a decision", with the content under "The report".
 11. Correct the text of a sub-issue when a check found an error in it, as "A correction of a sub-issue" says.
 12. Add `cumin/status/ready` as "The label `cumin/status/ready`" says. End with the state: which sub-issues have the label now, and which lines under "Concerns" or findings in the table of the sub-issues wait for the Maintainer.
 
@@ -64,9 +64,9 @@ The form is under "The report for a decision". This skill writes under each part
 | What was checked | The table of the sub-issues below. Then one line for each check of steps 2 to 8: the name of the check, its finding or "no finding", and its source |
 | Concerns | Each rule under "Requirements" of the requirement issue that no sub-issue meets. Each finding of the check of the order. Each assumption that contradicts a source, or that only the Maintainer can decide. Each correction of a sub-issue that the session proposes. The most important one first |
 | Recommendation | One of the options, with the reason in one line. Name the sub-issues that can get the label now, and the ones that wait, with the reason |
-| Options | For example: A: add the label to the named sub-issues. B: correct the named sub-issues first. C: send the draft of the instruction to the Planner, then ask the Planner to plan again |
+| Options | For example: A: add the label to the named sub-issues. B: correct the named sub-issues first. C: send the draft of the instruction to the Planner, then ask the Planner to plan again. C excludes A and B: see "The instruction to the Planner" |
 
-The table of the sub-issues has one row for each sub-issue, in the order of the plan. Every sub-issue has a row, also a sub-issue with no finding: the Maintainer compares the whole plan with the requirement issue. Keep each cell short, so that the report fits in the limit of 30 lines. Its sources are the sub-issues with their labels and their "blocked by", the risk criteria, the time limit, and the rows that step 8 read.
+The table of the sub-issues has one row for each sub-issue, in the order of the plan. Every sub-issue has a row, also a sub-issue with no finding: the Maintainer compares the whole plan with the requirement issue. The table of the sub-issues does not count for the limit of 30 lines of the report; the other lines keep to the limit. Keep each cell short. Its sources are the sub-issues with their labels and their "blocked by", the risk criteria, the time limit, and the rows that step 8 read.
 
 | Column | What it holds |
 |---|---|
@@ -81,7 +81,7 @@ The table of the sub-issues has one row for each sub-issue, in the order of the 
 ## A correction of a sub-issue
 
 - A correction changes the text of one sub-issue so that the text says what the plan means: an acceptance criterion that can be true or false, a command under "How to verify", a pointer, a link, a criterion that is too long for one run.
-- A new issue, a removed issue, a different split, or a changed order is a change of the plan itself. The session does not make it. The session drafts the instruction to the Planner, as "The instruction to the Planner" says.
+- A new issue, a removed issue, a different split, or a changed order is a change of the plan itself. The session does not make it. "The instruction to the Planner" says which change goes to the Planner and which one the Maintainer makes by hand.
 - A correction that changes what the requirement asks for is requirement content. The session proposes it and waits for the answer.
 - Show the change first: save the body of the issue to a file, write the new body to a second file, and show the difference of the two files. Then ask, as the rules of the session say. Change the issue only after the answer.
 - Write the new body from the saved body. When the saved body is empty, stop: the read failed.
@@ -91,14 +91,23 @@ The table of the sub-issues has one row for each sub-issue, in the order of the 
 
 ## The instruction to the Planner
 
-- The session drafts the instruction when a check found that the plan itself should change: a rule that no sub-issue meets, a finding of the check of the order, or an issue to add, remove, or split.
+- The session drafts the instruction when a check found that the plan itself should change. The draft holds only the changes that the Planner carries out:
+
+| Change | Who makes it |
+|---|---|
+| A new issue, for example for a rule that no sub-issue meets | The Planner, through the draft |
+| A new "blocked by", for a missing "blocked by" | The Planner, through the draft |
+| A removed issue, a split of an issue, or a removed "blocked by" (an unneeded one, or one that breaks a circle) | The Maintainer, by hand. On a new run, the Planner keeps the existing sub-issues and creates only the missing ones (`roles/planner.md`, "When you run again") |
+
+- Name each change by hand under "Recommendation", with the issues and the reason. The session does not make it.
 - The draft is an English comment for the requirement issue. It follows the writing rules of the repository for text on GitHub.
 - The draft starts with one line that asks the Planner to change the plan. Then it has one list item for each change: the change, with the issue number and its meaning, and the reason in one line with its source. The source is a rule of the requirement issue, a sub-issue, or a row of the criteria.
 - The draft names only changes of the plan. A correction of the text of a sub-issue goes through "A correction of a sub-issue".
 - Write the draft to a temporary file outside the repository. Show the draft after the report, before any question.
 - Ask before the comment, as the rules of the session say: `gh issue comment <number> --body-file <file>` on the requirement issue. After the comment, read the issue again with `gh issue view <number> --comments`, and say the address of the comment.
-- The Planner reads only the comments of the Issue Owner of the requirement issue (`roles/planner.md`, "What you read"). When the account of the session is not the Issue Owner, say so before the question: the Planner does not take the comment as an answer.
+- The Planner reads only the comments of the Issue Owner of the requirement issue (`roles/planner.md`, "What you read"). When the account of the session is not the Issue Owner, offer neither the comment nor the label. Show the draft, and say that the Issue Owner posts it.
 - After the comment, ask again before `gh issue edit <number> --add-label cumin/status/ready` on the requirement issue. This label asks the Planner to plan again. It is a second action, and the answer for the comment does not cover it.
+- Option C excludes the corrections and the labels of the sub-issues. After the Maintainer chooses C, the session corrects no sub-issue and adds no label to a sub-issue: a label on a sub-issue moves the requirement issue to `cumin/status/implementing` while the Planner plans again. The label on the requirement issue is the last action of the session.
 
 ## The label `cumin/status/ready`
 

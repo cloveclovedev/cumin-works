@@ -19,6 +19,7 @@ func TestPlanReviewSkill_ComparesEverySubIssueWithTheRequirementIssue(t *testing
 	for _, want := range []string{
 		"The table of the sub-issues has one row for each sub-issue",
 		"Every sub-issue has a row, also a sub-issue with no finding",
+		"The table of the sub-issues does not count for the limit of 30 lines of the report",
 		"| Rules | The rules of the requirement that the issue covers, or the gap |",
 		"| Risk | The label, and \"fits\" or the row of the criteria that asks for another label |",
 		"| Blocked by | The issues that block it, or \"None\".",
@@ -76,14 +77,19 @@ func TestPlanReviewSkill_ShowsTheDraftOfTheInstructionAndAsksTwice(t *testing.T)
 		"`gh issue comment <number> --body-file <file>` on the requirement issue",
 		"ask again before `gh issue edit <number> --add-label cumin/status/ready` on the requirement issue",
 		"the answer for the comment does not cover it",
+		"When the account of the session is not the Issue Owner, offer neither the comment nor the label.",
+		"Option C excludes the corrections and the labels of the sub-issues.",
+		"| A removed issue, a split of an issue, or a removed \"blocked by\" (an unneeded one, or one that breaks a circle) | The Maintainer, by hand.",
 		"`roles/planner.md`, \"What you read\"",
 	} {
 		if !strings.Contains(draft, want) {
 			t.Errorf("the section \"## The instruction to the Planner\" lacks %q", want)
 		}
 	}
-	if !strings.Contains(text, "Draft the instruction to the Planner when a check found that the plan itself should change") {
-		t.Error("no step drafts the instruction to the Planner")
+	drafts := strings.Index(text, "Draft the instruction to the Planner when a check found that the plan itself should change")
+	reports := strings.Index(text, "Report in the form under \"The report for a decision\"")
+	if drafts < 0 || reports < 0 || drafts > reports {
+		t.Error("no step drafts the instruction to the Planner before the step of the report")
 	}
 
 	// The comment stands only under the commands that GitHub records.

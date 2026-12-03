@@ -5,12 +5,12 @@
 skinparam shadowing false
 skinparam defaultFontName sans-serif
 
-actor "Maintainer\n(Issue Owner)" as person
+actor "Maintainer" as person
 rectangle "requirement issue\nrules under Requirements" as requirement
 rectangle "sub-issues\nacceptance criteria, risk/*, blocked by" as subs
 rectangle "Planner" as planner
 
-package "Claude Code session of the Maintainer" {
+package "Claude Code session of the Issue Owner" {
   rectangle "skill plan-review" as skill
   rectangle "report: one row for each sub-issue\nrules met, risk, blocked by" as report
   rectangle "draft: instruction to the Planner\none item for each change, with its reason" as draft #FFE0E0
@@ -22,6 +22,6 @@ skill -[#red,bold]-> report : compare: rules met, gaps,\nrisk labels, order
 skill -[#red,bold]-> draft : when the plan should change
 report --> person : show
 draft --> person : show, ask before the comment
-person ..> requirement : comment, then ask again:\ncumin/status/ready
+skill ..> requirement : after the answer: comment,\nthen ask again: cumin/status/ready
 requirement ..> planner : plan again
 @enduml

@@ -69,15 +69,20 @@ skill `watch` は、スクリプト `wait-for-waiting.sh` を裏で動かす。�
 
 図の元ファイル: [plan-review-compare.puml](plan-review-compare.puml)
 
-赤い矢印が、比べることと、指示の下書きである。赤い箱が、下書きである。点線は、Maintainerが答えたあとにだけ起きることを示す。
+赤い矢印が、比べることと、指示の下書きである。赤い箱が、下書きである。点線は、Maintainerが答えたあとにだけ起きることを示す。コメントとラベルは、セッションが自分のアカウントで行うので、そのアカウントが要求IssueのIssue Ownerであるときだけ、Plannerに届く。
 
-skill `plan-review` の報告の表は、sub-issueごとに1行を持ち、満たす決まり、riskのラベル、blocked byを並べる。どのsub-issueも満たさない決まりは、「Concerns」に挙げる。順番は、足りないblocked by、輪、要らないblocked byの3つを確かめる。計画そのものを変えたほうがよいときは、変更ごとに理由を付けた英語のコメントを下書きする。下書きを先に見せ、コメントの前に聞き、要求Issueへの `cumin/status/ready` の前にもう一度聞く。
+skill `plan-review` の報告の表は、sub-issueごとに1行を持ち、満たす決まり、riskのラベル、blocked byを並べる。どのsub-issueも満たさない決まりは、「Concerns」に挙げる。順番は、足りないblocked by、輪、要らないblocked byの3つを確かめる。計画そのものを変えたほうがよいときは、Plannerがする変更 (Issueやblocked byを足す) を、変更ごとに理由を付けた英語のコメントとして下書きする。下書きを先に見せ、コメントの前に聞き、要求Issueへの `cumin/status/ready` の前にもう一度聞く。Issueを消す、分ける、blocked byを消す変更は、Maintainerが手で行うものとして推奨に書く。報告の表は、30行の制限に数えない。
 
 - 理由: 計画を変えるのはPlannerである。セッションが計画を直すと、Plannerの次の計画とずれる。Plannerは要求Issueのコメントを読むので、下書きをコメントにすれば、Maintainerは書き直さずに渡せる。
 - 理由: 指示のコメントと `cumin/status/ready` は、GitHubに残る別々の操作である。1つの答えは1つの操作だけを許すという、セッションの決まりに合わせる。
 - 理由: 表に全てのsub-issueを並べると、Maintainerは、所見のないsub-issueも含めて、計画の全体を要求Issueと比べられる。
+- 理由: Plannerは、やり直しでも、あるsub-issueを残し、足りないものだけを作る (`roles/planner.md`)。消す、分ける変更をPlannerに頼んでも、計画は変わらない。
+- 理由: Plannerは、Issue Ownerのコメントだけを答えとして読む。セッションのアカウントがIssue Ownerでないときは、コメントもラベルも聞かず、下書きを見せるだけにする。
+- 理由: Plannerに頼むと決めたら、sub-issueの修正とラベルはしない。sub-issueのラベルは要求Issueを `cumin/status/implementing` に進め、Plannerのやり直しとぶつかる。
+- 理由: 表を30行に数えると、12件ほどのsub-issueで、全ての行を並べる決まりと30行の決まりがぶつかる。
 - 理由: 順番は、cuminがsub-issueを始める時を決める。足りないblocked byは先に始まる作業を、輪は始まらない作業を、要らないblocked byは無駄な待ちを生む。
 - 採らなかった案: 所見のある行だけを表に出す。比べた範囲が報告から読めない。
+- 採らなかった案: 要求Issueには `cumin/status/ready` を付けない。Plannerに計画をやり直させる道がなくなる。
 - 採らなかった案: セッションが、blocked byやsub-issueを自分で直す。計画の変更はPlannerが行い、Maintainerが確認する。
 - 採らなかった案: 推奨だけを示し、指示の文章はMaintainerが書く。スマホで英語の指示を書くのは重い。
 - 細部: 手順、表の列、下書きの形は、skill `plan-review` の本文にある。
