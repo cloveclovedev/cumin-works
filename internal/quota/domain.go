@@ -205,7 +205,7 @@ func weeklyNextTry(w Window, settings config.WeeklyQuota) time.Time {
 
 // FreshFor is how long a stored usage is new enough to decide a start
 // without a minimal run. It is a fixed value, not a setting
-// (docs/ja/designs/usage-limits/index.md, the topic on the fresh usage).
+// (docs/ja/designs/usage-limits/start-check.md).
 const FreshFor = 5 * time.Minute
 
 // Fresh reports whether a usage that cumin read at readAt is new enough at

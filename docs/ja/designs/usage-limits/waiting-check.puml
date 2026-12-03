@@ -1,6 +1,6 @@
 @startuml waiting-check
 ' cumin works - the waiting check after a poll (tell that cumin waits).
-' Document: notifications.md, the topic on the notification that cumin waits.
+' Document: notifications.md.
 ' Render: run scripts/render-diagrams.sh at the root of the repository.
 skinparam shadowing false
 skinparam defaultFontName sans-serif

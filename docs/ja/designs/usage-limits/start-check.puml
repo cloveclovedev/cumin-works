@@ -1,6 +1,6 @@
 @startuml start-check
 ' cumin works - the usage limit check before every start of an agent and after a run.
-' Document: index.md, the topic on the check before a start.
+' Documents: index.md and start-check.md.
 ' Render: run scripts/render-diagrams.sh at the root of the repository.
 skinparam shadowing false
 skinparam defaultFontName sans-serif

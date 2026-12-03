@@ -15,7 +15,7 @@
 | 項目 | 決まり | 理由 |
 |---|---|---|
 | 使用率 | 最後に読んだ値とその時刻を、しきい値の判定と同じHostのタイムゾーンで表示する | 最小の実行をしない |
-| `agent starts` の行 | 止めているときは、止めた制限と次に試す時刻を添える。止めるのは全てのAgent起動である | 確認は、Agentへの依頼の全てを通す ([Agent起動の前の確認](start-check.md)) |
+| `agent starts` の行 | 止めているときは、止めた制限と次に試す時刻を添える。止めるのは全てのAgent起動である | 確認は、Agent起動の全てを通す ([Agent起動の前の確認](start-check.md)) |
 | `not read yet` | 状態ファイルに使用率がないときは、この1行だけにし、制限の行も `agent starts` の行も出さない | 止めているかどうかを計算できない |
 | 実行中のAgent | GitHubのラベルから読む。`planning` と `accepting` の要求Issue、`implementing` と `reviewing` の開いている実装Issueである | `cumin run` とプロセスが違い、手元に実行中の一覧を持たない |
 | `implementing` の要求Issue | 実行中のAgentに数えない | Agentが動いていない (「mark the requirement as in work」) |

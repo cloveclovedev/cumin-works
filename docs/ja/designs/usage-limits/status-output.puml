@@ -1,6 +1,6 @@
 @startuml status-output
 ' cumin works - the output of cumin status, from top to bottom.
-' Document: status.md, the output of cumin status.
+' Document: status.md.
 ' Render: run scripts/render-diagrams.sh at the root of the repository.
 skinparam shadowing false
 skinparam defaultFontName sans-serif
