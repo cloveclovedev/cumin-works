@@ -95,6 +95,10 @@ type Service struct {
 	// ("resume agent starts", when the Operator allows to use up the 5-hour
 	// window). Each check before a start reads it. Empty means no allowance.
 	AllowancePath string
+	// WeeksPath is the week record file (CWK-LIMIT-009, one record for
+	// each week). Each read of the usage that succeeds updates it. Empty
+	// means that cumin keeps no week record.
+	WeeksPath string
 	// Now is the clock of the quota decisions ("stop agent starts"). Nil
 	// means time.Now.
 	// Tests set it, so that a week passes without waiting.
@@ -188,6 +192,9 @@ type Service struct {
 	// quotaWaits holds the repositories where a start of an agent waits
 	// only for the quota (waiting.go). quotaMu guards it.
 	quotaWaits map[string]bool
+	// weeks holds the week records that the file holds, once read
+	// (quota.go). quotaMu guards it.
+	weeks *[]state.WeekRecord
 
 	// failedChecks holds, for each repository, the tool checks that failed
 	// at its last poll (toolchecks.go). The polls and the ends of the runs
