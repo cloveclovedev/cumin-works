@@ -1,11 +1,12 @@
 # Maintainerのpluginの設計
 
-plugin `cumin-maintainer` のskill `session-start` が、判断を待つIssueをどこから読み、どの形で示すかを決める。pluginの入れ方と権限のルールは、[Maintainerのセッションにskillを入れる](../../guides/maintainer-skills.md) にある。
+plugin `cumin-maintainer` のskill `session-start` が、判断を待つIssueをどこから読み、どの形で示すかを決める。判断の4つのskillが、判断のための報告をどの形で書くかも決める。pluginの入れ方と権限のルールは、[Maintainerのセッションにskillを入れる](../../guides/maintainer-skills.md) にある。
 
 ## 要件
 
 - [判断](../../requirements/decide/index.md)
   - `CWK-DECIDE-001` 判断を待つIssueをツリー形式で示す
+  - `CWK-DECIDE-003` 判断のための報告に書くこと
 
 ## 全体像
 
@@ -32,3 +33,16 @@ skill `session-start` は、スクリプト `list-waiting.sh` を1回動かし�
 - 採らなかった案: Hostが扱う全てのリポジトリを読む。Hostの設定を読むことになる。一覧は、今のリポジトリだけを読む。
 - 採らなかった案: セッションが `gh` のコマンドを1つずつ実行して木を作る。手順が長く、テストで確かめられない。
 - 細部: スクリプトの引数、出力、終了コードは、ガイドの「`session-start` のスクリプト」にある。
+
+### 判断のための報告は1つのファイルに置き、4つのskillが写す
+
+報告の形は `report.md` にある。5つの部分 (What to decide、What was checked、Concerns、Recommendation、Options)、30行までという長さ、事実と推測の分け方を持つ。skill `plan-review`、`merge-decision`、`decision-request`、`acceptance-leftovers` は、これを節「The report for a decision」に、`rules.md` と同じように写す。各skillは、自分の種類が5つの部分に何を書くかを、別の節「The report」の表に持つ。
+
+- 理由: Maintainerは、スマホで、形を1回だけ覚えればよい。skillごとに見出しが違うと、報告ごとに読み方を変えることになる。
+- 理由: `rules.md` と同じく、skillの本文だけで形が分かり、別のファイルを読む手順に頼らない。写しが `report.md` と同じことと、各skillが5つの部分の全てに何を書くかを持つことは、テスト (`plugin_test.go`) が確かめる。
+- 理由: 確かめた事実には出典を付け、推測は `Guess:` で始めて「Concerns」か「Recommendation」にだけ置く。Maintainerは、確かめ直すものと、そのまま使えるものを分けられる。
+- 理由: `acceptance-leftovers` は、確認のコメントに残った作業 (`Fail` の行、満たさない制約、提案された直し、要求のあとに残る作業) がない要求Issueも報告する。受け入れを待つ全ての要求Issueが、同じ形の報告を受ける。
+- 採らなかった案: skillごとに自分の形を持つ。`merge-decision` の4つの見出し、`plan-review` の表、`decision-request` の3つの部分があり、Maintainerが形ごとに覚えることになった。
+- 採らなかった案: 報告の形を `rules.md` に入れる。判断を準備しないskill (`hand-over`、`host` など) にも、使わない形が入る。
+- 採らなかった案: GitHubに記録が残る操作の前の質問 (承認の決まった質問など) も、この形にする。質問は1つの操作の許しで、報告のあとに、元の形のまま聞く。
+- 細部: 5つの部分の中身は、[Maintainerのセッションにskillを入れる](../../guides/maintainer-skills.md) の「判断のための報告」にある。

@@ -11,6 +11,7 @@ cloud "GitHub" as github
 rectangle "Claude Code session\nin the target repository" as session
 rectangle "plugin cumin-maintainer\nplugins/cumin-maintainer/" as plugin {
   file "rules.md\nrules of the session" as rules
+  file "report.md\nreport for a decision" as report
   rectangle "skills/<skill>/SKILL.md\nsteps, rules of the session, commands" as skills
 }
 rectangle "general tools\ncumin status, scripts/" as tools
@@ -22,6 +23,7 @@ person --> session : talk, decide, allow
 person --> tools : from a terminal
 session --> skills : load at local scope
 rules .right.> skills : same text in every skill\n(plugin_test.go)
+report .up.> skills : same text in the four\ndecision skills (plugin_test.go)
 session --> tools : call
 session --> github : gh, after the question
 session --> github : session-start (its script):\nread only

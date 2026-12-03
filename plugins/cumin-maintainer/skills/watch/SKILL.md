@@ -41,7 +41,7 @@ The script prints one line for each new entry, with a tab between the fields: th
 | `plan-review` | A plan of the Planner waits for the review | `plan-review` |
 | `merge-decision` | A pull request waits for the merge decision | `merge-decision` |
 | `decision` | A stopped issue waits for an answer | `decision-request` |
-| `acceptance` | A requirement issue waits for the acceptance | No skill accepts. Report the acceptance check to the Maintainer. Use `acceptance-leftovers` when the check lists open work |
+| `acceptance` | A requirement issue waits for the acceptance | `acceptance-leftovers`, also when the check lists no leftover: no row with `Fail`, no failed constraint, no proposed fix, and no item left after the requirement. No skill accepts: the Maintainer decides |
 
 - An entry with another `kind` comes from a newer cumin. Report it as it is, and name no skill.
 - The watch only reports. Each skill of the table asks its own questions before an action that GitHub records.
