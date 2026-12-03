@@ -28,6 +28,15 @@ func allowanceFile() (string, error) {
 	return filepath.Join(dir, state.AllowanceFileName), nil
 }
 
+// weeksFile is the path of the week record file in the state directory.
+func weeksFile() (string, error) {
+	dir, err := config.DefaultStateDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, state.WeeksFileName), nil
+}
+
 // now is the clock of the command. Tests replace it.
 var now = time.Now
 
