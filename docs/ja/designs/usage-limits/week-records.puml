@@ -1,0 +1,24 @@
+@startuml week-records
+' cumin works - the record of each week of the weekly limit (CWK-LIMIT-009).
+' Documents: index.md.
+' Render: run scripts/render-diagrams.sh at the root of the repository.
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+
+start
+:a read of the usage succeeds\n(before a start, or at the end of a run);
+:store the usage in the state file;
+if (week record file read since cumin run started?) then (no)
+  :read quota-weeks.json;\nmissing, broken, or another version:\nan empty list (broken: one warning);
+else (yes)
+endif
+if (no record, or the read is at or after\nthe reset time of the newest record?) then (yes)
+  :add a new record;
+elseif (the read is older than the newest record?) then (yes)
+  :change nothing;
+else (no)
+  :replace the newest record\nwith this read;
+endif
+:write quota-weeks.json: each record holds the weekly reset time,\nthe weekly usage, the time of the read, and quota.weekly.target\n(a failed write: an error log, the start goes on);
+stop
+@enduml

@@ -28,6 +28,7 @@
 | riskの基準 (任意) | 設定ファイルと同じディレクトリの `risk-criteria.md`。決まりは cumin本体の要件にある | Maintainer |
 | 手元の状態 | `~/.local/state/cumin/state.json` | `cumin run` だけ |
 | 使い切りの許可 | `~/.local/state/cumin/quota-allowance.json` | `cumin quota allow` だけ |
+| 週の記録 | `~/.local/state/cumin/quota-weeks.json`。週間制限の週ごとの使用率 ([利用制限の設計](../designs/usage-limits/index.md) の「週ごとの使用率は週の記録のファイルに残す」) | `cumin run` だけ |
 | 止める予約 | `~/.local/state/cumin/stop-request.json` | `cumin stop --after-current-runs` が書き、`cumin run` が消す |
 | モニターファイル | `~/.local/state/cumin/monitor.json`。cuminを外から見る道具 (メニューバーのアプリ) と `cumin status` が読む。`cumin run` は読まない ([モニターファイルとメニューバーのアプリの設計](status-menu-bar.md)) | `cumin run` だけ |
 | 引き継ぎのメモ | `~/.local/state/cumin/hand-over.md`。Maintainerのセッションが、次のセッションのために書く。cuminは読まない ([Maintainerのセッションにskillを入れる](../guides/maintainer-skills.md)) | Maintainerのセッションのskill `hand-over` だけ |
