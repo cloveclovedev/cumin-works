@@ -21,10 +21,10 @@ cumin-worksのコードの全体構成である。機能ごとの設計文書の
 
 | パッケージ | 役割 | 設計 |
 |---|---|---|
-| `cmd/cumin` | サブコマンドを振り分け、設定と鍵を読み、全てのパッケージを組み立てて動かす | なし |
-| `internal/workflow` | GitHubの事実から次のアクションを決める判定と、それを適用する定期確認 | [レビューの提案とフォローアップノートの項目](../designs/review-follow-up/index.md) |
+| `cmd/cumin` | サブコマンドを振り分け、設定と鍵を読み、全てのパッケージを組み立てて動かす | [利用制限](../designs/usage-limits/index.md) |
+| `internal/workflow` | GitHubの事実から次のアクションを決める判定と、それを適用する定期確認 | [レビューの提案とフォローアップノートの項目](../designs/review-follow-up/index.md)、[利用制限](../designs/usage-limits/index.md) |
 | `internal/agent` | 1回のAgent起動。指示の合成、作業ディレクトリ、Claude CodeのCLIの実行、使用率の読み取り | なし |
-| `internal/quota` | 利用制限の判定 | なし |
+| `internal/quota` | 利用制限の判定 | [利用制限](../designs/usage-limits/index.md) |
 | `internal/notify` | 通知の内容と文章、送る入口 | なし |
 | `internal/setup` | `cumin setup`の手順 | なし |
 | `internal/core/config` | Hostの設定とリポジトリの設定の読み込み、初期値 | なし |

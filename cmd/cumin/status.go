@@ -5,9 +5,8 @@ package main
 // issues that wait for a Maintainer, read from the labels on GitHub, the
 // issues that cumin cannot read in full with the limit, and the
 // latest quota usage with the limits of now, and whether cumin stops after its runs. It
-// makes no minimal run and writes no file (docs/ja/designs/quota.md, the
-// topic on cumin status). It also shows whether cumin polls: the last poll
-// with its errors, the failed tool checks, and the agents that cumin run
+// makes no minimal run and writes no file (docs/ja/designs/usage-limits/status.md).
+// It also shows whether cumin polls: the last poll with its errors, the failed tool checks, and the agents that cumin run
 // holds, read from the monitor file (docs/ja/designs/status-menu-bar.md, the topic on cumin status).
 // The usage numbers go to the terminal only, never to a log.
 

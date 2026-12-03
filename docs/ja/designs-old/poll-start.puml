@@ -21,7 +21,7 @@ agents --> claim: usage
 note right of claim
   The one check before every start of an agent:
   at a quota limit (stop agent starts), no label
-  change and no request (quota.md)
+  change and no request (usage-limits design)
 end note
 claim -> gh: change the label to cumin/status/implementing
 note right of claim

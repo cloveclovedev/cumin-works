@@ -3,7 +3,7 @@
 // docs/ja/requirements/workflow/issue-states.md): the pace limit of the
 // weekly window, the limit of the 5h window by time band, whether a
 // window stops the start of an agent, and whether a stored usage is new enough to
-// decide a start. docs/ja/designs/quota.md records the design.
+// decide a start. docs/ja/designs/usage-limits/index.md records the design.
 //
 // Nothing here reads a clock, a file, or a CLI. The caller gives the usage,
 // the settings, the time, and the location of the clock time, so that a test
@@ -205,7 +205,7 @@ func weeklyNextTry(w Window, settings config.WeeklyQuota) time.Time {
 
 // FreshFor is how long a stored usage is new enough to decide a start
 // without a minimal run. It is a fixed value, not a setting
-// (docs/ja/designs/quota.md, the section on the check before a start).
+// (docs/ja/designs/usage-limits/index.md, the topic on the fresh usage).
 const FreshFor = 5 * time.Minute
 
 // Fresh reports whether a usage that cumin read at readAt is new enough at

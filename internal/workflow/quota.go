@@ -6,8 +6,8 @@ package workflow
 // while agent starts are stopped, the stored usage decides when to try
 // again. A stored usage that is new enough decides a start without a
 // minimal run. The limits are the pure rules of internal/quota.
-// docs/ja/designs/quota.md records the design; the minimal run that reads
-// the usage is in internal/agent.
+// docs/ja/designs/usage-limits/index.md records the design; the minimal
+// run that reads the usage is in internal/agent.
 
 import (
 	"context"
@@ -27,8 +27,8 @@ import (
 
 // quotaNotices keeps cumin from sending the same notification of "stop agent
 // starts" twice. It lives in memory: a restart may send one more, and the
-// state file holds nothing for it (designs/quota.md, the topic on duplicate
-// notifications).
+// state file holds nothing for it (designs/usage-limits/notifications.md, on
+// duplicate notifications).
 type quotaNotices struct {
 	// told holds the windows that cumin notified about since agent starts last
 	// resumed.
@@ -270,7 +270,7 @@ func (s *Service) quotaSettings() config.QuotaSettings {
 }
 
 // decideQuota applies the limits of the Host settings to one usage. The
-// numbers go to the debug log only (designs/quota.md).
+// numbers go to the debug log only (designs/usage-limits/index.md).
 func (s *Service) decideQuota(log *slog.Logger, usage quota.Usage) quota.Decision {
 	decision := quota.Decide(usage, s.quotaSettings(), s.allowance(log), s.now(), s.location())
 	s.forgetResumedWindows(decision)

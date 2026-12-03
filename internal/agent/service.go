@@ -127,8 +127,8 @@ type StartRequest struct {
 // role. The caller decides the limits ("stop agent starts") before every
 // start of an agent, in its one check before a start; Start itself reads
 // nothing, so that a start costs no minimal run while the caller holds a
-// usage that is new enough (designs/quota.md, the topic on the check before
-// a start). An error is a *QuotaNotRead.
+// usage that is new enough (designs/usage-limits/index.md, the topic on the check
+// before a start). An error is a *QuotaNotRead.
 func (s *Service) ReadQuota(ctx context.Context, role config.Role) (QuotaUsage, error) {
 	settings, ok := s.Roles[role]
 	if !ok {
