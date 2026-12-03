@@ -30,6 +30,11 @@ type WeekRecord struct {
 	ReadAt time.Time `json:"read_at"`
 	// Target is quota.weekly.target in percent at the time of the read.
 	Target int `json:"target"`
+	// StoppedSeconds is the time in seconds in which a usage limit kept
+	// cumin from starting an agent, for each cause: "5h", "weekly", and
+	// "unread" (CWK-LIMIT-011, time for each cause). AddStoppedTime adds
+	// to it.
+	StoppedSeconds map[string]float64 `json:"stopped_seconds,omitempty"`
 }
 
 type weeksFile struct {
@@ -110,8 +115,45 @@ func AddWeekRead(weeks []WeekRecord, read WeekRecord) []WeekRecord {
 }
 
 // replaceWeek returns a copy of weeks with the record i replaced by read.
+// The record keeps its stopped time: a read tells nothing about it.
 func replaceWeek(weeks []WeekRecord, i int, read WeekRecord) []WeekRecord {
 	out := append([]WeekRecord(nil), weeks...)
+	read.StoppedSeconds = out[i].StoppedSeconds
 	out[i] = read
+	return out
+}
+
+// weekLength is the length of the window of the weekly limit.
+const weekLength = 7 * 24 * time.Hour
+
+// AddStoppedTime adds one step of stopped time at the time at to each
+// cause, and returns the new list (CWK-LIMIT-011, time for each cause).
+// The step goes to the newest record. When at is at or after the reset
+// time of the newest record, the step goes to a new record whose reset
+// time is the first one 7 days later that is after at. That record holds
+// no read: its utilization and target are 0, and its time of the read is
+// at, so that a read that came in late still goes to the record of its
+// week (AddWeekRead). Without any record, the list stays empty.
+func AddStoppedTime(weeks []WeekRecord, at time.Time, causes []string, step time.Duration) []WeekRecord {
+	if len(weeks) == 0 || len(causes) == 0 || step <= 0 {
+		return weeks
+	}
+	out := append([]WeekRecord(nil), weeks...)
+	if newest := out[len(out)-1]; !at.Before(newest.ResetsAt) {
+		reset := newest.ResetsAt
+		for !at.Before(reset) {
+			reset = reset.Add(weekLength)
+		}
+		out = append(out, WeekRecord{ResetsAt: reset, ReadAt: at})
+	}
+	last := &out[len(out)-1]
+	stopped := make(map[string]float64, len(last.StoppedSeconds)+len(causes))
+	for cause, seconds := range last.StoppedSeconds {
+		stopped[cause] = seconds
+	}
+	for _, cause := range causes {
+		stopped[cause] += step.Seconds()
+	}
+	last.StoppedSeconds = stopped
 	return out
 }

@@ -180,11 +180,12 @@ func (s *Service) location() *time.Location {
 //
 // It reports false when the agent must not start: the usage was not read,
 // or a window is at or above its limit. cumin notifies once for each
-// cause, until agent starts resume.
-func (s *Service) quotaAllowsStart(ctx context.Context, log *slog.Logger, request string, role config.Role, target Target, number int) bool {
+// cause, until agent starts resume. With false, it reports the causes of
+// this stop (5h, weekly, unread), for the stopped time (CWK-LIMIT-011).
+func (s *Service) quotaAllowsStart(ctx context.Context, log *slog.Logger, request string, role config.Role, target Target, number int) (bool, []string) {
 	if s.Agents == nil {
 		log.Error("stop agent starts: no agent service is configured; the quota usage was not read", "request", request)
-		return false
+		return false, nil
 	}
 	// A stored usage that is new enough decides, with no minimal run.
 	if usage, readAt, fresh := s.freshUsage(); fresh {
@@ -197,15 +198,15 @@ func (s *Service) quotaAllowsStart(ctx context.Context, log *slog.Logger, reques
 	if next, waiting := s.nextTry(); waiting {
 		// After a restart, the causes in memory are empty: the stored
 		// usage gives them, so that the stop and the resume are logged.
-		s.storedStopCauses(ctx, log, request, next)
+		causes := s.storedStopCauses(ctx, log, request, next)
 		log.Debug("agent starts stopped: the request waits for the next try time", "request", request, "next_try", next)
-		return false
+		return false, causes
 	}
 	// One failed read is enough for one poll: a new minimal run would fail
 	// the same way. The first failure already sent a notification.
 	if s.quotaUnreadInPoll() {
 		log.Debug("agent starts stopped: the quota usage was not read in this poll; no minimal run", "request", request)
-		return false
+		return false, []string{causeUnread}
 	}
 	read, err := s.Agents.ReadQuota(ctx, role)
 	if err != nil {
@@ -237,7 +238,7 @@ func (s *Service) quotaAllowsStart(ctx context.Context, log *slog.Logger, reques
 			s.quota.unreadTold = false
 			s.quotaMu.Unlock()
 		}
-		return false
+		return false, []string{causeUnread}
 	}
 	usage, readAt := s.keepUsage(log, read)
 	return s.usageAllowsStart(ctx, log, request, target, number, usage, readAt)
@@ -245,11 +246,12 @@ func (s *Service) quotaAllowsStart(ctx context.Context, log *slog.Logger, reques
 
 // storedStopCauses decides the causes from the stored usage while the
 // request waits for the next try time. A cause that begins here, as after
-// a restart, is one info line; the causes that go on log nothing more.
-func (s *Service) storedStopCauses(ctx context.Context, log *slog.Logger, request string, next time.Time) {
+// a restart, is one info line; the causes that go on log nothing more. It
+// returns the windows that stop the start.
+func (s *Service) storedStopCauses(ctx context.Context, log *slog.Logger, request string, next time.Time) []string {
 	stored, ok := s.State.Quota()
 	if !ok {
-		return
+		return nil
 	}
 	decision := quota.Decide(quota.StoredUsage(stored), s.quotaSettings(), s.allowance(log), s.now(), s.location())
 	begun, ended := s.decideStopCauses(decision.Stopped, stored.ReadAt, false)
@@ -257,22 +259,33 @@ func (s *Service) storedStopCauses(ctx context.Context, log *slog.Logger, reques
 	if len(begun) > 0 {
 		logStops(ctx, log, "stop agent starts: the quota limit is reached", begun, "request", request, "windows", decision.Stopped, "next_try", next)
 	}
+	return windowCauses(decision.Stopped)
+}
+
+// windowCauses returns the causes of the windows that stop a start.
+func windowCauses(stopped []quota.Name) []string {
+	causes := make([]string, 0, len(stopped))
+	for _, window := range stopped {
+		causes = append(causes, string(window))
+	}
+	return causes
 }
 
 // usageAllowsStart decides one start from a usage, stored or just read. At
 // a limit, cumin notifies once for each window. A cause that begins or
-// ends is an info line; a stop by causes that go on is a debug line.
-func (s *Service) usageAllowsStart(ctx context.Context, log *slog.Logger, request string, target Target, number int, usage quota.Usage, readAt time.Time) bool {
+// ends is an info line; a stop by causes that go on is a debug line. With
+// false, it reports the windows that stop the start.
+func (s *Service) usageAllowsStart(ctx context.Context, log *slog.Logger, request string, target Target, number int, usage quota.Usage, readAt time.Time) (bool, []string) {
 	decision := s.decideQuota(log, usage)
 	begun, ended := s.decideStopCauses(decision.Stopped, readAt, true)
 	logResumes(log, ended, "request", request)
 	if decision.Allows() {
-		return true
+		return true, nil
 	}
 	next, _ := quota.NextTry(usage, s.quotaSettings(), s.allowance(log), s.now(), s.location())
 	logStops(ctx, log, "stop agent starts: the quota limit is reached", begun, "request", request, "windows", decision.Stopped, "next_try", next)
 	s.tellQuotaLimit(ctx, log, target, number, decision)
-	return false
+	return false, windowCauses(decision.Stopped)
 }
 
 // freshUsage returns the stored usage and its read time when cumin read
@@ -348,13 +361,7 @@ func (s *Service) keepWeek(log *slog.Logger, read agent.QuotaUsage) {
 	if s.WeeksPath == "" || read.Weekly.ResetsAt.IsZero() {
 		return
 	}
-	if s.weeks == nil {
-		weeks, err := state.ReadWeeks(s.WeeksPath)
-		if err != nil {
-			log.Warn("the week record file was not read; cumin starts an empty list", "path", s.WeeksPath, "error", err.Error())
-		}
-		s.weeks = &weeks
-	}
+	s.loadWeeks(log)
 	// The record keeps the time of this read, so that a read that came in
 	// late goes to the record of its week (state.AddWeekRead).
 	readAt := read.ReadAt
@@ -370,6 +377,79 @@ func (s *Service) keepWeek(log *slog.Logger, read agent.QuotaUsage) {
 	if err := state.WriteWeeks(s.WeeksPath, *s.weeks); err != nil {
 		log.Error("the week record was not kept", "path", s.WeeksPath, "error", err.Error())
 	}
+}
+
+// stoppedPoll is what the end of one poll notes for the stopped time
+// (CWK-LIMIT-011, time for each cause). It lives in memory: the first poll
+// after a start of cumin adds no time.
+type stoppedPoll struct {
+	// at is the end of the poll.
+	at time.Time
+	// causes are the causes that the notes held at the end of the poll.
+	causes map[string]bool
+}
+
+// stoppedStepLimit is how many poll intervals a step of the stopped time
+// may last. A longer step, as after a sleep of the Host, adds nothing.
+const stoppedStepLimit = 3
+
+// addStoppedTime applies the stopped time at the end of each poll
+// (CWK-LIMIT-011, time for each cause). It adds the time since the end of
+// the poll before to each cause that the notes of both polls hold
+// (noteStopCauses), in the record of the week (state.AddStoppedTime). It
+// adds nothing at the first poll after a start of cumin, and nothing for a
+// step longer than stoppedStepLimit poll intervals or a step back of the
+// clock. A failed write is logged and stops no start.
+func (s *Service) addStoppedTime(log *slog.Logger) {
+	now := s.now()
+	s.quotaMu.Lock()
+	defer s.quotaMu.Unlock()
+	causes := map[string]bool{}
+	for _, noted := range s.stopNotes {
+		for cause := range noted {
+			causes[cause] = true
+		}
+	}
+	before := s.stoppedPoll
+	s.stoppedPoll = stoppedPoll{at: now, causes: causes}
+	if before.at.IsZero() || s.WeeksPath == "" {
+		return
+	}
+	step := now.Sub(before.at)
+	if step <= 0 || (s.PollInterval > 0 && step > stoppedStepLimit*s.PollInterval) {
+		return
+	}
+	var both []string
+	for _, cause := range []string{string(quota.FiveHour), string(quota.Weekly), causeUnread} {
+		if causes[cause] && before.causes[cause] {
+			both = append(both, cause)
+		}
+	}
+	if len(both) == 0 {
+		return
+	}
+	s.loadWeeks(log)
+	if len(*s.weeks) == 0 {
+		return
+	}
+	*s.weeks = state.AddStoppedTime(*s.weeks, now, both, step)
+	if err := state.WriteWeeks(s.WeeksPath, *s.weeks); err != nil {
+		log.Error("the stopped time was not kept", "path", s.WeeksPath, "error", err.Error())
+	}
+}
+
+// loadWeeks reads the week record file once in a run of cumin. A file
+// that cannot be read is an empty list with one warning. The caller holds
+// quotaMu.
+func (s *Service) loadWeeks(log *slog.Logger) {
+	if s.weeks != nil {
+		return
+	}
+	weeks, err := state.ReadWeeks(s.WeeksPath)
+	if err != nil {
+		log.Warn("the week record file was not read; cumin starts an empty list", "path", s.WeeksPath, "error", err.Error())
+	}
+	s.weeks = &weeks
 }
 
 // nextTry reports the next try time while the stored usage stops the

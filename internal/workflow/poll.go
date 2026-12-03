@@ -115,6 +115,7 @@ func (s *Service) Poll(ctx context.Context) error {
 		all.waitsForQuota = s.startWaitsForQuota()
 		s.waitingCheck(ctx, all, len(errs) == 0)
 	}
+	s.addStoppedTime(s.logger())
 	s.writeMonitorFile(finishing)
 	return errors.Join(errs...)
 }

@@ -64,12 +64,35 @@ func (s *Service) noteQuotaWait(repository string) {
 	s.quotaWaits[repository] = true
 }
 
-// forgetQuotaWaits takes back the note of the repository at the start of
+// noteStopCauses records the causes of a start of an agent of the
+// repository that only a usage limit stops (5h, weekly, unread). The note
+// lasts until the next poll of the repository, as the note of
+// noteQuotaWait does. The end of each poll adds the stopped time from the
+// notes (addStoppedTime).
+func (s *Service) noteStopCauses(repository string, causes []string) {
+	if len(causes) == 0 {
+		return
+	}
+	s.quotaMu.Lock()
+	defer s.quotaMu.Unlock()
+	if s.stopNotes == nil {
+		s.stopNotes = map[string]map[string]bool{}
+	}
+	if s.stopNotes[repository] == nil {
+		s.stopNotes[repository] = map[string]bool{}
+	}
+	for _, cause := range causes {
+		s.stopNotes[repository][cause] = true
+	}
+}
+
+// forgetQuotaWaits takes back the notes of the repository at the start of
 // its poll: the poll asks for the permit of every start that still waits.
 func (s *Service) forgetQuotaWaits(repository string) {
 	s.quotaMu.Lock()
 	defer s.quotaMu.Unlock()
 	delete(s.quotaWaits, repository)
+	delete(s.stopNotes, repository)
 }
 
 // startWaitsForQuota says whether a start of an agent waits only for the

@@ -3,6 +3,7 @@ package state_test
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -61,25 +62,25 @@ func TestWeeks_ABrokenFileIsAnEmptyListAndAnErrorThatNamesThePath(t *testing.T) 
 func TestAddWeekRead_TheRuleOfTheWeek(t *testing.T) {
 	first := state.WeekRecord{ResetsAt: weekReset, Utilization: 0.10, ReadAt: weekReset.Add(-2 * time.Hour), Target: 85}
 	weeks := state.AddWeekRead(nil, first)
-	if len(weeks) != 1 || weeks[0] != first {
+	if len(weeks) != 1 || !reflect.DeepEqual(weeks[0], first) {
 		t.Fatalf("first read: %+v, want one record %+v", weeks, first)
 	}
 
 	later := state.WeekRecord{ResetsAt: weekReset.Add(time.Second), Utilization: 0.30, ReadAt: weekReset.Add(-time.Hour), Target: 70}
 	weeks = state.AddWeekRead(weeks, later)
-	if len(weeks) != 1 || weeks[0] != later {
+	if len(weeks) != 1 || !reflect.DeepEqual(weeks[0], later) {
 		t.Fatalf("read before the reset: %+v, want one record %+v", weeks, later)
 	}
 
 	older := state.WeekRecord{ResetsAt: weekReset, Utilization: 0.20, ReadAt: weekReset.Add(-90 * time.Minute), Target: 85}
 	weeks = state.AddWeekRead(weeks, older)
-	if len(weeks) != 1 || weeks[0] != later {
+	if len(weeks) != 1 || !reflect.DeepEqual(weeks[0], later) {
 		t.Fatalf("older read: %+v, want the record %+v unchanged", weeks, later)
 	}
 
 	next := state.WeekRecord{ResetsAt: weekReset.Add(7 * 24 * time.Hour), Utilization: 0.01, ReadAt: later.ResetsAt, Target: 70}
 	weeks = state.AddWeekRead(weeks, next)
-	if len(weeks) != 2 || weeks[0] != later || weeks[1] != next {
+	if len(weeks) != 2 || !reflect.DeepEqual(weeks[0], later) || !reflect.DeepEqual(weeks[1], next) {
 		t.Fatalf("read at the reset: %+v, want %+v then %+v", weeks, later, next)
 	}
 
@@ -88,7 +89,7 @@ func TestAddWeekRead_TheRuleOfTheWeek(t *testing.T) {
 	// of its week.
 	late := state.WeekRecord{ResetsAt: later.ResetsAt, Utilization: 0.40, ReadAt: weekReset.Add(-time.Minute), Target: 70}
 	weeks = state.AddWeekRead(weeks, late)
-	if len(weeks) != 2 || weeks[0] != late || weeks[1] != next {
+	if len(weeks) != 2 || !reflect.DeepEqual(weeks[0], late) || !reflect.DeepEqual(weeks[1], next) {
 		t.Fatalf("late read of the past week: %+v, want %+v then %+v", weeks, late, next)
 	}
 
@@ -96,7 +97,57 @@ func TestAddWeekRead_TheRuleOfTheWeek(t *testing.T) {
 	// nothing.
 	stale := state.WeekRecord{ResetsAt: later.ResetsAt, Utilization: 0.35, ReadAt: weekReset.Add(-30 * time.Minute), Target: 70}
 	weeks = state.AddWeekRead(weeks, stale)
-	if len(weeks) != 2 || weeks[0] != late || weeks[1] != next {
+	if len(weeks) != 2 || !reflect.DeepEqual(weeks[0], late) || !reflect.DeepEqual(weeks[1], next) {
 		t.Errorf("stale read of the past week: %+v, want %+v then %+v", weeks, late, next)
+	}
+}
+
+// A step of stopped time goes to the newest record for each cause, and a
+// later read of the same week keeps the sums (CWK-LIMIT-011).
+func TestWeeks_TheStoppedTimeGoesToTheNewestRecordAndAReadKeepsIt(t *testing.T) {
+	read := state.WeekRecord{ResetsAt: weekReset, Utilization: 0.42, ReadAt: weekReset.Add(-2 * time.Hour), Target: 85}
+	weeks := []state.WeekRecord{read}
+	weeks = state.AddStoppedTime(weeks, weekReset.Add(-time.Hour), []string{"5h", "weekly"}, time.Minute)
+	weeks = state.AddStoppedTime(weeks, weekReset.Add(-time.Hour+time.Minute), []string{"5h"}, time.Minute)
+	if len(weeks) != 1 || weeks[0].StoppedSeconds["5h"] != 120 || weeks[0].StoppedSeconds["weekly"] != 60 || weeks[0].StoppedSeconds["unread"] != 0 {
+		t.Fatalf("records = %+v, want one record with 120 s of 5h and 60 s of weekly", weeks)
+	}
+	weeks = state.AddWeekRead(weeks, state.WeekRecord{ResetsAt: weekReset, Utilization: 0.50, ReadAt: weekReset.Add(-30 * time.Minute), Target: 85})
+	if len(weeks) != 1 || weeks[0].Utilization != 0.50 || weeks[0].StoppedSeconds["5h"] != 120 {
+		t.Errorf("records after a read = %+v, want the read with the stopped time kept", weeks)
+	}
+}
+
+// After the reset of the newest record, the time goes to a new record
+// with a reset time 7 days later. A read of the new week replaces that
+// record and keeps the time, and a late read of the past week goes to the
+// past week. Without any record, no time is kept.
+func TestWeeks_TheStoppedTimeAfterTheResetGoesToANewWeek(t *testing.T) {
+	if got := state.AddStoppedTime(nil, weekReset, []string{"5h"}, time.Minute); len(got) != 0 {
+		t.Errorf("records without a record = %+v, want none", got)
+	}
+	past := state.WeekRecord{ResetsAt: weekReset, Utilization: 0.42, ReadAt: weekReset.Add(-2 * time.Hour), Target: 85}
+	at := weekReset.Add(time.Hour)
+	weeks := state.AddStoppedTime([]state.WeekRecord{past}, at, []string{"unread"}, time.Minute)
+	next := weekReset.Add(7 * 24 * time.Hour)
+	if len(weeks) != 2 || weeks[0].StoppedSeconds != nil || !weeks[1].ResetsAt.Equal(next) || weeks[1].StoppedSeconds["unread"] != 60 {
+		t.Fatalf("records = %+v, want a new week that resets at %v with 60 s of unread", weeks, next)
+	}
+
+	late := state.WeekRecord{ResetsAt: weekReset, Utilization: 0.45, ReadAt: weekReset.Add(-time.Minute), Target: 85}
+	weeks = state.AddWeekRead(weeks, late)
+	if len(weeks) != 2 || weeks[0].Utilization != 0.45 || weeks[1].StoppedSeconds["unread"] != 60 {
+		t.Fatalf("records after a late read = %+v, want the late read in the past week", weeks)
+	}
+	read := state.WeekRecord{ResetsAt: next.Add(time.Minute), Utilization: 0.05, ReadAt: at.Add(time.Hour), Target: 85}
+	weeks = state.AddWeekRead(weeks, read)
+	if len(weeks) != 2 || !weeks[1].ResetsAt.Equal(read.ResetsAt) || weeks[1].Utilization != 0.05 || weeks[1].StoppedSeconds["unread"] != 60 {
+		t.Errorf("records after a read of the new week = %+v, want the read with the stopped time kept", weeks)
+	}
+
+	// Two weeks with no step: the new record is the first week after at.
+	weeks = state.AddStoppedTime([]state.WeekRecord{past}, weekReset.Add(8*24*time.Hour), []string{"5h"}, time.Minute)
+	if want := weekReset.Add(14 * 24 * time.Hour); len(weeks) != 2 || !weeks[1].ResetsAt.Equal(want) {
+		t.Errorf("records = %+v, want a new record that resets at %v", weeks, want)
 	}
 }
