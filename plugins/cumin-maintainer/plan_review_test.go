@@ -9,7 +9,9 @@ import (
 
 // The skill compares every sub-issue with the requirement issue: the rules
 // that it meets, its risk label, and its "blocked by". It names each rule
-// that no sub-issue meets (CWK-DECIDE-004).
+// that no sub-issue meets (CWK-DECIDE-004). The report states the approach of
+// the plan, lists only the sub-issues with a finding, and links to the plan
+// for the rest, so that the whole report fits in 30 lines (CWK-DECIDE-003).
 func TestPlanReviewSkill_ComparesEverySubIssueWithTheRequirementIssue(t *testing.T) {
 	text := readText(filepath.Join("skills", "plan-review"), "SKILL.md")
 	report, ok := section(text, "The report")
@@ -17,12 +19,14 @@ func TestPlanReviewSkill_ComparesEverySubIssueWithTheRequirementIssue(t *testing
 		t.Fatal("SKILL.md lacks the section \"## The report\"")
 	}
 	for _, want := range []string{
-		"The table of the sub-issues has one row for each sub-issue",
-		"Every sub-issue has a row, also a sub-issue with no finding",
-		"The table of the sub-issues does not count for the limit of 30 lines of the report",
-		"| Rules | The rules of the requirement that the issue covers, or the gap |",
-		"| Risk | The label, and \"fits\" or the row of the criteria that asks for another label |",
-		"| Blocked by | The issues that block it, or \"None\".",
+		"The whole report keeps to the limit of 30 lines.",
+		"1. The approach of the plan, in one or two sentences: how the work is split and ordered, and its main design choice.",
+		"2. Each sub-issue with a finding, one item each: the issue with its meaning, and the finding with its source.",
+		"3. One line for the rest: the number of sub-issues with no finding, with a link to the comment `## Plan for approval`.",
+		"| Rules | The rule of the requirement that the issue should meet and does not |",
+		"| Risk | The label, and the row of the criteria that asks for another label |",
+		"| Blocked by | The case of the check of the order, and the other issues |",
+		"For each sub-issue under \"What was checked\", what the Maintainer decides, in one line.",
 		"Each rule under \"Requirements\" of the requirement issue that no sub-issue meets.",
 		"Each finding of the check of the order.",
 	} {
@@ -30,8 +34,10 @@ func TestPlanReviewSkill_ComparesEverySubIssueWithTheRequirementIssue(t *testing
 			t.Errorf("the section \"## The report\" lacks %q", want)
 		}
 	}
-	if strings.Contains(report, "show only the rows with a finding") {
-		t.Error("the table of the sub-issues leaves out the sub-issues with no finding")
+	for _, unwanted := range []string{"one row for each sub-issue", "does not count for the limit of 30 lines"} {
+		if strings.Contains(report, unwanted) {
+			t.Errorf("the section \"## The report\" still holds %q: the report lists only the sub-issues with a finding", unwanted)
+		}
 	}
 	if !strings.Contains(text, "Note each rule under \"Requirements\" that no sub-issue meets") {
 		t.Error("the steps do not name each rule that no sub-issue meets")

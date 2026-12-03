@@ -65,24 +65,24 @@ skill `watch` は、スクリプト `wait-for-waiting.sh` を裏で動かす。�
 
 ### 計画の確認は、sub-issueを要求Issueと比べ、Plannerへの指示を下書きする
 
-![skill plan-reviewは、要求Issueとsub-issueを読んで比べ、報告の表を作る。計画を変えたほうがよいときは、Plannerへの指示を下書きする](plan-review-compare.svg)
+![skill plan-reviewは、要求Issueとsub-issueを読んで比べ、所見のあるsub-issueだけを報告に挙げる。計画を変えたほうがよいときは、Plannerへの指示を下書きする](plan-review-compare.svg)
 
 図の元ファイル: [plan-review-compare.puml](plan-review-compare.puml)
 
 赤い矢印が、比べることと、指示の下書きである。赤い箱が、下書きである。点線は、Maintainerが答えたあとにだけ起きることを示す。コメントとラベルは、セッションが自分のアカウントで行うので、そのアカウントが要求IssueのIssue Ownerであるときだけ、Plannerに届く。
 
-skill `plan-review` の報告の表は、sub-issueごとに1行を持ち、満たす決まり、riskのラベル、blocked byを並べる。どのsub-issueも満たさない決まりは、「Concerns」に挙げる。順番は、足りないblocked by、輪、要らないblocked byの3つを確かめる。計画そのものを変えたほうがよいときは、Plannerがする変更 (Issueやblocked byを足す) を、変更ごとに理由を付けた英語のコメントとして下書きする。下書きを先に見せ、コメントの前に聞き、要求Issueへの `cumin/status/ready` の前にもう一度聞く。Issueを消す、分ける、blocked byを消す変更は、Maintainerが手で行うものとして推奨に書く。報告の表は、30行の制限に数えない。
+skill `plan-review` は、sub-issueごとに、満たす決まり、riskのラベル、blocked byを確かめる。報告の「What was checked」は、計画の進め方 (分け方、順番、主な設計の選択) を1、2文で書き、所見のあるsub-issueだけを、意味と所見と出典を付けて1つずつ挙げる。残りのsub-issueは、Plan for approvalのコメントへのリンクを付けた1行にする。「Concerns」は、挙げたsub-issueごとにMaintainerが決めることを1行で書き、どのsub-issueも満たさない決まりも挙げる。順番は、足りないblocked by、輪、要らないblocked byの3つを確かめる。計画そのものを変えたほうがよいときは、Plannerがする変更 (Issueやblocked byを足す) を、変更ごとに理由を付けた英語のコメントとして下書きする。下書きを先に見せ、コメントの前に聞き、要求Issueへの `cumin/status/ready` の前にもう一度聞く。Issueを消す、分ける、blocked byを消す変更は、Maintainerが手で行うものとして推奨に書く。報告の全体は、30行の制限を守る。
 
 - 理由: 計画を変えるのはPlannerである。セッションが計画を直すと、Plannerの次の計画とずれる。Plannerは要求Issueのコメントを読むので、下書きをコメントにすれば、Maintainerは書き直さずに渡せる。
 - 理由: 指示のコメントと `cumin/status/ready` は、GitHubに残る別々の操作である。1つの答えは1つの操作だけを許すという、セッションの決まりに合わせる。
-- 理由: 表に全てのsub-issueを並べると、Maintainerは、所見のないsub-issueも含めて、計画の全体を要求Issueと比べられる。
+- 理由: Maintainerは、報告をスマホで読む (`CWK-DECIDE-003`)。計画の全体は、すでにPlan for approvalのコメントにあり、`report.md` は、長い文章を写さずにリンクすると決めている。
+- 理由: 所見は、計画の進め方を知ってから読むと意味が分かる。進め方を先に1、2文で書く。
 - 理由: Plannerは、やり直しでも、あるsub-issueを残し、足りないものだけを作る (`roles/planner.md`)。消す、分ける変更をPlannerに頼んでも、計画は変わらない。
 - 理由: Plannerは、Issue Ownerのコメントだけを答えとして読む。セッションのアカウントがIssue Ownerでないときは、コメントもラベルも聞かず、下書きを見せるだけにする。
 - 理由: Plannerに頼むと決めたら、sub-issueの修正とラベルはしない。sub-issueのラベルは要求Issueを `cumin/status/implementing` に進め、Plannerのやり直しとぶつかる。
-- 理由: 表を30行に数えると、12件ほどのsub-issueで、全ての行を並べる決まりと30行の決まりがぶつかる。
 - 理由: 順番は、cuminがsub-issueを始める時を決める。足りないblocked byは先に始まる作業を、輪は始まらない作業を、要らないblocked byは無駄な待ちを生む。
-- 採らなかった案: 所見のある行だけを表に出す。比べた範囲が報告から読めない。
+- 採らなかった案: 全てのsub-issueを1行ずつ表に並べ、表を30行の制限に数えない。スマホで読めず、Plan for approvalのコメントの写しになる。
 - 採らなかった案: 要求Issueには `cumin/status/ready` を付けない。Plannerに計画をやり直させる道がなくなる。
 - 採らなかった案: セッションが、blocked byやsub-issueを自分で直す。計画の変更はPlannerが行い、Maintainerが確認する。
 - 採らなかった案: 推奨だけを示し、指示の文章はMaintainerが書く。スマホで英語の指示を書くのは重い。
-- 細部: 手順、表の列、下書きの形は、skill `plan-review` の本文にある。
+- 細部: 手順、所見の種類、下書きの形は、skill `plan-review` の本文にある。

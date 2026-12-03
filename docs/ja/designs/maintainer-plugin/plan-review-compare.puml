@@ -12,7 +12,7 @@ rectangle "Planner" as planner
 
 package "Claude Code session of the Issue Owner" {
   rectangle "skill plan-review" as skill
-  rectangle "report: one row for each sub-issue\nrules met, risk, blocked by" as report
+  rectangle "report: approach of the plan,\nsub-issues with a finding,\none line with a link for the rest" as report
   rectangle "draft: instruction to the Planner\none item for each change, with its reason" as draft #FFE0E0
 }
 
