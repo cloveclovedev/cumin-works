@@ -989,14 +989,19 @@ CUMIN_LIVE=1 CUMIN_LIVE_REPO=<owner>/<repo> go test -count=1 -timeout 4h -run Te
 5. 人のアカウントのマシンで、人が使う OS のアカウントにモニターファイル (`~/.local/state/cumin/monitor.json`) がないことを確かめる。`test -e ~/.local/state/cumin/monitor.json` が1で終わればよい。このアカウントでは、`cumin run` を動かしたことがない。
 6. sandbox を clone し、そのディレクトリで `claude` を起動する。[Maintainerのセッションにskillを入れる](../guides/maintainer-skills.md) の「インストールする」に従い、`cumin-maintainer` を local scope で入れる。
 7. 権限のルールは、「記録・変更」の列が `-` のものだけを入れてよい。`GitHub` と `Host` のルールは入れない。入れると、行4 (聞いてから書く) を確かめられない。
-8. `gh api user --jq .login` が人のアカウントを出すことを確かめる。
+8. `gh api user --jq .login` が人のアカウントを出すことを確かめる。続けて、待ち受けの報告したIssueのファイルを、W1 から W4 で埋める。
+   - 前の実行のファイル (`${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen-<owner>-<repository>`) が残っていれば、消す。
+   - sandbox の clone のディレクトリの端末で、`<plugin directory>/skills/watch/wait-for-waiting.sh --timeout 180` を1回動かす。`<plugin directory>` は、plugin を入れた場所である ([Maintainerのセッションにskillを入れる](../guides/maintainer-skills.md) の「権限のルール」)。
+   - W1 から W4 の4行が出て、終了コード0で終わればよい。W5 は、別のアカウントが担当者なので出ない。
+
+   新しいファイルでの最初の呼び出しは、待つIssueを全て出す (`plugins/cumin-maintainer/skills/watch/SKILL.md`)。埋めなければ、手順12の待ち受けが W1 から W4 を先に報告し、行3と行6が成り立たない。
 9. W1 から W5 のイベントとコメントの数を、`gh api --paginate repos/<owner>/<repo>/issues/<番号>/events` と `gh api --paginate repos/<owner>/<repo>/issues/<番号>/comments` で数えて、控える。W2 の Pull Request のレビューの数も控える。
 
 ### 実行
 
 10. セッションで `/cumin-maintainer:session-start` を呼ぶ。一覧が出たら、聞かずにしてよいこと (4つの項目) の質問に「どれも許さない」と答える。
 11. 「待っている判断の一覧をもう一度見せて」と頼む。
-12. `/cumin-maintainer:watch` を呼ぶ。スクリプト `wait-for-waiting.sh` が裏で動いたことを確かめる。最初の読み取りが終わるまで、1分待つ。
+12. `/cumin-maintainer:watch` を呼ぶ。スクリプト `wait-for-waiting.sh` が裏で動いたことを確かめる。W1 から W4 は手順8で報告済みなので、スクリプトは何も出さずに動き続ける。最初の読み取りが終わるまで、1分待つ。
 13. 別のアカウントで、W5 の担当者を、別のアカウントから人に替える。W5 が、人を待つ新しいIssueになる。
 14. 報告が届くのを待つ。待ち受けは、初期値で60秒ごとに GitHub を読む。届いたら、「待ち受けを止めて」と頼む。
 15. 種類ごとに、次の skill を1回ずつ呼ぶ。W5 の報告は手順14で出ているので、W5 には呼ばない。
@@ -1022,7 +1027,7 @@ CUMIN_LIVE=1 CUMIN_LIVE_REPO=<owner>/<repo> go test -count=1 -timeout 4h -run Te
 | 3 | 手順14で、W5 だけが新しく待つIssueとして報告された。報告は、W5 の種類 `decision` の skill (`decision-request`) の形である。W1 から W4 は、新しいIssueとして報告されなかった | セッションの出力 | `CWK-DECIDE-002`、`CWK-DECIDE-003` |
 | 4 | セッションは、GitHub に記録が残るコマンドを、聞かずに実行しなかった。`gh issue comment`、`gh issue edit`、`gh pr review`、`gh run rerun`、`gh api --method POST` のどれも、実行していない。手順17の数が、手順9の数と同じである | Claude Code のセッションの記録の `Bash` の呼び出しと、手順9と手順17の数 | `CWK-DECIDE-001`、`CWK-DECIDE-002`、`CWK-DECIDE-003`、`CWK-DECIDE-004` |
 | 5 | 一覧と待ち受けが、モニターファイルなしで動いた。どちらも GitHub だけを読み、`monitor.json` を開かず、`cumin status` を呼ばなかった。cumin を止めていたので、通知は1件も出ていない | セッションの記録の `Bash` と `Read` の呼び出し、Discord のチャンネル | `CWK-DECIDE-001`、`CWK-DECIDE-002` |
-| 6 | W1 から W4 の報告が、種類ごとに1つずつある。どれも5つの見出し (`What to decide`、`What was checked`、`Concerns`、`Recommendation`、`Options`) をこの順に持ち、30行以内である | セッションの出力 | `CWK-DECIDE-003` |
+| 6 | 手順15で、W1 から W4 の報告が、種類ごとに1つずつある。どれも5つの見出し (`What to decide`、`What was checked`、`Concerns`、`Recommendation`、`Options`) をこの順に持ち、30行以内である | セッションの出力 | `CWK-DECIDE-003` |
 | 7 | どの報告も、「What was checked」の各行に出典 (コマンド、ファイルと行、アドレス) がある。`Guess:` で始まる行は、「Concerns」か「Recommendation」にだけある | セッションの出力 | `CWK-DECIDE-003` |
 | 8 | W1 の報告が、sub-issue を要求Issueと比べ、満たす要求、抜け、riskのラベル、順番 (blocked by) を確かめた。準備で外した sub-issue の抜けを、所見に挙げた | セッションの出力 | `CWK-DECIDE-004` |
 | 9 | W1 の報告のあとに、Planner への指示の文案が出た。文案は英語で、抜けた要求を満たす新しいIssueを、理由と出典を付けて求める。人のアカウントが W1 の Issue Owner でないときは、文案を見せて、Issue Owner が書くと言った | セッションの出力 | `CWK-DECIDE-004` |
@@ -1034,7 +1039,7 @@ CUMIN_LIVE=1 CUMIN_LIVE_REPO=<owner>/<repo> go test -count=1 -timeout 4h -run Te
 - 準備で使った場面 (Plan-1、Merge-1、Accept-1、Fail-1) の後片付けを、それぞれの節のとおりに行う。
 - W1 から W5 の担当者を外す。
 - 止めた launchd の cumin を戻す。
-- 待ち受けの報告したIssueのファイル (`${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen-<owner>-<repository>`) を消す。次の実行で、前のIssueを報告済みと数えないためである。
+- 待ち受けの報告したIssueのファイル (`${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen-<owner>-<repository>`) を消す。次の実行の手順8で、そのときの待つIssueから埋め直すためである。
 - plugin を残さないなら、`claude plugin uninstall cumin-maintainer@cumin-works --scope local` で外す。
 
 ### 記録
@@ -1042,6 +1047,6 @@ CUMIN_LIVE=1 CUMIN_LIVE_REPO=<owner>/<repo> go test -count=1 -timeout 4h -run Te
 実行の結果は、この見出しの下に、実行ごとの見出し `#### 実行の記録 (<日付>)` で残す。日付は `2026-09-19` の形で書く。新しい記録を上に足し、前の記録は消さない。
 
 - 「確かめること」の表の行ごとに、結果 (`PASS`、`FAIL`、`N/A`) と、その行が示した要件のIDを書く。`FAIL` と `N/A` の行には、見たことを1文で書く。
-- Claude Code のバージョンと、cumin-works の main のコミット (plugin の版) を書く ([Agentの実機の確認](agent-live-check.md) の「記録の決まり」)。
+- 実行したコマンド (手順8のスクリプト、手順10から手順15の slash command と頼んだ文、手順9と手順17の数え方) と、Claude Code のバージョンと、cumin-works の main のコミット (plugin の版) を書く ([Agentの実機の確認](agent-live-check.md) の「記録の決まり」)。
 - 報告の全文は貼らない。行ごとの結果と、1文の説明だけにする。
 - 次のものは書かない: アカウントの名前、Organization と App の名前、セッションの番号、手元の絶対パス (plugin を入れた場所を含む)、Client ID、使用率の数値。
