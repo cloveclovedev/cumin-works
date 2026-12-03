@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="380" viewBox="0 0 860 380" font-family="sans-serif" font-size="13">
+  <rect width="860" height="380" fill="#ffffff"/>
+  <text x="200" y="28" text-anchor="middle" font-size="16" font-weight="600">Before: one form for each skill</text>
+  <text x="640" y="28" text-anchor="middle" font-size="16" font-weight="600">After: one form in four skills</text>
+  <line x1="420" y1="15" x2="420" y2="365" stroke="#999" stroke-dasharray="4 4"/>
+  <g fill="#f4f4f4" stroke="#555">
+    <rect x="20" y="60" width="170" height="44" rx="4"/>
+    <rect x="20" y="130" width="170" height="44" rx="4"/>
+    <rect x="20" y="200" width="170" height="44" rx="4"/>
+    <rect x="20" y="270" width="170" height="44" rx="4"/>
+    <rect x="230" y="60" width="170" height="44" rx="4"/>
+    <rect x="230" y="130" width="170" height="44" rx="4"/>
+    <rect x="230" y="200" width="170" height="44" rx="4"/>
+    <rect x="230" y="270" width="170" height="44" rx="4"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="105" y="87">merge-decision</text>
+    <text x="105" y="157">plan-review</text>
+    <text x="105" y="227">decision-request</text>
+    <text x="105" y="297">acceptance-leftovers</text>
+    <text x="315" y="87">four headings</text>
+    <text x="315" y="157">table and points</text>
+    <text x="315" y="227">three parts</text>
+    <text x="315" y="290">table of leftovers,</text>
+    <text x="315" y="305">only with open work</text>
+  </g>
+  <g stroke="#555" marker-end="url(#a)">
+    <line x1="190" y1="82" x2="226" y2="82"/>
+    <line x1="190" y1="152" x2="226" y2="152"/>
+    <line x1="190" y1="222" x2="226" y2="222"/>
+    <line x1="190" y1="292" x2="226" y2="292"/>
+  </g>
+  <defs>
+    <marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#555"/></marker>
+    <marker id="r" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#c62828"/></marker>
+  </defs>
+  <rect x="450" y="150" width="150" height="80" rx="4" fill="#ffebee" stroke="#c62828" stroke-width="2"/>
+  <g text-anchor="middle" fill="#c62828">
+    <text x="525" y="176" font-weight="600">report.md</text>
+    <text x="525" y="194">five parts,</text>
+    <text x="525" y="210">at most 30 lines,</text>
+    <text x="525" y="224">facts apart from guesses</text>
+  </g>
+  <g fill="#f4f4f4" stroke="#555">
+    <rect x="660" y="60" width="180" height="44" rx="4"/>
+    <rect x="660" y="130" width="180" height="44" rx="4"/>
+    <rect x="660" y="200" width="180" height="44" rx="4"/>
+    <rect x="660" y="270" width="180" height="44" rx="4"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="750" y="80">merge-decision</text>
+    <text x="750" y="150">plan-review</text>
+    <text x="750" y="220">decision-request</text>
+    <text x="750" y="290">acceptance-leftovers</text>
+    <g font-size="11" fill="#555">
+      <text x="750" y="96">copy + what it writes</text>
+      <text x="750" y="166">copy + what it writes</text>
+      <text x="750" y="236">copy + what it writes</text>
+      <text x="750" y="306">copy, also with no open work</text>
+    </g>
+  </g>
+  <g stroke="#c62828" stroke-width="2" marker-end="url(#r)">
+    <line x1="600" y1="175" x2="656" y2="85"/>
+    <line x1="600" y1="185" x2="656" y2="155"/>
+    <line x1="600" y1="200" x2="656" y2="222"/>
+    <line x1="600" y1="215" x2="656" y2="290"/>
+  </g>
+  <text x="640" y="350" text-anchor="middle" font-size="12" fill="#555">A test fails when a copy differs or a part has no row.</text>
+</svg>
