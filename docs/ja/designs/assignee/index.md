@@ -34,8 +34,10 @@
 assigneeが1人でもいるIssueには、呼び出しを送らない。そのassigneeが`cumin/status/ready`を付けたMaintainerでなくても、そのままにする。
 
 - 理由: `CWK-ACCESS-010`が決めるのは、assigneeがいないときだけである。assigneeを替えるのは、Maintainerである（`CWK-ACCESS-011`）。
-- 理由: 「Add assignees to an issue」は、今のassigneeを置き換えずに足す。それでも呼ばなければ、2人目のassigneeを作ることがない。
+- 理由: 「Add assignees to an issue」は、今のassigneeを置き換えずに足す。assigneeのいるIssueに呼ばなければ、cuminが2人目のassigneeを足すことはない。
 - 採らなかった案: 付けたMaintainerと違うassigneeを、付けたMaintainerに替える。Maintainerが手で決めた担当を、cuminが上書きする。
+- 受け入れた限界: スナップショットを読んでから呼び出すまでの間に、Maintainerが手でassigneeを付けると、assigneeが2人になる。この間は1回の定期確認の中だけで短く、起きてもMaintainerが手で1人を外せば直る。
+- 採らなかった案: 呼び出しの直前に、そのIssueのassigneeを読み直す。Issueごとに読み取りが1回増え、読み直したあとの間はやはり残る。
 
 ### 付けられなくても依頼は送る
 
@@ -47,9 +49,3 @@ GitHubが付けることを断ったら、cuminはエラーのログを1行だ�
 - 採らなかった案: 付けられるまで着手を待つ。依頼が付けることに左右され、GitHubが断り続けると、Issueがいつまでも始まらない。
 - 採らなかった案: 付けられなかったことを通知する。今の範囲では、ログで足りる。
 
-## 未決事項
-
-| 決める、または確かめること | どこで |
-|---|---|
-| assigneeを替えたときに次の判断を新しいAssigneeに求めること（`CWK-ACCESS-011`） | #934 の範囲の外 |
-| 実装Issueの`cumin/status/ready`を付けてよいアカウントを、Assigneeで確かめること（`CWK-ACCESS-012`） | #934 の範囲の外 |
