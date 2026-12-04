@@ -19,12 +19,13 @@ import (
 )
 
 // Settings of the Host that a repository cannot set: the target
-// repositories, the poll, the work directory, the quota of the account, and
-// the GitHub Apps whose private keys live on the Host. A name here covers
+// repositories, the poll, the work directory, the quota of the account, what
+// cumin status shows on the Host, and the GitHub Apps whose private keys
+// live on the Host. A name here covers
 // its whole table.
 var hostOnlySettings = []string{
 	"repositories", "work_dir", "poll_interval", "idle_poll_interval", "max_issues_in_progress",
-	"quota", "github_apps",
+	"quota", "status", "github_apps",
 }
 
 // Keys of a role that a repository cannot set: the executable is a path of
@@ -212,7 +213,7 @@ type badKey struct {
 }
 
 // undecodedKeys tells the keys of the Host from the unknown ones. A key of
-// the Host that names a table (quota, github_apps) is reported once, by the
+// the Host that names a table (quota, status, github_apps) is reported once, by the
 // name of the table, because the parser reports the table and every key
 // below it.
 func undecodedKeys(md toml.MetaData) []badKey {

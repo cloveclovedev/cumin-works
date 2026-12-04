@@ -315,6 +315,7 @@ func TestWithRepository_AKeyOfTheHostIsAnError(t *testing.T) {
 		{"idle_poll_interval = \"10m\"\n", "idle_poll_interval: " + reasonHostOnly},
 		{"max_issues_in_progress = 4\n", "max_issues_in_progress: " + reasonHostOnly},
 		{"[quota.five_hour]\nthreshold = 100\n", "quota: " + reasonHostOnly},
+		{"[status]\nweeks = 2\n", "status: " + reasonHostOnly},
 		{"[github_apps.example-org]\ncumin-core = \"client-id\"\n", "github_apps: " + reasonHostOnly},
 		{"[roles.implementer]\ncli_path = \"/tmp/claude\"\n", "roles.implementer.cli_path: " + reasonHostOnly},
 		{"[roles.implementer]\ntime_limit = \"55m\"\n", "roles.implementer.time_limit: " + reasonHostOnly},
