@@ -7,7 +7,7 @@ skinparam defaultFontName sans-serif
 
 start
 :a poll or the end of a run decides\na request to an agent (any request);
-if (stored usage read at most 5 minutes ago?) then (yes)
+if (stored usage read within quota.read_interval?) then (yes)
   :no minimal run;\nthe stored usage decides;
 else (no)
 if (stopped, the next try time is still ahead\n(from the stored usage), and no new allowance (resume agent starts)) then (yes)
@@ -28,7 +28,7 @@ else (yes)
 endif
 :store the usage, its reset times,\nand the time of the read;
 endif
-:5h limit = threshold of the current time band\n(100% while the allowance of the Operator holds);
+:5h limit = quota.five_hour.threshold\n(100% while the allowance of the Operator holds);
 :weekly limit = pace limit\ntarget x min(1, (elapsed + lead) / 7 days);
 if (5h usage >= 5h limit\nor weekly usage >= weekly limit?) then (yes)
   :stop agent starts: no label change, no count;\nnotify once for each window;\ncompute the next try time (for resume agent starts);

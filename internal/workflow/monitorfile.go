@@ -34,11 +34,10 @@ type MonitorFacts struct {
 	// there is one.
 	Usage     quota.Usage
 	UsageKept bool
-	// QuotaSettings, Allowance, and Location decide the limits at
-	// PollEnded, as the check before a start does.
+	// QuotaSettings and Allowance decide the limits at PollEnded, as the
+	// check before a start does.
 	QuotaSettings config.QuotaSettings
 	Allowance     quota.Allowance
-	Location      *time.Location
 	// Running are the agent runs that cumin holds as running, in any order.
 	Running []state.MonitorAgent
 	// Waiting are the issues that wait for a Maintainer, in the order of
@@ -144,7 +143,7 @@ func monitorQuota(facts MonitorFacts) state.MonitorQuota {
 	if !facts.UsageKept {
 		return state.MonitorQuota{State: state.MonitorQuotaOpen}
 	}
-	decision := quota.Decide(facts.Usage, facts.QuotaSettings, facts.Allowance, facts.PollEnded, facts.Location)
+	decision := quota.Decide(facts.Usage, facts.QuotaSettings, facts.Allowance, facts.PollEnded)
 	if decision.Allows() {
 		return state.MonitorQuota{State: state.MonitorQuotaOpen}
 	}
@@ -152,7 +151,7 @@ func monitorQuota(facts MonitorFacts) state.MonitorQuota {
 	for _, name := range decision.Stopped {
 		stopped.StoppedWindows = append(stopped.StoppedWindows, string(name))
 	}
-	if next, ok := quota.NextTry(facts.Usage, facts.QuotaSettings, facts.Allowance, facts.PollEnded, facts.Location); ok {
+	if next, ok := quota.NextTry(facts.Usage, facts.QuotaSettings, facts.Allowance, facts.PollEnded); ok {
 		stopped.NextTryAt = &next
 	}
 	return stopped
@@ -172,7 +171,6 @@ func (s *Service) writeMonitorFile(stopRequested bool) {
 		StopRequested: stopRequested,
 		QuotaUnread:   s.quotaUnreadInPoll(),
 		QuotaSettings: s.quotaSettings(),
-		Location:      s.location(),
 
 		FailedToolChecks: s.repositoriesWithAFailedToolCheck(),
 	}

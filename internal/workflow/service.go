@@ -103,10 +103,6 @@ type Service struct {
 	// means time.Now.
 	// Tests set it, so that a week passes without waiting.
 	Now func() time.Time
-	// Location is the time zone of the time bands of the 5h quota window.
-	// Nil means time.Local, the zone of the Host. Tests set it, so that
-	// the zone of the machine does not change a result.
-	Location *time.Location
 	// StopRequestPath is the stop request file that `cumin stop
 	// --after-current-runs` writes (stopafterruns.go). Each poll reads it. Empty
 	// means that cumin never stops that way.

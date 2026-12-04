@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/cloveclovedev/cumin-works/internal/agent"
-	"github.com/cloveclovedev/cumin-works/internal/core/config"
 	"github.com/cloveclovedev/cumin-works/internal/core/state"
 	"github.com/cloveclovedev/cumin-works/internal/platform/github/githubtest"
 	"github.com/cloveclovedev/cumin-works/internal/workflow"
@@ -62,12 +61,13 @@ func TestAFiveHourLimitStopsTheStartAndNotifiesOnce(t *testing.T) {
 	}
 }
 
-// A time band with a higher threshold lets the same usage start.
-func TestAHigherTimeBandLetsTheStartGoOn(t *testing.T) {
+// CWK-LIMIT-006: a higher quota.five_hour.threshold lets the same usage
+// start.
+func TestAHigherFiveHourThresholdLetsTheStartGoOn(t *testing.T) {
 	sc := newScene(t)
 	sc.addPullRequest(21, sc.remoteHead, implementerSlug, true)
 	sc.setQuota(t, 0.90, sceneNow.Add(2*time.Hour), 0.10, sceneNow.Add(time.Hour))
-	sc.quota.FiveHour.Bands = bandOverTheWholeDay(95)
+	sc.quota.FiveHour.Threshold = 95
 	sc.pollAndWait(t, sc.service())
 
 	if n := sc.agentRuns(t); n != 1 {
@@ -242,12 +242,6 @@ func TestTheCheckOfTheInfoLogsIgnoresTheTimestamp(t *testing.T) {
 	}
 }
 
-// bandOverTheWholeDay is one time band from 00:00 to 00:00 minus a minute,
-// so that it holds every time of the tests.
-func bandOverTheWholeDay(threshold int) []config.TimeBand {
-	return []config.TimeBand{{From: 0, To: 23*60 + 59, Threshold: threshold}}
-}
-
 // "stop agent starts": a notification that the channel did not take is sent again at the
 // next poll that is still stopped, and then no more.
 func TestAFailedNotificationIsSentAgain(t *testing.T) {
@@ -331,31 +325,6 @@ func TestAFiveHourStopWaitsForItsResetWithoutAMinimalRun(t *testing.T) {
 	}
 	if n := sc.agentRuns(t); n != 1 {
 		t.Errorf("%d agent runs after the reset, want 1", n)
-	}
-}
-
-// "resume agent starts": a time band with a higher threshold ends the wait at its start.
-func TestAHigherTimeBandEndsTheWait(t *testing.T) {
-	sc := newScene(t)
-	sc.addPullRequest(21, sc.remoteHead, implementerSlug, true)
-	local := sceneNow.In(sceneZone)
-	start := time.Date(local.Year(), local.Month(), local.Day(), local.Hour()+1, 0, 0, 0, sceneZone)
-	from := config.TimeOfDay(start.Hour() * 60)
-	sc.quota.FiveHour.Bands = []config.TimeBand{{From: from, To: (from + 120) % (24 * 60), Threshold: 95}}
-	sc.setQuota(t, 0.90, sceneNow.Add(4*time.Hour), 0.10, sceneNow.Add(time.Hour))
-	service := sc.service()
-	withState(t, service)
-	sc.pollAndWait(t, service)
-	sc.clock.Set(start.Add(-time.Minute))
-	sc.pollAndWait(t, service)
-	if n := sc.quotaRuns(t); n != 1 {
-		t.Errorf("%d minimal runs before the band, want 1", n)
-	}
-
-	sc.clock.Set(start)
-	sc.pollAndWait(t, service)
-	if n := sc.agentRuns(t); n != 1 {
-		t.Errorf("%d agent runs in the band, want 1", n)
 	}
 }
 
@@ -595,6 +564,27 @@ func TestAStoredUsageThatIsNewEnoughDecidesTheStartWithoutAMinimalRun(t *testing
 	service := sc.service()
 	withState(t, service)
 	storeUsage(service, 0.10, sceneNow.Add(-5*time.Minute))
+	sc.pollAndWait(t, service)
+
+	if n := sc.quotaRuns(t); n != 0 {
+		t.Errorf("%d minimal runs, want 0", n)
+	}
+	if n := sc.agentRuns(t); n != 1 {
+		t.Errorf("%d agent runs, want 1", n)
+	}
+}
+
+// CWK-LIMIT-003: with quota.read_interval of 10 minutes, a start 8 minutes
+// after a read makes no minimal run. A minimal run would read a usage at
+// the limit here, and would stop the start.
+func TestAStoredUsageWithinALongerReadIntervalDecidesTheStartWithoutAMinimalRun(t *testing.T) {
+	sc := newScene(t)
+	sc.addPullRequest(21, sc.remoteHead, implementerSlug, true)
+	sc.setQuota(t, 0.90, sceneNow.Add(2*time.Hour), 0.10, sceneNow.Add(time.Hour))
+	sc.quota.ReadInterval = 10 * time.Minute
+	service := sc.service()
+	withState(t, service)
+	storeUsage(service, 0.10, sceneNow.Add(-8*time.Minute))
 	sc.pollAndWait(t, service)
 
 	if n := sc.quotaRuns(t); n != 0 {
