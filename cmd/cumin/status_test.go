@@ -504,6 +504,35 @@ func TestStatusShowsTheCurrentWeekAndTheNewestPastWeeks(t *testing.T) {
 	}
 }
 
+// A week without a record counts as one of the status.weeks past weeks:
+// cumin status shows no record older than the last status.weeks weeks.
+func TestStatusCountsAWeekWithoutARecordAsAPastWeek(t *testing.T) {
+	dir := t.TempDir()
+	current := statusAt.Add(48 * time.Hour)
+	var weeks []state.WeekRecord
+	for _, back := range []int{9, 8, 7, 6, 1, 0} {
+		reset := current.Add(-time.Duration(back) * 7 * 24 * time.Hour)
+		weeks = append(weeks, state.WeekRecord{ResetsAt: reset, Utilization: float64(back) / 10, ReadAt: reset.Add(-time.Hour), Target: 80 + back})
+	}
+	if err := state.WriteWeeks(filepath.Join(dir, state.WeeksFileName), weeks); err != nil {
+		t.Fatal(err)
+	}
+	week := func(back int) string { return stamp(current.Add(-time.Duration(back)*7*24*time.Hour), statusZone) }
+	stopped := ", agent starts stopped for 5h 0s, weekly 0s, unread 0s\n"
+	want := "Weeks:\n" +
+		"  resets at " + week(0) + " (current week): 0.0% used, target 80%" + stopped +
+		"  resets at " + week(1) + ": 10.0% used, target 81%" + stopped + "\n"
+	settings := statusSettings()
+	settings.Status.Weeks = 4
+	var out bytes.Buffer
+	if err := writeStatus(t.Context(), &out, settings, dir, statusAt, statusZone, readFake(t)); err != nil {
+		t.Fatalf("writeStatus: %v", err)
+	}
+	if !strings.Contains(out.String(), want) {
+		t.Errorf("the report has no %q:\n%s", want, out.String())
+	}
+}
+
 // A week record file that is missing or broken costs its own lines only:
 // the report says so in one line and does not fail. cumin status writes
 // no file.

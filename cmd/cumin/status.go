@@ -342,10 +342,12 @@ var stoppedCauses = []string{"5h", "weekly", "unread"}
 
 // writeWeeks writes the records of the week record file that cumin run
 // keeps (CWK-LIMIT-009, CWK-LIMIT-011): one line for the current week, and
-// one line for each of the newest past weeks, newest first. A week without a
-// record has no line. The current week is the record whose reset time is
-// after at. A file that is missing or unreadable costs these lines only:
-// the exit code does not change.
+// one line for each record of the last past weeks, newest first. A record
+// of the last past weeks resets in the 7*past days before at. A week
+// without a record has no line, but it counts as one of the past weeks.
+// The current week is the record whose reset time is after at. A file
+// that is missing or unreadable costs these lines only: the exit code does
+// not change.
 func writeWeeks(w io.Writer, past int, stateDir string, at time.Time, loc *time.Location) {
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Weeks:")
@@ -359,15 +361,13 @@ func writeWeeks(w io.Writer, past int, stateDir string, at time.Time, loc *time.
 		fmt.Fprintf(w, "  no week record (%s): cumin run keeps one at each read of the usage\n", path)
 		return
 	}
+	since := at.Add(-time.Duration(past) * 7 * 24 * time.Hour)
 	var lines []string
 	for i := len(weeks) - 1; i >= 0; i-- {
 		week := weeks[i]
 		current := week.ResetsAt.After(at)
-		if !current {
-			if past == 0 {
-				continue
-			}
-			past--
+		if !current && !week.ResetsAt.After(since) {
+			break
 		}
 		lines = append(lines, weekLine(week, current, loc))
 	}
