@@ -1,8 +1,9 @@
 package state
 
 // This file is the week record file of the Host (CWK-LIMIT-009, one record
-// for each week of the weekly limit). Only `cumin run` writes it, at each
-// read of the quota usage that succeeds. The file keeps the usage of a past
+// for each week of the weekly limit). Only `cumin run` writes it: at each
+// read of the quota usage that succeeds, and at the end of a poll that adds
+// stopped time (CWK-LIMIT-011). The file keeps the usage of a past
 // week after the weekly reset, which the state file loses
 // (docs/ja/designs/usage-limits/index.md).
 
@@ -132,8 +133,10 @@ const weekLength = 7 * 24 * time.Hour
 // time of the newest record, the step goes to a new record whose reset
 // time is the first one 7 days later that is after at. That record holds
 // no read: its utilization and target are 0, and its time of the read is
-// at, so that a read that came in late still goes to the record of its
-// week (AddWeekRead). Without any record, the list stays empty.
+// the start of its week, 7 days before its reset time. Every real read of
+// that week is at or after that time, so that it replaces the record, and
+// a read of an earlier week still goes to its own record (AddWeekRead).
+// Without any record, the list stays empty.
 func AddStoppedTime(weeks []WeekRecord, at time.Time, causes []string, step time.Duration) []WeekRecord {
 	if len(weeks) == 0 || len(causes) == 0 || step <= 0 {
 		return weeks
@@ -144,7 +147,7 @@ func AddStoppedTime(weeks []WeekRecord, at time.Time, causes []string, step time
 		for !at.Before(reset) {
 			reset = reset.Add(weekLength)
 		}
-		out = append(out, WeekRecord{ResetsAt: reset, ReadAt: at})
+		out = append(out, WeekRecord{ResetsAt: reset, ReadAt: reset.Add(-weekLength)})
 	}
 	last := &out[len(out)-1]
 	stopped := make(map[string]float64, len(last.StoppedSeconds)+len(causes))
