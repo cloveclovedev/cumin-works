@@ -138,6 +138,9 @@ func TestWeeks_TheStoppedTimeAfterTheResetGoesToANewWeek(t *testing.T) {
 	if !weeks[1].ReadAt.Equal(weekReset) || weeks[1].Utilization != 0 || weeks[1].Target != 0 {
 		t.Fatalf("the new record = %+v, want no read, with the time of the read at %v", weeks[1], weekReset)
 	}
+	if weeks[1].HasRead() || !weeks[0].HasRead() {
+		t.Fatalf("HasRead of the records = %v, %v, want true, false", weeks[0].HasRead(), weeks[1].HasRead())
+	}
 	early := state.WeekRecord{ResetsAt: next, Utilization: 0.02, ReadAt: weekReset.Add(2 * time.Minute), Target: 85}
 	if got := state.AddWeekRead(weeks, early); len(got) != 2 || got[1].Utilization != 0.02 || got[1].StoppedSeconds["unread"] != 60 {
 		t.Fatalf("records after a read of the new week from before the step = %+v, want the read with the stopped time kept", got)

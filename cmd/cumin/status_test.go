@@ -441,3 +441,113 @@ func TestCoreClientIDNeedsOnlyTheCuminCoreApp(t *testing.T) {
 		t.Errorf("err = %v, want one that names the key", err)
 	}
 }
+
+// writeWeekRecords writes the week record file with one record for the
+// current week, which resets 2 days after statusAt, and with past records
+// for the weeks before it. The usage of each record is 10% for each week
+// back. The past record 2 weeks back holds no read, as the stopped time
+// creates it.
+func writeWeekRecords(t *testing.T, dir string, past int) time.Time {
+	t.Helper()
+	current := statusAt.Add(48 * time.Hour)
+	var weeks []state.WeekRecord
+	for back := past; back >= 0; back-- {
+		reset := current.Add(-time.Duration(back) * 7 * 24 * time.Hour)
+		week := state.WeekRecord{
+			ResetsAt:       reset,
+			Utilization:    float64(back) / 10,
+			ReadAt:         reset.Add(-time.Hour),
+			Target:         80 + back,
+			StoppedSeconds: map[string]float64{"5h": 5400, "unread": 59.6},
+		}
+		if back == 2 {
+			week = state.WeekRecord{ResetsAt: reset, ReadAt: reset.Add(-7 * 24 * time.Hour), StoppedSeconds: map[string]float64{"weekly": 60}}
+		}
+		weeks = append(weeks, week)
+	}
+	if err := state.WriteWeeks(filepath.Join(dir, state.WeeksFileName), weeks); err != nil {
+		t.Fatal(err)
+	}
+	return current
+}
+
+// cumin status shows the current week and the status.weeks newest past
+// weeks, newest first, each with its usage, its target, and the stopped
+// time for each cause. With status.weeks = 0, only the current week.
+func TestStatusShowsTheCurrentWeekAndTheNewestPastWeeks(t *testing.T) {
+	dir := t.TempDir()
+	current := writeWeekRecords(t, dir, 6)
+	week := func(back int) string { return stamp(current.Add(-time.Duration(back)*7*24*time.Hour), statusZone) }
+	stopped := ", agent starts stopped for 5h 1h30m0s, weekly 0s, unread 1m0s\n"
+	currentLine := "  resets at " + week(0) + " (current week): 0.0% used, target 80%" + stopped
+	tests := []struct {
+		weeks int
+		want  string
+	}{
+		{4, "Weeks:\n" + currentLine +
+			"  resets at " + week(1) + ": 10.0% used, target 81%" + stopped +
+			"  resets at " + week(2) + ": usage not read, agent starts stopped for 5h 0s, weekly 1m0s, unread 0s\n" +
+			"  resets at " + week(3) + ": 30.0% used, target 83%" + stopped +
+			"  resets at " + week(4) + ": 40.0% used, target 84%" + stopped + "\n"},
+		{0, "Weeks:\n" + currentLine + "\n"},
+	}
+	for _, tt := range tests {
+		settings := statusSettings()
+		settings.Status.Weeks = tt.weeks
+		var out bytes.Buffer
+		if err := writeStatus(t.Context(), &out, settings, dir, statusAt, statusZone, readFake(t)); err != nil {
+			t.Fatalf("writeStatus: %v", err)
+		}
+		if !strings.Contains(out.String(), "Quota:\n") || !strings.Contains(out.String(), tt.want) {
+			t.Errorf("status.weeks = %d: the report has no %q:\n%s", tt.weeks, tt.want, out.String())
+		}
+	}
+}
+
+// A week record file that is missing or broken costs its own lines only:
+// the report says so in one line and does not fail. cumin status writes
+// no file.
+func TestStatusGoesOnWithoutAWeekRecordFile(t *testing.T) {
+	missing := t.TempDir()
+	broken := t.TempDir()
+	brokenPath := filepath.Join(broken, state.WeeksFileName)
+	if err := os.WriteFile(brokenPath, []byte(`{"version": 2}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for dir, want := range map[string]string{
+		missing: "Weeks:\n  no week record (" + filepath.Join(missing, state.WeeksFileName) + "): cumin run keeps one at each read of the usage\n\n",
+		broken:  "Weeks:\n  the week record file was not read: weeks: read " + brokenPath + ": version 2, want 1\n\n",
+	} {
+		before := dirEntries(t, dir)
+		settings := statusSettings()
+		settings.Status.Weeks = 4
+		var out bytes.Buffer
+		if err := writeStatus(t.Context(), &out, settings, dir, statusAt, statusZone, readFake(t)); err != nil {
+			t.Fatalf("writeStatus: %v", err)
+		}
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("the report has no %q:\n%s", want, out.String())
+		}
+		if after := dirEntries(t, dir); after != before {
+			t.Errorf("the state directory changed from %q to %q", before, after)
+		}
+	}
+}
+
+// dirEntries is the names and the contents of the files in dir.
+func dirEntries(t *testing.T, dir string) string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	for _, entry := range entries {
+		raw, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		b.WriteString(entry.Name() + "=" + string(raw) + "\n")
+	}
+	return b.String()
+}

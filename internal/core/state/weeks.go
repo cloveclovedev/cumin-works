@@ -127,6 +127,11 @@ func replaceWeek(weeks []WeekRecord, i int, read WeekRecord) []WeekRecord {
 // weekLength is the length of the window of the weekly limit.
 const weekLength = 7 * 24 * time.Hour
 
+// HasRead reports whether the record holds a read of the usage. A record
+// that AddStoppedTime created holds none: its time of the read is the start
+// of its week, 7 days before its reset time.
+func (r WeekRecord) HasRead() bool { return !r.ReadAt.Equal(r.ResetsAt.Add(-weekLength)) }
+
 // AddStoppedTime adds one step of stopped time at the time at to each
 // cause, and returns the new list (CWK-LIMIT-011, time for each cause).
 // The step goes to the newest record. When at is at or after the reset
