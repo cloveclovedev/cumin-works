@@ -3,7 +3,7 @@ package workflow
 // This file does one poll: it creates the missing labels, decides whether a
 // repository is due, reads the snapshot, and applies the actions that the
 // pure rules decide (pollRepository). It also keeps what the loop knows of
-// the last poll of each repository. docs/ja/designs/poll.md.
+// the last poll of each repository. docs/ja/designs-old/poll.md.
 
 import (
 	"context"

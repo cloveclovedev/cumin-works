@@ -4,7 +4,7 @@ package agent
 // token of the role limited to the repository, read the bot identity of the
 // role, then run the CLI in the work directory. It also reads the quota
 // usage, which the caller asks for before a start of an agent.
-// docs/ja/designs/agent-run.md (the topic on the steps of one request)
+// docs/ja/designs-old/agent-run.md (the topic on the steps of one request)
 // records the order and the reasons. The rest of cumin calls only Start.
 
 import (
@@ -127,7 +127,7 @@ type StartRequest struct {
 // role. The caller decides the limits ("stop agent starts") before every
 // start of an agent, in its one check before a start; Start itself reads
 // nothing, so that a start costs no minimal run while the caller holds a
-// usage that is new enough (designs/usage-limits/start-check.md). An
+// usage that is new enough (docs/ja/designs/usage-limits/start-check.md). An
 // error is a *QuotaNotRead.
 func (s *Service) ReadQuota(ctx context.Context, role config.Role) (QuotaUsage, error) {
 	settings, ok := s.Roles[role]
@@ -300,7 +300,7 @@ const stopMargin = 5 * time.Second
 // StopBudget is the longest time that one run takes to end after its
 // context is cancelled: SIGTERM to the process group of the CLI, SIGKILL
 // after the grace of the adapter, and the clean-up that follows
-// (docs/ja/designs/agent-run.md, the topic on the time limit of a run).
+// (docs/ja/designs-old/agent-run.md, the topic on the time limit of a run).
 //
 // A caller that waits for the runs of a stop must wait at least this long.
 // A shorter wait can end cumin while a CLI of an agent is still alive with

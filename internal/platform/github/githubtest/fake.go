@@ -2,7 +2,7 @@
 // real client of internal/platform/github talks to it over HTTP. It has only
 // the endpoints that a test needs, and keeps its state in memory.
 //
-// docs/ja/designs/cumin-core.md, topic "Two layers of tests".
+// docs/ja/designs-old/cumin-core.md, topic "Two layers of tests".
 package githubtest
 
 import (

@@ -121,7 +121,7 @@ func (c *AppClient) CreateInstallationToken(ctx context.Context, cred AppCredent
 
 // CreateReadToken creates an installation access token that only reads the
 // contents of the one repository: the token of a git clone and a git fetch
-// of cumin (docs/ja/designs/agent-run.md, the topic on the work directory).
+// of cumin (docs/ja/designs-old/agent-run.md, the topic on the work directory).
 // A token can hold fewer permissions than its App (docs.github.com, REST,
 // "Create an installation access token for an app": "permissions"). app is
 // an agent role; each role App holds the read of Contents.

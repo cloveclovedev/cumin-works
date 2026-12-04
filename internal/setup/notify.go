@@ -5,7 +5,7 @@ package setup
 // read from standard input, never from an argument, and it never reaches
 // the output.
 //
-// docs/ja/designs/cumin-core.md, the topics on the Keychain items and on
+// docs/ja/designs-old/cumin-core.md, the topics on the Keychain items and on
 // notifications.
 
 import (

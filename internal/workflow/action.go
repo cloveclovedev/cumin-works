@@ -6,7 +6,7 @@ package workflow
 // it is written there, in lower case. The logs, the notifications, and the
 // stop note name an action by it.
 //
-// docs/ja/designs/cumin-core.md, the topic on the names of the actions.
+// docs/ja/designs-old/cumin-core.md, the topic on the names of the actions.
 
 // ActionName is the name of one action of cumin.
 type ActionName string

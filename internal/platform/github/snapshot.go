@@ -98,7 +98,7 @@ const (
 // RepositorySnapshot is what one poll reads of one repository: the open
 // requirement issues with their sub-issues, and the rate limit of the call.
 // The sub-issues carry no pull request: ReadPullRequests reads those.
-// docs/ja/designs/poll.md, topic "What one poll reads".
+// docs/ja/designs-old/poll.md, topic "What one poll reads".
 type RepositorySnapshot struct {
 	// Unread are the issues over a limit of the query. RequirementIssues
 	// holds no requirement issue of them: no rule decides on a partial issue.

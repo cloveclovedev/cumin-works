@@ -2,7 +2,7 @@ package workflow
 
 // This file is pure, like domain.go: the branch name of an implementation
 // issue and the request texts of the Implementer and the Planner.
-// docs/ja/designs/poll.md, the topics on the requests to the Implementer
+// docs/ja/designs-old/poll.md, the topics on the requests to the Implementer
 // and to the Planner, records the rules.
 
 import (

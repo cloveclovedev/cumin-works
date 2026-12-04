@@ -28,7 +28,7 @@ var appPermissions = map[string]map[string]string{
 		"issues":        permissionWrite,
 		// Only cumin-core reads the checks. A private repository refuses
 		// these reads to a token without the three permissions
-		// (docs/ja/designs/poll.md).
+		// (docs/ja/designs-old/poll.md).
 		"checks":   permissionRead, // the check runs and their annotations
 		"statuses": permissionRead, // the commit statuses
 		"actions":  permissionRead, // the job logs

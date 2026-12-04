@@ -267,7 +267,7 @@ func DefaultPath() (string, error) {
 }
 
 // DefaultStateDir returns the directory of the files that cumin run
-// writes on the Host: ~/.local/state/cumin (docs/ja/designs/cumin-core.md,
+// writes on the Host: ~/.local/state/cumin (docs/ja/designs-old/cumin-core.md,
 // the topic on the files of the Host).
 func DefaultStateDir() (string, error) {
 	home, err := os.UserHomeDir()

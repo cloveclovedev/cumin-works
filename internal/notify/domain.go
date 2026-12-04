@@ -52,7 +52,7 @@ type Notification struct {
 // other lines name the repository, the subject, and the link.
 //
 // The text is the only value that crosses to a sender, so that a provider
-// package never has to import this one (docs/ja/designs/cumin-core.md, the
+// package never has to import this one (docs/ja/designs-old/cumin-core.md, the
 // topic on notifications).
 func Message(n Notification) string {
 	var lines []string

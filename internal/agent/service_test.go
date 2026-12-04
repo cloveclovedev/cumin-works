@@ -134,7 +134,7 @@ func TestStart_TokenThenIdentityThenRunWithoutAQuotaRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Start reads no usage; the caller reads it in its one check before
-	// every start of an agent (designs/usage-limits/index.md).
+	// every start of an agent (docs/ja/designs/usage-limits/index.md).
 	if got := strings.TrimSpace(string(order)); got != "agent" {
 		t.Errorf("order of the runs = %q, want only the agent run", got)
 	}

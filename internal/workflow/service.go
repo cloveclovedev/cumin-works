@@ -6,7 +6,7 @@ package workflow
 // an agent, the run of one request, the kept session, and the reads of an
 // issue that more than one step file needs. poll.go holds one poll, and
 // each step file holds the actions of one role.
-// docs/ja/designs/poll.md and docs/ja/designs/cumin-core.md, the topic on
+// docs/ja/designs-old/poll.md and docs/ja/designs-old/cumin-core.md, the topic on
 // the stop.
 
 import (
@@ -236,7 +236,7 @@ type Service struct {
 // reach it: the CLI runs in its own process group.
 //
 // The ExitTimeOut of the LaunchAgent is longer than this
-// (docs/ja/designs/cumin-core.md, the topic on launchd).
+// (docs/ja/designs-old/cumin-core.md, the topic on launchd).
 const DefaultStopGrace = 15 * time.Second
 
 // inProgressKey is one issue whose agent is running.

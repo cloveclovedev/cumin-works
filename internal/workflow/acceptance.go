@@ -5,7 +5,7 @@ package workflow
 // cumin/status/accepting ("ask for the acceptance", the request again,
 // "stop the acceptance check"). It also reads the acceptance check comment.
 // plan.go holds the Planner request and the Planner run that this file
-// uses. docs/ja/designs/poll.md, the topics on the request to the Planner
+// uses. docs/ja/designs-old/poll.md, the topics on the request to the Planner
 // and on the end of a run.
 
 import (

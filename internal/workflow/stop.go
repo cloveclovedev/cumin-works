@@ -5,7 +5,7 @@ package workflow
 // name (action.go): post one comment on the issue, replace the status
 // label with cumin/status/awaiting-decision, then notify.
 //
-// docs/ja/designs/poll.md, the topic on the failure paths.
+// docs/ja/designs-old/poll.md, the topic on the failure paths.
 
 import (
 	"context"

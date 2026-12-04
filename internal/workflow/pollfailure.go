@@ -7,7 +7,7 @@ package workflow
 // repository, and a notification has to say so.
 //
 // This file counts the consecutive failures of each repository and
-// notifies once. docs/ja/designs/poll.md, the topic on a poll that keeps
+// notifies once. docs/ja/designs-old/poll.md, the topic on a poll that keeps
 // failing.
 
 import (

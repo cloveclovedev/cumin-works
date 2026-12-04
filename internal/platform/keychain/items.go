@@ -1,6 +1,6 @@
 package keychain
 
-// The Keychain items of cumin. docs/ja/designs/cumin-core.md defines them.
+// The Keychain items of cumin. docs/ja/designs-old/cumin-core.md defines them.
 
 // Service is the service name of every Keychain item of cumin.
 const Service = "cumin-works"

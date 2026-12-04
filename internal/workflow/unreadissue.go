@@ -6,7 +6,7 @@ package workflow
 // say so.
 //
 // This file remembers which issues cumin already told about, and notifies
-// once for each issue and limit. docs/ja/designs/poll.md, the topic on the
+// once for each issue and limit. docs/ja/designs-old/poll.md, the topic on the
 // notification of an issue that cumin cannot read in full.
 
 import (

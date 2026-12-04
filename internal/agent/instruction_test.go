@@ -547,7 +547,7 @@ func TestRoleFiles_DoNotCorrectTheDecisionRequest(t *testing.T) {
 }
 
 // The two forms of the address of a diagram image, as the design of the
-// private repository decides (docs/ja/designs/cumin-core.md): the address
+// private repository decides (docs/ja/designs-old/cumin-core.md): the address
 // at raw.githubusercontent.com on a public repository, and the relative
 // link on a private repository.
 var (

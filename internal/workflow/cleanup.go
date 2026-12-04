@@ -2,7 +2,7 @@ package workflow
 
 // This file cleans up after a sub-issue closes: its worktrees of every
 // role, the local branch, and its entry in the state file.
-// docs/ja/designs/agent-run.md, the topic on the work directory.
+// docs/ja/designs-old/agent-run.md, the topic on the work directory.
 
 import (
 	"context"

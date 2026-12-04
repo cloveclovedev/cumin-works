@@ -8,7 +8,7 @@ package main
 // of the weeks before it, and whether cumin stops after its runs. It
 // makes no minimal run and writes no file (docs/ja/designs/usage-limits/status.md).
 // It also shows whether cumin polls: the last poll with its errors, the failed tool checks, and the agents that cumin run
-// holds, read from the monitor file (docs/ja/designs/status-menu-bar.md, the topic on cumin status).
+// holds, read from the monitor file (docs/ja/designs-old/status-menu-bar.md, the topic on cumin status).
 // The usage numbers go to the terminal only, never to a log.
 
 import (

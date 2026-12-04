@@ -5,7 +5,7 @@ package state
 // app, `cumin status`). `cumin status` reads it for its report only, and
 // cumin decides nothing from it; a lost file only makes the display old
 // until the next write
-// (designs/status-menu-bar.md, the topic on the monitor file).
+// (docs/ja/designs-old/status-menu-bar.md, the topic on the monitor file).
 
 import (
 	"encoding/json"
@@ -35,7 +35,7 @@ const (
 )
 
 // MonitorFile is the content of the monitor file. The names of the fields
-// are the contract with the readers (designs/status-menu-bar.md, the table
+// are the contract with the readers (docs/ja/designs-old/status-menu-bar.md, the table
 // of the fields). It holds no usage number.
 type MonitorFile struct {
 	Version       int             `json:"version"`

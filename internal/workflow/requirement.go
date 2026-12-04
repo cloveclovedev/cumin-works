@@ -9,7 +9,7 @@ package workflow
 // Issue Owner of the newest cumin/status/ready that "request the split" and
 // "request the implementation" need, and the account of the newest status
 // label of a state that cumin is about to act from.
-// docs/ja/designs/poll.md, the topics on the label times and on the
+// docs/ja/designs-old/poll.md, the topics on the label times and on the
 // decision of the poll.
 
 import (

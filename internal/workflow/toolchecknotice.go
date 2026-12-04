@@ -6,7 +6,7 @@ package workflow
 // learns from it that cumin starts no agent for the repository, and does
 // not get the same message at every poll.
 //
-// docs/ja/designs/cumin-core.md, the topic on the notification of the tool
+// docs/ja/designs-old/cumin-core.md, the topic on the notification of the tool
 // checks.
 
 import (

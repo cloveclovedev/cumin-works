@@ -11,7 +11,7 @@ import (
 // The check after the Implementer ends finds the pull request of an
 // implementation issue by the branch that cumin chose and by its author, and
 // cumin-core adds the closing link when GitHub did not make it from
-// "Closes #N" (docs/ja/designs/poll.md, the topic on the end of a run).
+// "Closes #N" (docs/ja/designs-old/poll.md, the topic on the end of a run).
 
 // branchPageSize is the page size of the open pull requests of one branch.
 // A branch has one open pull request in normal work; a full page is an

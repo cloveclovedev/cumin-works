@@ -4,7 +4,7 @@ package workflow
 // passed, so the Reviewer reviews the head commit) and applies the way out of
 // cumin/status/reviewing, which the poll and the end of a Reviewer run
 // decide with the same pure function (ReviewEnd).
-// docs/ja/designs/poll.md, the topic on the Reviewer request.
+// docs/ja/designs-old/poll.md, the topic on the Reviewer request.
 
 import (
 	"context"

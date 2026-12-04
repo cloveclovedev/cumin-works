@@ -22,7 +22,7 @@ const labelTimesEvents = 100
 // LABELED_EVENT, the query still costs 1 point. The events that removed a
 // label are read because of the rule of puttingLabelEvents.
 // It runs only for a requirement issue where "mark the requirement as in
-// work" can apply (docs/ja/designs/poll.md, the topic on the label times),
+// work" can apply (docs/ja/designs-old/poll.md, the topic on the label times),
 // so the poll query keeps its cost. The sub-issues are read in the pages of
 // the snapshot (snapshotSubIssues, snapshotSubIssuePages): a next page is
 // the same query with `after`, and only an issue with more sub-issues asks

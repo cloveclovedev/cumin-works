@@ -13,7 +13,7 @@ import (
 // `__typename` of the actor is "User" for a person and "Bot" for a GitHub
 // App, and the query costs 1 point. Measured on 2026-10-05 on cumin-works:
 // with UNLABELED_EVENT beside LABELED_EVENT, it still costs 1 point. It
-// runs before each start of an agent (docs/ja/designs/poll.md, the topic
+// runs before each start of an agent (docs/ja/designs-old/poll.md, the topic
 // on the login of the Issue Owner). The sub-issues are read in the pages of
 // the query of the label times, and only when the issue itself has no event
 // of the label.
