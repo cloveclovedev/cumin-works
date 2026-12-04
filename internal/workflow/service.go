@@ -212,7 +212,7 @@ type Service struct {
 	stopNotes map[string]map[string]bool
 	// stoppedPoll is what the end of the last poll noted for the stopped
 	// time (quota.go). quotaMu guards it.
-	stoppedPoll stoppedPoll
+	stoppedPoll StoppedPoll
 
 	// failedChecks holds, for each repository, the tool checks that failed
 	// at its last poll (toolchecks.go). The polls and the ends of the runs

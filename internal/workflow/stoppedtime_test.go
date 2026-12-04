@@ -1,6 +1,7 @@
 package workflow_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -99,7 +100,7 @@ func TestAStopByAnUnreadUsageAddsTheTimeToUnread(t *testing.T) {
 
 // A usage over the threshold with no agent to start adds no time, and
 // neither does a start that waits only for a tool check.
-func TestNoStartThatTheQuotaStopsAddsNoTime(t *testing.T) {
+func TestNoTimeIsAddedWhenTheQuotaStopsNoStart(t *testing.T) {
 	t.Run("no agent to start", func(t *testing.T) {
 		sc := newScene(t)
 		if err := sc.fake.SetLabels(sc.repo, 10, []string{"risk/low"}); err != nil {
@@ -165,4 +166,42 @@ func TestTheStoppedTimeSurvivesARestartAndFollowsTheWeek(t *testing.T) {
 		t.Fatalf("records = %+v, want the past week with 120 s and a new week that resets at %v", weeks, nextReset)
 	}
 	requireStopped(t, path, map[string]float64{"5h": 120})
+}
+
+// The rule of one step of the stopped time: the causes that both polls
+// note get the time between the ends of the polls. The first poll after a
+// start, a step back of the clock, and a step of more than 3 poll
+// intervals add nothing (CWK-LIMIT-011).
+func TestStoppedStep(t *testing.T) {
+	end := sceneNow
+	noted := func(at time.Time, causes ...string) workflow.StoppedPoll {
+		poll := workflow.StoppedPoll{At: at, Causes: map[string]bool{}}
+		for _, cause := range causes {
+			poll.Causes[cause] = true
+		}
+		return poll
+	}
+	tests := []struct {
+		name       string
+		before     workflow.StoppedPoll
+		now        workflow.StoppedPoll
+		wantCauses []string
+		wantStep   time.Duration
+	}{
+		{"the causes that both polls note", noted(end, "5h", "unread"), noted(end.Add(time.Minute), "weekly", "5h", "unread"), []string{"5h", "unread"}, time.Minute},
+		{"both windows", noted(end, "weekly", "5h"), noted(end.Add(time.Minute), "5h", "weekly"), []string{"5h", "weekly"}, time.Minute},
+		{"a cause that only this poll notes", noted(end), noted(end.Add(time.Minute), "5h"), nil, 0},
+		{"the first poll after a start", noted(time.Time{}), noted(end, "5h"), nil, 0},
+		{"a step back of the clock", noted(end, "5h"), noted(end.Add(-time.Second), "5h"), nil, 0},
+		{"a step of exactly 3 poll intervals", noted(end, "5h"), noted(end.Add(3*time.Minute), "5h"), []string{"5h"}, 3 * time.Minute},
+		{"a step of more than 3 poll intervals", noted(end, "5h"), noted(end.Add(3*time.Minute+time.Second), "5h"), nil, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			causes, step := workflow.StoppedStep(tt.before, tt.now, time.Minute)
+			if !slices.Equal(causes, tt.wantCauses) || step != tt.wantStep {
+				t.Errorf("StoppedStep = %v, %v, want %v, %v", causes, step, tt.wantCauses, tt.wantStep)
+			}
+		})
+	}
 }

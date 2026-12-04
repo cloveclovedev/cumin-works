@@ -429,60 +429,73 @@ func (s *Service) keepWeek(log *slog.Logger, read agent.QuotaUsage) {
 	}
 }
 
-// stoppedPoll is what the end of one poll notes for the stopped time
+// StoppedPoll is what the end of one poll notes for the stopped time
 // (CWK-LIMIT-011, time for each cause). It lives in memory: the first poll
 // after a start of cumin adds no time.
-type stoppedPoll struct {
-	// at is the end of the poll.
-	at time.Time
-	// causes are the causes that the notes held at the end of the poll.
-	causes map[string]bool
+type StoppedPoll struct {
+	// At is the end of the poll.
+	At time.Time
+	// Causes are the causes that the notes held at the end of the poll.
+	Causes map[string]bool
 }
 
 // stoppedStepLimit is how many poll intervals a step of the stopped time
 // may last. A longer step, as after a sleep of the Host, adds nothing.
 const stoppedStepLimit = 3
 
-// addStoppedTime applies the stopped time at the end of each poll
-// (CWK-LIMIT-011, time for each cause). It adds the time since the end of
-// the poll before to each cause that the notes of both polls hold
-// (noteStopCauses), in the record of the week (state.AddStoppedTime). It
-// adds nothing at the first poll after a start of cumin, and nothing for a
-// step longer than stoppedStepLimit poll intervals or a step back of the
-// clock. A failed write is logged and stops no start.
-func (s *Service) addStoppedTime(log *slog.Logger) {
-	now := s.now()
-	s.quotaMu.Lock()
-	defer s.quotaMu.Unlock()
-	causes := map[string]bool{}
-	for _, noted := range s.stopNotes {
-		for cause := range noted {
-			causes[cause] = true
-		}
+// StoppedStep is the rule of one step of the stopped time at the end of a
+// poll (CWK-LIMIT-011, time for each cause). before is what the end of the
+// poll before noted, and now what the end of this poll notes. It returns
+// the causes that both polls note, in a fixed order, and the time since the
+// end of the poll before. It returns no cause at the first poll after a
+// start of cumin (before.At is zero), for a step back of the clock, and for
+// a step longer than stoppedStepLimit poll intervals. A poll interval of 0
+// sets no such limit.
+func StoppedStep(before, now StoppedPoll, pollInterval time.Duration) ([]string, time.Duration) {
+	if before.At.IsZero() {
+		return nil, 0
 	}
-	before := s.stoppedPoll
-	s.stoppedPoll = stoppedPoll{at: now, causes: causes}
-	if before.at.IsZero() || s.WeeksPath == "" {
-		return
-	}
-	step := now.Sub(before.at)
-	if step <= 0 || (s.PollInterval > 0 && step > stoppedStepLimit*s.PollInterval) {
-		return
+	step := now.At.Sub(before.At)
+	if step <= 0 || (pollInterval > 0 && step > stoppedStepLimit*pollInterval) {
+		return nil, 0
 	}
 	var both []string
 	for _, cause := range []string{string(quota.FiveHour), string(quota.Weekly), causeUnread} {
-		if causes[cause] && before.causes[cause] {
+		if now.Causes[cause] && before.Causes[cause] {
 			both = append(both, cause)
 		}
 	}
 	if len(both) == 0 {
+		return nil, 0
+	}
+	return both, step
+}
+
+// addStoppedTime applies the stopped time at the end of each poll
+// (CWK-LIMIT-011, time for each cause). It notes the causes of every
+// repository (noteStopCauses), and adds the step that StoppedStep decides
+// to the record of the week (state.AddStoppedTime). A failed write is
+// logged and stops no start.
+func (s *Service) addStoppedTime(log *slog.Logger) {
+	now := StoppedPoll{At: s.now(), Causes: map[string]bool{}}
+	s.quotaMu.Lock()
+	defer s.quotaMu.Unlock()
+	for _, noted := range s.stopNotes {
+		for cause := range noted {
+			now.Causes[cause] = true
+		}
+	}
+	before := s.stoppedPoll
+	s.stoppedPoll = now
+	causes, step := StoppedStep(before, now, s.PollInterval)
+	if len(causes) == 0 || s.WeeksPath == "" {
 		return
 	}
 	s.loadWeeks(log)
 	if len(*s.weeks) == 0 {
 		return
 	}
-	*s.weeks = state.AddStoppedTime(*s.weeks, now, both, step)
+	*s.weeks = state.AddStoppedTime(*s.weeks, now.At, causes, step)
 	if err := state.WriteWeeks(s.WeeksPath, *s.weeks); err != nil {
 		log.Error("the stopped time was not kept", "path", s.WeeksPath, "error", err.Error())
 	}
