@@ -324,6 +324,7 @@ func (s *Service) pollRepository(ctx context.Context, target Target, finishing b
 	s.readLabelTimes(ctx, log, token, target, &snapshot)
 	if !finishing {
 		s.readReadyIssueOwners(ctx, log, token, target, settings, &snapshot)
+		s.assignReadyIssues(ctx, log, token, target, &snapshot)
 	}
 	s.readAcceptanceComments(ctx, log, token, target, &snapshot)
 	s.readImplementingFacts(ctx, log, token, target, settings, &snapshot)

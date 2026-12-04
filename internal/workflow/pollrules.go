@@ -3,7 +3,8 @@ package workflow
 // This file is pure, like domain.go: the questions of the poll about a
 // whole repository. It holds whether the repository is in work and whether
 // its poll is due, whether cumin moves on without a Maintainer, the issues
-// to clean up, and "copy the labels to the pull request".
+// to clean up, "copy the labels to the pull request", and "assign the
+// issue".
 
 import (
 	"maps"
@@ -213,4 +214,37 @@ func settingsSource(fromRepository bool) string {
 		return "repository"
 	}
 	return "host"
+}
+
+// Assignment is one "assign the issue": the issue, and the login of the
+// Maintainer who added its newest cumin/status/ready.
+type Assignment struct {
+	Number int
+	Login  string
+}
+
+// IssuesToAssign names the issues of "assign the issue" (CWK-ACCESS-010,
+// cumin sets the assignee): a requirement issue or an open sub-issue that
+// carries cumin/status/ready, has no assignee, and whose newest
+// cumin/status/ready the poll read as the ready of a Maintainer
+// (readyOfMaintainer). An issue with an assignee keeps it, whoever it is.
+// The ready is read only for a candidate of a start (ReadyActorReads), so
+// only such an issue can be named. Lowest issue number first.
+func IssuesToAssign(snapshot Snapshot) []Assignment {
+	var assignments []Assignment
+	add := func(number int, labels, assignees []string, read bool, owner string) {
+		if slices.Contains(labels, LabelReady) && len(assignees) == 0 && readyOfMaintainer(read, owner) {
+			assignments = append(assignments, Assignment{Number: number, Login: owner})
+		}
+	}
+	for _, requirement := range snapshot.RequirementIssues {
+		add(requirement.Number, requirement.Labels, requirement.Assignees, requirement.ReadyRead, requirement.ReadyIssueOwner)
+		for _, sub := range requirement.SubIssues {
+			if !sub.Closed {
+				add(sub.Number, sub.Labels, sub.Assignees, sub.ReadyRead, sub.ReadyIssueOwner)
+			}
+		}
+	}
+	slices.SortFunc(assignments, func(a, b Assignment) int { return a.Number - b.Number })
+	return assignments
 }
