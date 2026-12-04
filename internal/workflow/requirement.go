@@ -100,25 +100,16 @@ func (s *Service) readReadyIssueOwners(ctx context.Context, log *slog.Logger, to
 // logged only: the decision of the poll does not read the assignees, so
 // the start of the same poll goes on. A later poll tries again only while
 // the issue still carries cumin/status/ready and its ready is read again.
-func (s *Service) assignReadyIssues(ctx context.Context, log *slog.Logger, token string, target Target, snapshot *Snapshot) {
-	for _, assignment := range IssuesToAssign(*snapshot) {
+// No later step of the poll reads the assignees, so the snapshot stays as
+// it was read.
+func (s *Service) assignReadyIssues(ctx context.Context, log *slog.Logger, token string, target Target, snapshot Snapshot) {
+	for _, assignment := range IssuesToAssign(snapshot) {
 		err := s.GitHub.AddAssignee(ctx, token, target.Repository.Owner, target.Repository.Name, assignment.Number, assignment.Login)
 		if err != nil {
 			log.Error(string(ActionAssignTheIssue)+": the Maintainer was not assigned; the poll goes on", "issue", assignment.Number, "assignee", assignment.Login, "error", err.Error())
 			continue
 		}
 		log.Info(string(ActionAssignTheIssue)+": assigned the Maintainer who added "+LabelReady, "issue", assignment.Number, "assignee", assignment.Login)
-		for i := range snapshot.RequirementIssues {
-			requirement := &snapshot.RequirementIssues[i]
-			if requirement.Number == assignment.Number {
-				requirement.Assignees = []string{assignment.Login}
-			}
-			for j := range requirement.SubIssues {
-				if sub := &requirement.SubIssues[j]; sub.Number == assignment.Number {
-					sub.Assignees = []string{assignment.Login}
-				}
-			}
-		}
 	}
 }
 
