@@ -1051,3 +1051,29 @@ CUMIN_LIVE=1 CUMIN_LIVE_REPO=<owner>/<repo> go test -count=1 -timeout 4h -run Te
 - 実行したコマンド (手順8のスクリプト、手順10から手順15の slash command と頼んだ文、手順9と手順17の数え方) と、Claude Code のバージョンと、cumin-works の main のコミット (plugin の版) を書く ([Agentの実機の確認](agent-live-check.md) の「記録の決まり」)。
 - 報告の全文は貼らない。行ごとの結果と、1文の説明だけにする。
 - 次のものは書かない: アカウントの名前、Organization と App の名前、セッションの番号、手元の絶対パス (plugin を入れた場所を含む)、Client ID、使用率の数値。
+
+#### 実行の記録 (2026-12-04)
+
+cumin-works の main の `d5f1574` の plugin `cumin-maintainer` を local scope で入れ、Claude Code 2.1.336 で実行した。権限のルールは入れず、読むだけのコマンドをその都度許した。待つIssueは、実行の前に場面 Plan-1、Merge-1、Accept-1、Fail-1 を実行して用意し、そのあと cumin を止めた。別のアカウントを用意できなかったので、W5 は担当者なしで用意し、手順13では担当者なしの W5 に人を付けた。手順17の件数は手順9と同じで、W5 のイベントだけが、手順13の担当者の1件増えた。
+
+実行したこと:
+
+- 手順8: `<plugin directory>/skills/watch/wait-for-waiting.sh --timeout 180`
+- 手順10: `/cumin-maintainer:session-start`。質問には「どれも許さない」と答えた
+- 手順11: 「待っている判断の一覧をもう一度見せて」
+- 手順12: `/cumin-maintainer:watch`
+- 手順14: 「待ち受けを止めて」
+- 手順15: W1 に `/cumin-maintainer:plan-review`、W2 の Pull Request に `/cumin-maintainer:merge-decision`、W3 に `/cumin-maintainer:acceptance-leftovers`、W4 に `/cumin-maintainer:decision-request`
+- 手順9と手順17: `gh api --paginate repos/<owner>/<repo>/issues/<番号>/events`、同じく `comments`、`pulls/<番号>/reviews`、`pulls/<番号>/comments` の件数 (`--jq '.[].id' | wc -l`)
+
+| # | 結果 | 示した要件 |
+|---|---|---|
+| 1 | PASS | `CWK-DECIDE-001` |
+| 2 | PASS | `CWK-DECIDE-001` |
+| 3 | PASS | `CWK-DECIDE-002`、`CWK-DECIDE-003` |
+| 4 | PASS | `CWK-DECIDE-001`、`CWK-DECIDE-002`、`CWK-DECIDE-003`、`CWK-DECIDE-004` |
+| 5 | PASS | `CWK-DECIDE-001`、`CWK-DECIDE-002` |
+| 6 | PASS | `CWK-DECIDE-003` |
+| 7 | FAIL。plan-review と acceptance-leftovers の「What was checked」で、ないことを述べた行 (Owner task がない、要件の文書がない、制約などが `None`) に出典がなかった。 | `CWK-DECIDE-003` |
+| 8 | PASS | `CWK-DECIDE-004` |
+| 9 | PASS | `CWK-DECIDE-004` |
