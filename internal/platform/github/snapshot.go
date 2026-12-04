@@ -40,6 +40,9 @@ import (
 // the sub-issue, and one page costs 3 points. A second query of the same
 // poll reads the pull requests of the few sub-issues that a rule reads them
 // for (pullRequestsQuery; measured on cumin-works on 2026-10-03).
+// The assignees are one more connection under a sub-issue, and raise the
+// cost of one page from 3 to 4 points (measured on cumin-works on
+// 2026-12-04). The reads of one issue still cost the same.
 //
 // MaxOpenClosingPullRequests is the most open closing pull requests that
 // the snapshot reads for one issue. cumin adds no closing link that would go
@@ -54,8 +57,9 @@ const (
 	// issue that is split again keeps the closed sub-issues of the earlier
 	// split, so an issue with more is read in next pages, up to
 	// snapshotSubIssuePages pages. More is an error. A page of 10 requirement
-	// issues costs 3 points, and a next page of one issue costs 1 point
-	// (measured on cumin-works on 2026-10-08). The label times query and the
+	// issues costs 4 points (measured on cumin-works on 2026-12-04), and a
+	// next page of one issue costs 1 point (measured on cumin-works on
+	// 2026-10-08). The label times query and the
 	// label actor query read the sub-issues in the same pages.
 	snapshotSubIssues     = 12
 	snapshotSubIssuePages = 3
@@ -177,6 +181,9 @@ type Issue struct {
 	Number int
 	Closed bool
 	Labels []string
+	// Assignees are the logins of the assignees of the issue, as the REST
+	// API shows them. GitHub allows 10, and the query reads 10.
+	Assignees []string
 	// LabelsOverLimit is true when the issue has more labels than Labels
 	// holds. Only an issue of UnreadRequirementIssues can have it.
 	LabelsOverLimit bool
