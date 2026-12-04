@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="330" viewBox="0 0 880 330" font-family="Helvetica, Arial, sans-serif" font-size="14">
+  <rect width="880" height="330" fill="#ffffff"/>
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker>
+  </defs>
+  <text x="210" y="30" text-anchor="middle" font-size="18" font-weight="bold">Before</text>
+  <text x="660" y="30" text-anchor="middle" font-size="18" font-weight="bold">After</text>
+  <line x1="440" y1="15" x2="440" y2="315" stroke="#bbb" stroke-dasharray="4 4"/>
+
+  <!-- Before -->
+  <rect x="40" y="55" width="340" height="56" rx="6" fill="#f2f2f2" stroke="#555"/>
+  <text x="210" y="78" text-anchor="middle">Stored usage read at most</text>
+  <text x="210" y="98" text-anchor="middle">5 minutes ago? (constant quota.FreshFor)</text>
+  <line x1="210" y1="111" x2="210" y2="148" stroke="#555" marker-end="url(#a)"/>
+  <text x="220" y="135">no: one minimal run</text>
+  <rect x="40" y="150" width="340" height="76" rx="6" fill="#f2f2f2" stroke="#555"/>
+  <text x="210" y="173" text-anchor="middle">5h limit = threshold of the time band</text>
+  <text x="210" y="193" text-anchor="middle">that holds the Host clock time</text>
+  <text x="210" y="213" text-anchor="middle">(quota.five_hour.bands)</text>
+  <line x1="210" y1="226" x2="210" y2="258" stroke="#555" marker-end="url(#a)"/>
+  <rect x="40" y="260" width="340" height="50" rx="6" fill="#f2f2f2" stroke="#555"/>
+  <text x="210" y="281" text-anchor="middle">5h next try: start of a higher band,</text>
+  <text x="210" y="300" text-anchor="middle">or the 5h reset</text>
+
+  <!-- After -->
+  <rect x="490" y="55" width="340" height="56" rx="6" fill="#fde2c4" stroke="#d9480f" stroke-width="2"/>
+  <text x="660" y="78" text-anchor="middle">Stored usage read within</text>
+  <text x="660" y="98" text-anchor="middle">quota.read_interval? (setting, default 5m)</text>
+  <line x1="660" y1="111" x2="660" y2="148" stroke="#555" marker-end="url(#a)"/>
+  <text x="670" y="135">no: one minimal run</text>
+  <rect x="490" y="150" width="340" height="76" rx="6" fill="#fde2c4" stroke="#d9480f" stroke-width="2"/>
+  <text x="660" y="183" text-anchor="middle">5h limit = quota.five_hour.threshold</text>
+  <text x="660" y="203" text-anchor="middle">at every time of day</text>
+  <line x1="660" y1="226" x2="660" y2="258" stroke="#555" marker-end="url(#a)"/>
+  <rect x="490" y="260" width="340" height="50" rx="6" fill="#fde2c4" stroke="#d9480f" stroke-width="2"/>
+  <text x="660" y="290" text-anchor="middle">5h next try: the 5h reset</text>
+</svg>
