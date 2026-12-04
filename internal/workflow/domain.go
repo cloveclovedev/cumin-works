@@ -895,9 +895,10 @@ type StartPermit struct{ granted bool }
 // decides the same step again.
 //
 // stopsAfterRuns says that cumin stops after the current runs: then no
-// agent starts (docs/ja/designs-old/cumin-core.md, the topic on the stop). quotaAllows
-// says what the quota usage decides: at a limit, or when the usage was not
-// read, agent starts are stopped (issue-states.md, "stop agent starts").
+// agent starts (docs/ja/designs-old/cumin-core.md, the topic on the stop).
+// quotaAllows says what the quota usage decides: at a limit, or when the
+// usage was not read, agent starts are stopped (issue-states.md, "stop agent
+// starts").
 // toolChecksPass says that no tool check of the repository of the request
 // failed at its last poll: while one fails, agent starts are stopped for
 // that repository only (the same action, "stop agent starts").

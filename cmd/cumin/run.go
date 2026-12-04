@@ -112,8 +112,8 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 		logger.Warn("global instruction file on the Host", "warning", warning)
 	}
 
-	// The notifications. The address of the webhook is read
-	// once here and stays in memory (docs/ja/designs-old/cumin-core.md, the topic on
+	// The notifications. The address of the webhook is read once here and
+	// stays in memory (docs/ja/designs-old/cumin-core.md, the topic on
 	// notifications).
 	notifier, destination := readNotifier(ctx, logger)
 
@@ -238,9 +238,9 @@ func writeSkills() (string, error) {
 	return dir, nil
 }
 
-// stateFileName is the file that cumin run keeps its own state in, under the
-// state directory (docs/ja/designs-old/cumin-core.md, the topic on the files of the
-// Host).
+// stateFileName is the file that cumin run keeps its own state in, under
+// the state directory (docs/ja/designs-old/cumin-core.md, the topic on the
+// files of the Host).
 const stateFileName = "state.json"
 
 // openState opens the state file of the Host. Only cumin run writes it.

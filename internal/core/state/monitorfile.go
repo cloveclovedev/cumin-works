@@ -35,8 +35,8 @@ const (
 )
 
 // MonitorFile is the content of the monitor file. The names of the fields
-// are the contract with the readers (docs/ja/designs-old/status-menu-bar.md, the table
-// of the fields). It holds no usage number.
+// are the contract with the readers (docs/ja/designs-old/status-menu-bar.md,
+// the table of the fields). It holds no usage number.
 type MonitorFile struct {
 	Version       int             `json:"version"`
 	LastPoll      MonitorLastPoll `json:"last_poll"`

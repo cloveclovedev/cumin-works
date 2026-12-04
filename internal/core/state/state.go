@@ -7,8 +7,8 @@
 // (cumin-core.md, the section on what cumin keeps): a lost file starts a new
 // session and a count of zero.
 //
-// Only `cumin run` writes the file (docs/ja/designs-old/cumin-core.md, the topic on the
-// files of the Host), so no lock is needed between processes.
+// Only `cumin run` writes the file (docs/ja/designs-old/cumin-core.md, the
+// topic on the files of the Host), so no lock is needed between processes.
 package state
 
 import (

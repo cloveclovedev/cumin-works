@@ -4,11 +4,13 @@ package main
 // the Operator what cumin does now: the issues with an agent at work and the
 // issues that wait for a Maintainer, read from the labels on GitHub, the
 // issues that cumin cannot read in full with the limit, and the
-// latest quota usage with the limits of now, the records of the current week and
-// of the weeks before it, and whether cumin stops after its runs. It
-// makes no minimal run and writes no file (docs/ja/designs/usage-limits/status.md).
-// It also shows whether cumin polls: the last poll with its errors, the failed tool checks, and the agents that cumin run
-// holds, read from the monitor file (docs/ja/designs-old/status-menu-bar.md, the topic on cumin status).
+// latest quota usage with the limits of now, the records of the current
+// week and of the weeks before it, and whether cumin stops after its runs.
+// It makes no minimal run and writes no file
+// (docs/ja/designs/usage-limits/status.md). It also shows whether cumin
+// polls: the last poll with its errors, the failed tool checks, and the
+// agents that cumin run holds, read from the monitor file
+// (docs/ja/designs-old/status-menu-bar.md, the topic on cumin status).
 // The usage numbers go to the terminal only, never to a log.
 
 import (
