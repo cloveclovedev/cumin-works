@@ -7,7 +7,7 @@ actor "Operator" as Operator
 rectangle "Host" {
   rectangle "launchd" as Launchd
   rectangle "cumin run" as Run
-  rectangle "cumin status,\nquota allow, stop, setup" as Commands
+  rectangle "cumin status,\nquota allow, quota reset,\nstop, setup" as Commands
   file "settings (TOML)" as Settings
   database "Keychain\n(private keys, webhook address)" as Keychain
   file "local state\n(sessions, counts, usage)" as State

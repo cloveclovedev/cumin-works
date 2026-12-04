@@ -15,6 +15,7 @@ Stopped : do / the running agents end; cumin starts no agent.\nEvery issue keeps
 [*] --> Starting
 Starting --> Stopped : stop agent starts\n[a usage is at its threshold,\nor cumin cannot read the usage]\n/ cumin notifies once
 Stopped --> Starting : resume agent starts\n[the Operator allows the 5-hour limit,\nthe weekly usage is under its threshold]
+Stopped --> Starting : resume agent starts\n[the Operator registers a limit reset,\nthe 5-hour usage is under its threshold]
 Stopped --> Starting : resume agent starts\n[cumin reads the usages again,\nboth usages are under their thresholds]
 
 @enduml
