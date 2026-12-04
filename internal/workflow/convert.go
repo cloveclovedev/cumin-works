@@ -77,7 +77,7 @@ func toSnapshot(read github.RepositorySnapshot) Snapshot {
 // toRequirementIssue converts one requirement issue of the GitHub client,
 // from the poll or from the read of one issue.
 func toRequirementIssue(issue github.Issue) RequirementIssue {
-	requirement := RequirementIssue{Number: issue.Number, Title: issue.Title, Labels: issue.Labels, LabelsUnread: issue.LabelsOverLimit}
+	requirement := RequirementIssue{Number: issue.Number, Title: issue.Title, Labels: issue.Labels, LabelsUnread: issue.LabelsOverLimit, Assignees: issue.Assignees}
 	for _, blocker := range issue.BlockedBy {
 		requirement.BlockedBy = append(requirement.BlockedBy, BlockedBy{Number: blocker.Number, Closed: blocker.Closed})
 	}
@@ -90,7 +90,7 @@ func toRequirementIssue(issue github.Issue) RequirementIssue {
 // toSubIssue converts one sub-issue of the GitHub client, from the poll or
 // from the read of one issue.
 func toSubIssue(sub github.Issue) SubIssue {
-	subIssue := SubIssue{Number: sub.Number, NodeID: sub.NodeID, Title: sub.Title, Closed: sub.Closed, ClosedAt: sub.ClosedAt, Labels: sub.Labels, LabelsUnread: sub.LabelsOverLimit}
+	subIssue := SubIssue{Number: sub.Number, NodeID: sub.NodeID, Title: sub.Title, Closed: sub.Closed, ClosedAt: sub.ClosedAt, Labels: sub.Labels, LabelsUnread: sub.LabelsOverLimit, Assignees: sub.Assignees}
 	for _, blocker := range sub.BlockedBy {
 		subIssue.BlockedBy = append(subIssue.BlockedBy, BlockedBy{Number: blocker.Number, Closed: blocker.Closed})
 	}

@@ -56,6 +56,7 @@ const (
 	ActionStopAgentStarts               ActionName = "stop agent starts"
 	ActionResumeAgentStarts             ActionName = "resume agent starts"
 	ActionTellThatCuminWaits            ActionName = "tell that cumin waits"
+	ActionAssignTheIssue                ActionName = "assign the issue"
 )
 
 // ActionNames is every action of cumin, in the order of the tables of
@@ -96,4 +97,5 @@ var ActionNames = []ActionName{
 	ActionStopAgentStarts,
 	ActionResumeAgentStarts,
 	ActionTellThatCuminWaits,
+	ActionAssignTheIssue,
 }

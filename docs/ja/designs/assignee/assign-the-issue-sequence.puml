@@ -1,0 +1,26 @@
+@startuml assign-the-issue-sequence
+' cumin-works - "assign the issue" in one poll.
+' Document: index.md in this directory.
+' Render: run scripts/render-diagrams.sh at the root of the repository.
+
+participant "cumin" as C
+participant "GitHub" as G
+participant "Agent" as A
+
+C -> G : read the snapshot\n(labels, assignees)
+C -> G : read who added the newest cumin/status/ready\n(candidates of a start, only with a free slot)
+group #FFDDDD assign the issue
+  alt cumin/status/ready of a Maintainer, and no assignee
+    C -> G : add that Maintainer as the assignee
+    alt GitHub refuses
+      C -> C : one error log line; the poll goes on
+    end
+  else the issue has an assignee, or the ready is of another account
+    C -> C : no call
+  end
+end
+C -> C : decide (reads no assignee)
+C -> G : claim: move the status label
+C -> A : request the split /\nrequest the implementation
+
+@enduml

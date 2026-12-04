@@ -8,7 +8,8 @@ package workflow
 // a request for changes of a Maintainer ("send back for changes") need, the
 // Issue Owner of the newest cumin/status/ready that "request the split" and
 // "request the implementation" need, and the account of the newest status
-// label of a state that cumin is about to act from.
+// label of a state that cumin is about to act from. It also applies "assign
+// the issue" with that Issue Owner.
 // docs/ja/designs-old/poll.md, the topics on the label times and on the
 // decision of the poll.
 
@@ -90,6 +91,25 @@ func (s *Service) readReadyIssueOwners(ctx context.Context, log *slog.Logger, to
 				}
 			}
 		}
+	}
+}
+
+// assignReadyIssues applies "assign the issue" (CWK-ACCESS-010, cumin sets
+// the assignee) to the issues that IssuesToAssign names, after
+// readReadyIssueOwners and before the decision. A failed assignment is
+// logged only: the decision of the poll does not read the assignees, so
+// the start of the same poll goes on. A later poll tries again only while
+// the issue still carries cumin/status/ready and its ready is read again.
+// No later step of the poll reads the assignees, so the snapshot stays as
+// it was read.
+func (s *Service) assignReadyIssues(ctx context.Context, log *slog.Logger, token string, target Target, snapshot Snapshot) {
+	for _, assignment := range IssuesToAssign(snapshot) {
+		err := s.GitHub.AddAssignee(ctx, token, target.Repository.Owner, target.Repository.Name, assignment.Number, assignment.Login)
+		if err != nil {
+			log.Error(string(ActionAssignTheIssue)+": the Maintainer was not assigned; the poll goes on", "issue", assignment.Number, "assignee", assignment.Login, "error", err.Error())
+			continue
+		}
+		log.Info(string(ActionAssignTheIssue)+": assigned the Maintainer who added "+LabelReady, "issue", assignment.Number, "assignee", assignment.Login)
 	}
 }
 

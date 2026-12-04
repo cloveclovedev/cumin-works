@@ -176,6 +176,9 @@ type RequirementIssue struct {
 	// cumin/status/ready, when that account is a Maintainer (IsMaintainer). It is
 	// empty when another account added it, and when it was not read.
 	ReadyIssueOwner string
+	// Assignees are the logins of the assignees of the issue. "assign the
+	// issue" adds one only when the issue has none (CWK-ACCESS-010).
+	Assignees []string
 	// StatusRead says that StatusCounts was read. The poll reads it only
 	// when cumin is about to act from the status label (StatusActorReads).
 	StatusRead bool
@@ -228,6 +231,9 @@ type SubIssue struct {
 	// cumin/status/ready, when that account is a Maintainer (IsMaintainer). It is
 	// empty when another account added it, and when it was not read.
 	ReadyIssueOwner string
+	// Assignees are the logins of the assignees of the issue. "assign the
+	// issue" adds one only when the issue has none (CWK-ACCESS-010).
+	Assignees []string
 	// Implementing are the facts that decide the way out of
 	// cumin/status/implementing (ImplementationEnd). It is nil when they
 	// were not read: the issue is in another state, its Implementer runs,
