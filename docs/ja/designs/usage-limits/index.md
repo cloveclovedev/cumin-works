@@ -170,7 +170,7 @@ cuminは、今Agent起動を止めている原因 (`5h`、`weekly`、`unread`) �
 
 ### `cumin status` は利用制限について読むだけにする
 
-`cumin status` は、状態ファイルと許可のファイルを読むだけで、最小の実行をしない。待つIssueの一覧も持たない。
+`cumin status` は、状態ファイルと許可のファイルと週の記録のファイルを読むだけで、最小の実行をしない。待つIssueの一覧も持たない。
 
 - 理由: Agent起動をするかどうかは、Issueごとではなく、cuminの1つの判断である。
 - 細部: [cumin statusの表示](status.md)

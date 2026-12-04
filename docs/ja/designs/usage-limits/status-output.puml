@@ -13,6 +13,7 @@ if (the state file holds a usage?) then (yes)
 else (no)
   :not read yet\n(no line of a window, no line "agent starts");
 endif
+:Weeks:\nresets at <time> (current week): <usage> used, target <target>,\nagent starts stopped for 5h <time>, weekly <time>, unread <time>\nthe same line for each of the newest status.weeks past weeks, newest first\n(a week without a record has no line; no file, or a broken file: one line);
 if (a stop after the current runs is requested?) then (yes)
   :Stop:\nstopping after the current runs, requested at <time>;
 else (no)

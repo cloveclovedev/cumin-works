@@ -39,6 +39,7 @@ Hostの設定ファイルと、対象のリポジトリの設定ファイルに�
 | `quota.five_hour.bands` | 5h枠の時間帯ごとのしきい値。下の「時間帯」を参照 | なし | 時間帯どうしは、重ねられない |
 | `quota.weekly.target` | weekly枠のペースの上限の式の目標 (%) | `85` | 1〜100 |
 | `quota.weekly.lead` | weekly枠のペースの上限の式で、経過時間に足す時間 (前倒し) | `"24h"` | 0以上、`"168h"` (7日) 未満 |
+| `status.weeks` | `cumin status` に表示する、今週より前の週の数。Hostの設定ファイルにだけ書ける | `4` | 0以上 |
 | `notify.discord.enabled` | Discordの通知を出すか。`false` のとき、cuminはラベルの付け替えとコメントをふだんどおり行い、通知だけを出さない | `true` | 真偽値 |
 | `github_apps.<organization>.<app>` | GitHub AppのClient ID。`cumin setup github-apps` が書き込む | なし | キーを書くなら、空にできない |
 
@@ -108,6 +109,10 @@ threshold = 100
 target = 85
 lead = "24h"
 
+# cumin statusは、今週と、その前の4週を表示する。
+[status]
+weeks = 4
+
 [notify.discord]
 enabled = true
 
@@ -159,7 +164,7 @@ priority_labels = ["priority/P0", "priority/P1", "priority/P2", "priority/P3"]
 - 書かないキーには、Hostの設定ファイルの値が残る。優先順位は、初期値、Hostの設定ファイル、リポジトリの設定ファイルの順に強くなる。
 - 値の制限と、制限を外れたときの文章は、Hostの設定ファイルと同じである。
 - 次のものは、そのリポジトリのエラーになる。cuminはキーの名前をログに出して、そのリポジトリの定期確認を飛ばす。他のリポジトリの定期確認は続く。Maintainerが直したものをmergeすると、次の定期確認から元に戻る。
-  - Hostに属するキー (`repositories`、`work_dir`、`poll_interval`、`idle_poll_interval`、`max_issues_in_progress`、`quota` の表、`github_apps` の表、`roles.<role>.cli_path`、`roles.<role>.time_limit`)
+  - Hostに属するキー (`repositories`、`work_dir`、`poll_interval`、`idle_poll_interval`、`max_issues_in_progress`、`quota` の表、`status` の表、`github_apps` の表、`roles.<role>.cli_path`、`roles.<role>.time_limit`)
   - 知らないキーと、知らないroleの名前
   - 制限を外れた値
 - `roles.<role>.cli_path` と `roles.<role>.time_limit` がHostのものなのは、前者がHostのパスであり、後者がGitHub Appのtokenの寿命から決まるためである。
