@@ -206,6 +206,13 @@ type Service struct {
 	// weeks holds the week records that the file holds, once read
 	// (quota.go). quotaMu guards it.
 	weeks *[]state.WeekRecord
+	// stopNotes holds, for each repository, the causes of the starts that
+	// only a usage limit stopped since its last poll began
+	// (waiting.go). quotaMu guards it.
+	stopNotes map[string]map[string]bool
+	// stoppedPoll is what the end of the last poll noted for the stopped
+	// time (quota.go). quotaMu guards it.
+	stoppedPoll StoppedPoll
 
 	// failedChecks holds, for each repository, the tool checks that failed
 	// at its last poll (toolchecks.go). The polls and the ends of the runs
@@ -460,7 +467,8 @@ func (s *Service) moveIssue(ctx context.Context, token string, target Target, nu
 //
 // A start that only the quota or only the tool checks stop is noted for the
 // waiting notification (noteQuotaWait), at a poll and at the end of a run
-// alike.
+// alike. A start that only the quota stops also notes its causes for the
+// stopped time (noteStopCauses).
 func (s *Service) permitStart(ctx context.Context, log *slog.Logger, request string, role config.Role, target Target, number int) (StartPermit, bool) {
 	stopsAfterRuns := s.finishing.Load()
 	if stopsAfterRuns {
@@ -473,9 +481,14 @@ func (s *Service) permitStart(ctx context.Context, log *slog.Logger, request str
 			"request", request, "failed_checks", failed)
 		s.noteQuotaWait(target.Repository.String())
 	}
-	quotaAllows := !stopsAfterRuns && toolChecksPass && s.quotaAllowsStart(ctx, log, request, role, target, number)
-	if !stopsAfterRuns && toolChecksPass && !quotaAllows {
-		s.noteQuotaWait(target.Repository.String())
+	quotaAllows := false
+	if !stopsAfterRuns && toolChecksPass {
+		var causes []string
+		quotaAllows, causes = s.quotaAllowsStart(ctx, log, request, role, target, number)
+		if !quotaAllows {
+			s.noteQuotaWait(target.Repository.String())
+			s.noteStopCauses(target.Repository.String(), causes)
+		}
 	}
 	return PermitStart(stopsAfterRuns, quotaAllows, toolChecksPass)
 }
