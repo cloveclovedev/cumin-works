@@ -244,7 +244,6 @@ func TestMonitorFile_MatchesTheGoldenFile(t *testing.T) {
 			FiveHour: config.FiveHourQuota{Threshold: 85},
 			Weekly:   config.WeeklyQuota{Target: 85, Lead: 24 * time.Hour},
 		},
-		Location: time.UTC,
 		Running: []state.MonitorAgent{
 			{Repository: "example/tool", Issue: 12, Role: "implementer", Request: "implement", Title: "feat(api): add the list endpoint", URL: "https://github.com/example/tool/issues/12"},
 			{Repository: "example/app", Issue: 31, Role: "planner", Request: "acceptance check", Title: "Show the history of an item", URL: "https://github.com/example/app/issues/31"},
@@ -302,7 +301,7 @@ func TestMonitorFile_TheQuotaStateFollowsTheFactsOfThePoll(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			test.facts.PollEnded, test.facts.QuotaSettings, test.facts.Location = at, settings, time.UTC
+			test.facts.PollEnded, test.facts.QuotaSettings = at, settings
 			got := workflow.BuildMonitorFile(test.facts).Quota
 			if got.State != test.want {
 				t.Errorf("quota.state = %q, want %q", got.State, test.want)
@@ -465,7 +464,7 @@ func TestMonitorFile_TheRunningAgentsHaveAFixedOrder(t *testing.T) {
 	}
 	want := []state.MonitorAgent{agents[3], agents[1], agents[2], agents[0]}
 	for range 3 {
-		got := workflow.BuildMonitorFile(workflow.MonitorFacts{Running: agents, Location: time.UTC}).Agents
+		got := workflow.BuildMonitorFile(workflow.MonitorFacts{Running: agents}).Agents
 		if !slices.Equal(got, want) {
 			t.Fatalf("agents = %+v, want %+v", got, want)
 		}

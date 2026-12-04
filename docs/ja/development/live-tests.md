@@ -161,7 +161,7 @@ fixture の workflow は、sandbox の全ての Pull Request で動く。`live-f
 
 定期確認や着手を sandbox で確かめるときは、`go build -o cumin ./cmd/cumin` で組み込んだバイナリを動かす。`go run` で動かすと、親のプロセスに送った SIGTERM が `cumin` の子プロセスに届かず、止め方の確認にならない (2026-09-21 に確かめた)。launchd は組み込んだバイナリを起動するので、Host の運用には関係しない。
 
-`cumin run` は、`cumin/status/ready` の付いた sub-issue を見つけると本物の Implementer を、`cumin/status/ready` の付いた要求Issueか、sub-issue が全て閉じた `cumin/status/implementing` の要求Issueを見つけると本物の Planner を起動する。どれも利用枠を使う。新しい着手 (「request the split」、「request the implementation」) は、使用率の最小の実行が0回か1回と、Agent の実行が1回である。読んだばかり (5分以内) の使用率が状態ファイルにあれば、最小の実行はなく、`quota usage read` も出ない ([利用制限の設計](../designs/usage-limits/index.md) の「読んだばかりの使用率を5分のあいだ使う」)。前の Agent の実行が終わってから5分以内の着手が、これに当たる。受け入れの確認 (「request the acceptance check」) と続きの依頼 (「request a check fix」、「request a review fix」、Reviewer) は Agent の実行の1回である。下の場面に書いた起動の回数は、最小の実行を毎回行ったときの数であり、最小の実行の分だけ少なくなりうる。動かす前に確かめること。
+`cumin run` は、`cumin/status/ready` の付いた sub-issue を見つけると本物の Implementer を、`cumin/status/ready` の付いた要求Issueか、sub-issue が全て閉じた `cumin/status/implementing` の要求Issueを見つけると本物の Planner を起動する。どれも利用枠を使う。新しい着手 (「request the split」、「request the implementation」) は、使用率の最小の実行が0回か1回と、Agent の実行が1回である。読んだばかり (`quota.read_interval` 以内。初期値は5分) の使用率が状態ファイルにあれば、最小の実行はなく、`quota usage read` も出ない ([利用制限の設計](../designs/usage-limits/index.md) の「読んだばかりの使用率を5分のあいだ使う」)。前の Agent の実行が終わってからその時間内の着手が、これに当たる。この文書の手順は、初期値の5分を前提に書く。受け入れの確認 (「request the acceptance check」) と続きの依頼 (「request a check fix」、「request a review fix」、Reviewer) は Agent の実行の1回である。下の場面に書いた起動の回数は、最小の実行を毎回行ったときの数であり、最小の実行の分だけ少なくなりうる。動かす前に確かめること。
 
 - Host の設定ファイルに、sandbox のリポジトリと、4つの App (`cumin-core` と3つの role) の Client ID がある。秘密鍵が Keychain にある。
 - `work_dir` が、捨ててよいディレクトリを指している。cumin はその下に clone と worktree を作る。
@@ -1051,3 +1051,29 @@ CUMIN_LIVE=1 CUMIN_LIVE_REPO=<owner>/<repo> go test -count=1 -timeout 4h -run Te
 - 実行したコマンド (手順8のスクリプト、手順10から手順15の slash command と頼んだ文、手順9と手順17の数え方) と、Claude Code のバージョンと、cumin-works の main のコミット (plugin の版) を書く ([Agentの実機の確認](agent-live-check.md) の「記録の決まり」)。
 - 報告の全文は貼らない。行ごとの結果と、1文の説明だけにする。
 - 次のものは書かない: アカウントの名前、Organization と App の名前、セッションの番号、手元の絶対パス (plugin を入れた場所を含む)、Client ID、使用率の数値。
+
+#### 実行の記録 (2026-12-04)
+
+cumin-works の main の `d5f1574` の plugin `cumin-maintainer` を local scope で入れ、Claude Code 2.1.336 で実行した。権限のルールは入れず、読むだけのコマンドをその都度許した。待つIssueは、実行の前に場面 Plan-1、Merge-1、Accept-1、Fail-1 を実行して用意し、そのあと cumin を止めた。別のアカウントを用意できなかったので、W5 は担当者なしで用意し、手順13では担当者なしの W5 に人を付けた。手順17の件数は手順9と同じで、W5 のイベントだけが、手順13の担当者の1件増えた。
+
+実行したこと:
+
+- 手順8: `<plugin directory>/skills/watch/wait-for-waiting.sh --timeout 180`
+- 手順10: `/cumin-maintainer:session-start`。質問には「どれも許さない」と答えた
+- 手順11: 「待っている判断の一覧をもう一度見せて」
+- 手順12: `/cumin-maintainer:watch`
+- 手順14: 「待ち受けを止めて」
+- 手順15: W1 に `/cumin-maintainer:plan-review`、W2 の Pull Request に `/cumin-maintainer:merge-decision`、W3 に `/cumin-maintainer:acceptance-leftovers`、W4 に `/cumin-maintainer:decision-request`
+- 手順9と手順17: `gh api --paginate repos/<owner>/<repo>/issues/<番号>/events`、同じく `comments`、`pulls/<番号>/reviews`、`pulls/<番号>/comments` の件数 (`--jq '.[].id' | wc -l`)
+
+| # | 結果 | 示した要件 |
+|---|---|---|
+| 1 | PASS | `CWK-DECIDE-001` |
+| 2 | PASS | `CWK-DECIDE-001` |
+| 3 | PASS | `CWK-DECIDE-002`、`CWK-DECIDE-003` |
+| 4 | PASS | `CWK-DECIDE-001`、`CWK-DECIDE-002`、`CWK-DECIDE-003`、`CWK-DECIDE-004` |
+| 5 | PASS | `CWK-DECIDE-001`、`CWK-DECIDE-002` |
+| 6 | PASS | `CWK-DECIDE-003` |
+| 7 | FAIL。plan-review と acceptance-leftovers の「What was checked」で、ないことを述べた行 (Owner task がない、要件の文書がない、制約などが `None`) に出典がなかった。 | `CWK-DECIDE-003` |
+| 8 | PASS | `CWK-DECIDE-004` |
+| 9 | PASS | `CWK-DECIDE-004` |

@@ -145,8 +145,8 @@ var maintainerLabels = []string{workflow.LabelAwaitingPlanReview, workflow.Label
 
 // writeStatus writes the whole report. A repository that cannot be read
 // is named with the reason, and the report goes on; the error then says
-// that the report is not complete. The time bands and the times of the
-// report use loc; cumin status passes the time zone of the Host.
+// that the report is not complete. The times of the report use loc;
+// cumin status passes the time zone of the Host.
 func writeStatus(ctx context.Context, w io.Writer, settings *config.Settings, stateDir string, at time.Time, loc *time.Location, read readRepository) error {
 	writeQuota(w, settings, stateDir, at, loc)
 	writeWeeks(w, settings.Status.Weeks, stateDir, at, loc)
@@ -312,7 +312,7 @@ func writeQuota(w io.Writer, settings *config.Settings, stateDir string, at time
 		allowance.FiveHourUntil = read.FiveHourUntil
 	}
 	usage := quota.StoredUsage(stored)
-	decision := quota.Decide(usage, settings.Quota, allowance, at, loc)
+	decision := quota.Decide(usage, settings.Quota, allowance, at)
 	fmt.Fprintf(w, "  read at %s\n", stamp(stored.ReadAt, loc))
 	fmt.Fprintf(w, "  5h window:     %s used, limit %s, resets at %s\n",
 		percent(stored.FiveHour.Utilization), percentOf(decision.FiveHourLimit), stamp(stored.FiveHour.ResetsAt, loc))
@@ -330,7 +330,7 @@ func writeQuota(w io.Writer, settings *config.Settings, stateDir string, at time
 		names[i] = string(name)
 	}
 	line := "  agent starts: stopped by the " + strings.Join(names, " and the ") + " window"
-	if next, ok := quota.NextTry(usage, settings.Quota, allowance, at, loc); ok {
+	if next, ok := quota.NextTry(usage, settings.Quota, allowance, at); ok {
 		line += ", next try at " + stamp(next, loc)
 	}
 	fmt.Fprintln(w, line)
