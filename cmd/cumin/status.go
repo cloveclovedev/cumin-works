@@ -337,8 +337,9 @@ func writeQuota(w io.Writer, settings *config.Settings, stateDir string, at time
 }
 
 // stoppedCauses are the causes of the stopped time in the week record file,
-// in the order of a line of the block "Weeks:".
-var stoppedCauses = []string{"5h", "weekly", "unread"}
+// in the order of a line of the block "Weeks:". They are the names that
+// cumin run writes.
+var stoppedCauses = []string{string(quota.FiveHour), string(quota.Weekly), state.CauseUnread}
 
 // writeWeeks writes the records of the week record file that cumin run
 // keeps (CWK-LIMIT-009, CWK-LIMIT-011): one line for the current week, and

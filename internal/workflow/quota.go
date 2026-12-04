@@ -43,7 +43,7 @@ type quotaNotices struct {
 
 // causeUnread is the cause of a stop when the usage was not read. The
 // other causes are the names of the windows (quota.FiveHour, quota.Weekly).
-const causeUnread = "unread"
+const causeUnread = state.CauseUnread
 
 // stopCauses holds the causes that stop the agent starts now, apart from
 // the marks of the notifications, so that cumin logs once when a cause
