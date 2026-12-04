@@ -46,6 +46,8 @@ Operatorは、次のコマンドを使う。
 | `cumin run` | 常駐して動く。launchdから起動する |
 | `cumin status` | 今の状態を表示する（`CWK-HOST-004`）|
 | `cumin quota allow` | 今の5時間制限を使い切ってよいと許可する（[利用制限](../limit/index.md)の`CWK-LIMIT-008`）|
+| `cumin quota reset add --expires <時刻>` | 上限のリセットを期限とともに登録する。期限は必ず指定する（[利用制限](../limit/index.md)の`CWK-LIMIT-013`）|
+| `cumin quota reset remove` | 上限のリセットの登録を消す（[利用制限](../limit/index.md)の`CWK-LIMIT-013`）|
 | `cumin stop` | 動いているAgentの実行が終わるのを待ってから止める（`CWK-HOST-007`）|
 | `cumin stop --force` | 動いているAgentも止めて、すぐに止める（`CWK-HOST-006`）|
 | `cumin setup github-apps` | roleごとのGitHub Appを登録し、秘密鍵をKeychainに入れる。もう一度実行すると、足りないGitHub Appだけを登録する |
@@ -63,6 +65,7 @@ Operatorは、次のコマンドを使う。
 
 - 作業中のAgentと、`awaiting-`で始まる状態のIssue
 - 5時間制限と週間制限の使用率、読んだ時刻、今の上限、Agent起動を止めているかとその原因
+- 上限のリセットがあるかと、その期限
 - 今週と直近の`status.weeks`週（初期値は4）の、週間制限の使用率、目標、Agentを起動できなかった時間（原因ごと）
 - cuminの停止予約があるか
 - 失敗しているツール動作確認と、異常な状態のIssueとその理由
