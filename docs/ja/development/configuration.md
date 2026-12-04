@@ -35,8 +35,8 @@ Hostの設定ファイルと、対象のリポジトリの設定ファイルに�
 | `roles.<role>.cli_path` | CLIの実行ファイル。ディレクトリを含まない名前は、`PATH` から探す。受け入れテストは、偽のCLIの実行ファイルを指す | `"claude"` | 空にできない |
 | `roles.<role>.model` | Agentを動かすモデル。エイリアスか、完全なモデル名を書く。空 (`""`) なら、CLIの既定のモデルを使う。下の「モデルとeffort」を参照 | `planner` は `"fable"`、`implementer` と `reviewer` は `"opus"` | なし |
 | `roles.<role>.effort` | Agentのeffort。空 (`""`) なら、CLIの既定のeffortを使う。下の「モデルとeffort」を参照 | `"high"` | 空、`"low"`、`"medium"`、`"high"`、`"xhigh"`、`"max"` のどれか |
-| `quota.five_hour.threshold` | 5h枠のしきい値 (%)。どの時間帯にも入らない時刻に使われる | `85` | 1〜100 |
-| `quota.five_hour.bands` | 5h枠の時間帯ごとのしきい値。下の「時間帯」を参照 | なし | 時間帯どうしは、重ねられない |
+| `quota.read_interval` | 状態ファイルの使用率を、読み直さずに着手の判定に使う時間。読んだ時刻からこの時間のあいだは、最小の実行をしない | `"5m"` | 0より大きい |
+| `quota.five_hour.threshold` | 5h枠のしきい値 (%)。1日のどの時刻にも同じ値を使う | `85` | 1〜100 |
 | `quota.weekly.target` | weekly枠のペースの上限の式の目標 (%) | `85` | 1〜100 |
 | `quota.weekly.lead` | weekly枠のペースの上限の式で、経過時間に足す時間 (前倒し) | `"24h"` | 0以上、`"168h"` (7日) 未満 |
 | `status.weeks` | `cumin status` に表示する、今週より前の週の数。Hostの設定ファイルにだけ書ける | `4` | 0以上 |
@@ -46,7 +46,13 @@ Hostの設定ファイルと、対象のリポジトリの設定ファイルに�
 - `<role>` は、`planner`、`implementer`、`reviewer` のどれかである。
 - `<app>` は、`cumin-core` と、上の3つのroleのどれかである。
 - `<organization>` は、対象のリポジトリの持ち主の名前である。
-- weekly枠に時間帯はない。リセットの曜日や時刻も、設定には持たない。週の始まりは、使用率とともに読むリセット時刻から決まる。
+- weekly枠のリセットの曜日や時刻は、設定には持たない。週の始まりは、使用率とともに読むリセット時刻から決まる。
+- `quota.five_hour.bands` (時間帯ごとのしきい値) は、もうない。このキーを書いたファイルは、知らないキーとして読み込みに失敗する。
+
+このファイルで決められない設定:
+
+- 保護されたパスは、対象のリポジトリの `.cumin/config.toml` だけで決める。下の「リポジトリの設定ファイル」を参照。
+- riskの基準は、TOMLのキーではなく、Markdownのファイルで上書きする。
 
 ## モデルとeffort
 
@@ -54,25 +60,6 @@ Hostの設定ファイルと、対象のリポジトリの設定ファイルに�
 - モデルのエイリアス (`opus` など) が指すモデルは、Claude Codeの更新で新しくなる。同じモデルを使い続けるときは、完全なモデル名 (`claude-opus-5-5` など) を書く。モデルの初期値は、エイリアスである。
 - cuminは、モデルの名前を確かめない。
 - Plannerの初期値の `fable` は、契約の種類によっては、利用枠ではなく使用クレジット (usage credits) に課金される。cuminが使う `-p` の実行では、Claude Codeは確認せずに課金する。cuminのしきい値は5h枠とweekly枠だけを見るので、この課金を止めない。また、Fable 5.2は、Claude Code 2.1.321以降を必要とする (公式: [Model configuration](https://code.claude.com/docs/en/model-config))。別のモデルにするときは、`roles.planner.model` に書く。
-
-## 時間帯
-
-`[[quota.five_hour.bands]]` を並べると、5h枠のしきい値を時間帯ごとに変えられる。Operatorが使わない時間帯のしきい値を高くする、という使い方をする。
-
-| キー | 内容 | 制限 |
-|---|---|---|
-| `from` | 時間帯の始まり。この時刻を含む | `"HH:MM"` の形。`"00:00"` から `"23:59"` まで |
-| `to` | 時間帯の終わり。この時刻を含まない | `from` と同じ形。`from` と同じ時刻にはできない |
-| `threshold` | この時間帯のしきい値 (%) | 1〜100。必須 |
-
-- 時刻は、Hostのローカルの時刻である。
-- `to` が `from` より前なら、時間帯は日付をまたぐ。`from = "23:00"`、`to = "06:00"` は、23時から翌朝の6時までを表す。
-- 時間帯どうしは、重ねられない。重なっていると、両方の位置 (`quota.five_hour.bands[1]` など) を示して終わる。位置は、ファイルに書いた順に0から数える。
-
-このファイルで決められない設定:
-
-- 保護されたパスは、対象のリポジトリの `.cumin/config.toml` だけで決める。下の「リポジトリの設定ファイル」を参照。
-- riskの基準は、TOMLのキーではなく、Markdownのファイルで上書きする。
 
 ## 例
 
@@ -95,14 +82,12 @@ cli_path = "claude"
 model = "opus"
 effort = "high"
 
+# 5分以内に読んだ使用率は、読み直さずに使う。
+[quota]
+read_interval = "5m"
+
 [quota.five_hour]
 threshold = 85
-
-# 23時から翌朝の6時までは、5h枠を使い切ってよい。
-[[quota.five_hour.bands]]
-from = "23:00"
-to = "06:00"
-threshold = 100
 
 # weekly枠は、週を通して85%まで使う。1日分を前倒しで使ってよい。
 [quota.weekly]

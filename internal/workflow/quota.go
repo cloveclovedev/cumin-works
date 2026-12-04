@@ -160,14 +160,6 @@ func (s *Service) now() time.Time {
 	return time.Now()
 }
 
-// location is the time zone of the time bands. Tests set Service.Location.
-func (s *Service) location() *time.Location {
-	if s.Location != nil {
-		return s.Location
-	}
-	return time.Local
-}
-
 // quotaAllowsStart is the quota part of the one check before every start
 // of an agent (permitStart, its only caller): the usage decides against
 // the limits. A stored usage that is new enough (quota.Fresh) decides
@@ -253,7 +245,7 @@ func (s *Service) storedStopCauses(ctx context.Context, log *slog.Logger, reques
 	if !ok {
 		return nil
 	}
-	decision := quota.Decide(quota.StoredUsage(stored), s.quotaSettings(), s.allowance(log), s.now(), s.location())
+	decision := quota.Decide(quota.StoredUsage(stored), s.quotaSettings(), s.allowance(log), s.now())
 	begun, ended := s.decideStopCauses(decision.Stopped, stored.ReadAt, false)
 	logResumes(log, ended, "request", request)
 	if len(begun) > 0 {
@@ -332,7 +324,7 @@ func (s *Service) usageAllowsStart(ctx context.Context, log *slog.Logger, reques
 	if decision.Allows() {
 		return true, nil
 	}
-	next, _ := quota.NextTry(usage, s.quotaSettings(), s.allowance(log), s.now(), s.location())
+	next, _ := quota.NextTry(usage, s.quotaSettings(), s.allowance(log), s.now())
 	logStops(ctx, log, "stop agent starts: the quota limit is reached", begun, "request", request, "windows", decision.Stopped, "next_try", next)
 	s.tellQuotaLimit(ctx, log, target, number, decision)
 	return false, windowCauses(decision.Stopped)
@@ -343,7 +335,7 @@ func (s *Service) usageAllowsStart(ctx context.Context, log *slog.Logger, reques
 // without a minimal run.
 func (s *Service) freshUsage() (quota.Usage, time.Time, bool) {
 	stored, ok := s.State.Quota()
-	if !ok || !quota.Fresh(stored.ReadAt, s.now()) {
+	if !ok || !quota.Fresh(stored.ReadAt, s.now(), s.quotaSettings().ReadInterval) {
 		return quota.Usage{}, time.Time{}, false
 	}
 	return quota.StoredUsage(stored), stored.ReadAt, true
@@ -523,7 +515,7 @@ func (s *Service) nextTry() (time.Time, bool) {
 		return time.Time{}, false
 	}
 	now := s.now()
-	next, stopped := quota.NextTry(quota.StoredUsage(stored), s.quotaSettings(), s.allowance(s.logger()), now, s.location())
+	next, stopped := quota.NextTry(quota.StoredUsage(stored), s.quotaSettings(), s.allowance(s.logger()), now)
 	if !stopped || !now.Before(next) {
 		return time.Time{}, false
 	}
@@ -564,7 +556,7 @@ func (s *Service) quotaSettings() config.QuotaSettings {
 // decideQuota applies the limits of the Host settings to one usage. The
 // numbers go to the debug log only (designs/usage-limits/index.md).
 func (s *Service) decideQuota(log *slog.Logger, usage quota.Usage) quota.Decision {
-	decision := quota.Decide(usage, s.quotaSettings(), s.allowance(log), s.now(), s.location())
+	decision := quota.Decide(usage, s.quotaSettings(), s.allowance(log), s.now())
 	s.forgetResumedWindows(decision)
 	log.Debug("quota usage",
 		"five_hour_utilization", usage.FiveHour.Utilization, "five_hour_limit", decision.FiveHourLimit,

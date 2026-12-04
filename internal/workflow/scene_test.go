@@ -94,10 +94,6 @@ type scene struct {
 	quota config.QuotaSettings
 }
 
-// sceneZone is the time zone of the time bands in these tests. Its offset
-// is not a full hour.
-var sceneZone = time.FixedZone("UTC+05:30", 5*3600+30*60)
-
 // sceneNow is the default time of the scene, for the quota decisions and for
 // the fake GitHub: one hour before the weekly reset of the fixtures of
 // internal/agent, so that the pace limit is the target and their usage stops
@@ -293,8 +289,9 @@ func newScene(t *testing.T, opts ...cliOptions) *scene {
 		webhook: webhook, notifier: webhook.notifier(), notifications: true,
 		clock: clock,
 		quota: config.QuotaSettings{
-			FiveHour: config.FiveHourQuota{Threshold: 85},
-			Weekly:   config.WeeklyQuota{Target: 85, Lead: 24 * time.Hour},
+			ReadInterval: 5 * time.Minute,
+			FiveHour:     config.FiveHourQuota{Threshold: 85},
+			Weekly:       config.WeeklyQuota{Target: 85, Lead: 24 * time.Hour},
 		},
 	}
 }
@@ -387,7 +384,6 @@ func (sc *scene) service() *workflow.Service {
 		SettingsDir: sc.settingsDir,
 		Logger:      logger,
 		Now:         sc.clock.Now,
-		Location:    sceneZone,
 		// The merge step waits for GitHub to close the issue; the fake
 		// answers at once.
 		MergeWait: time.Millisecond,
