@@ -38,6 +38,11 @@ type WeekRecord struct {
 	StoppedSeconds map[string]float64 `json:"stopped_seconds,omitempty"`
 }
 
+// CauseUnread is the cause of the stopped time when the usage was not read.
+// The other causes are the names of the windows (quota.FiveHour,
+// quota.Weekly).
+const CauseUnread = "unread"
+
 type weeksFile struct {
 	Version int          `json:"version"`
 	Weeks   []WeekRecord `json:"weeks"`
@@ -127,12 +132,18 @@ func replaceWeek(weeks []WeekRecord, i int, read WeekRecord) []WeekRecord {
 // weekLength is the length of the window of the weekly limit.
 const weekLength = 7 * 24 * time.Hour
 
+// HasRead reports whether the record holds a read of the usage. A record
+// that AddStoppedTime created holds none: its target is 0, and a read
+// always holds quota.weekly.target, which is from 1 to 100.
+func (r WeekRecord) HasRead() bool { return r.Target != 0 }
+
 // AddStoppedTime adds one step of stopped time at the time at to each
 // cause, and returns the new list (CWK-LIMIT-011, time for each cause).
 // The step goes to the newest record. When at is at or after the reset
 // time of the newest record, the step goes to a new record whose reset
 // time is the first one 7 days later that is after at. That record holds
-// no read: its utilization and target are 0, and its time of the read is
+// no read (HasRead): its utilization and target are 0, and its time of
+// the read is
 // the start of its week, 7 days before its reset time. Every real read of
 // that week is at or after that time, so that it replaces the record, and
 // a read of an earlier week still goes to its own record (AddWeekRead).

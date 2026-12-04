@@ -41,6 +41,8 @@ const (
 	// Notifications are on unless a Host or a repository turns them off.
 	// A forgotten setting must not hide an issue that stopped.
 	defaultNotifyDiscordEnabled = true
+	// cumin status shows the current week and the 4 weeks before it.
+	defaultStatusWeeks = 4
 )
 
 // Role is an agent role.
@@ -145,6 +147,7 @@ type Settings struct {
 	Roles      map[Role]RoleSettings
 	Quota      QuotaSettings
 	Notify     NotifySettings
+	Status     StatusSettings
 	// GitHubApps maps an organization to the Client ID of each GitHub App.
 	// The inner key is AppCuminCore or a Role. `cumin setup` writes the
 	// table, so it can be empty.
@@ -246,6 +249,14 @@ type NotifySettings struct {
 	DiscordEnabled bool
 }
 
+// StatusSettings holds what `cumin status` shows. Only the Host settings
+// file sets them.
+type StatusSettings struct {
+	// Weeks is the setting status.weeks: how many weeks before the current
+	// week cumin status shows from the week record file.
+	Weeks int
+}
+
 // DefaultPath returns the default path of the Host settings file.
 func DefaultPath() (string, error) {
 	home, err := os.UserHomeDir()
@@ -298,7 +309,12 @@ type file struct {
 	} `toml:"roles"`
 	Quota      fileQuota                    `toml:"quota"`
 	Notify     fileNotify                   `toml:"notify"`
+	Status     fileStatus                   `toml:"status"`
 	GitHubApps map[string]map[string]string `toml:"github_apps"`
+}
+
+type fileStatus struct {
+	Weeks int `toml:"weeks"`
 }
 
 type fileNotify struct {
@@ -329,6 +345,7 @@ func defaults() file {
 		MergeMethod:         string(MergeSquash),
 		Quota:               defaultQuota(),
 		Notify:              fileNotify{Discord: fileNotifyDiscord{Enabled: defaultNotifyDiscordEnabled}},
+		Status:              fileStatus{Weeks: defaultStatusWeeks},
 	}
 	f.Roles.Planner, f.Roles.Implementer, f.Roles.Reviewer = role, role, role
 	f.Roles.Planner.Model = defaultPlannerModel
@@ -387,6 +404,7 @@ func (f file) settings() (*Settings, error) {
 		MergeMethod:         MergeMethod(f.MergeMethod),
 		Roles:               map[Role]RoleSettings{},
 		Notify:              NotifySettings{DiscordEnabled: f.Notify.Discord.Enabled},
+		Status:              StatusSettings{Weeks: f.Status.Weeks},
 		GitHubApps:          f.GitHubApps,
 	}
 
@@ -471,6 +489,9 @@ func (f file) settings() (*Settings, error) {
 	}
 
 	s.Quota = f.Quota.settings(fail)
+	if s.Status.Weeks < 0 {
+		fail("status.weeks", "must be 0 or more")
+	}
 
 	// Sorted, so that the same file always gives the same error text.
 	for _, org := range slices.Sorted(maps.Keys(f.GitHubApps)) {

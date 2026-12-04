@@ -78,6 +78,26 @@ func TestLoadAppliesDefaults(t *testing.T) {
 	if len(s.GitHubApps) != 0 {
 		t.Errorf("GitHubApps = %v, want empty", s.GitHubApps)
 	}
+	if s.Status.Weeks != 4 {
+		t.Errorf("Status.Weeks = %d, want 4", s.Status.Weeks)
+	}
+}
+
+// status.weeks may be 0, so that cumin status shows the current week only.
+// A negative value fails and names the key.
+func TestLoadReadsTheStatusWeeks(t *testing.T) {
+	s, err := Load(writeFile(t, required+"\n[status]\nweeks = 0\n"))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if s.Status.Weeks != 0 {
+		t.Errorf("Status.Weeks = %d, want 0", s.Status.Weeks)
+	}
+
+	_, err = Load(writeFile(t, required+"\n[status]\nweeks = -1\n"))
+	if err == nil || !strings.Contains(err.Error(), "status.weeks: must be 0 or more") {
+		t.Errorf("weeks = -1 gave %v, want an error that names status.weeks", err)
+	}
 }
 
 // The Host turns the notifications off with one key. A repository may turn

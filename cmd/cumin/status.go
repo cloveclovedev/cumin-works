@@ -4,7 +4,8 @@ package main
 // the Operator what cumin does now: the issues with an agent at work and the
 // issues that wait for a Maintainer, read from the labels on GitHub, the
 // issues that cumin cannot read in full with the limit, and the
-// latest quota usage with the limits of now, and whether cumin stops after its runs. It
+// latest quota usage with the limits of now, the records of the current week and
+// of the weeks before it, and whether cumin stops after its runs. It
 // makes no minimal run and writes no file (docs/ja/designs/usage-limits/status.md).
 // It also shows whether cumin polls: the last poll with its errors, the failed tool checks, and the agents that cumin run
 // holds, read from the monitor file (docs/ja/designs/status-menu-bar.md, the topic on cumin status).
@@ -148,6 +149,7 @@ var maintainerLabels = []string{workflow.LabelAwaitingPlanReview, workflow.Label
 // report use loc; cumin status passes the time zone of the Host.
 func writeStatus(ctx context.Context, w io.Writer, settings *config.Settings, stateDir string, at time.Time, loc *time.Location, read readRepository) error {
 	writeQuota(w, settings, stateDir, at, loc)
+	writeWeeks(w, settings.Status.Weeks, stateDir, at, loc)
 	writeStopRequest(w, stateDir, loc)
 	held, monitorRead := writeLastPoll(w, settings, stateDir, at, loc)
 
@@ -332,6 +334,74 @@ func writeQuota(w io.Writer, settings *config.Settings, stateDir string, at time
 		line += ", next try at " + stamp(next, loc)
 	}
 	fmt.Fprintln(w, line)
+}
+
+// stoppedCauses are the causes of the stopped time in the week record file,
+// in the order of a line of the block "Weeks:". They are the names that
+// cumin run writes.
+var stoppedCauses = []string{string(quota.FiveHour), string(quota.Weekly), state.CauseUnread}
+
+// writeWeeks writes the records of the week record file that cumin run
+// keeps (CWK-LIMIT-009, CWK-LIMIT-011): one line for the current week, and
+// one line for each record of the last past weeks, newest first. A record
+// of the last past weeks resets in the 7*past days before at. A week
+// without a record has no line, but it counts as one of the past weeks.
+// The current week is the record whose reset time is after at. A file
+// that is missing or unreadable costs these lines only: the exit code does
+// not change.
+func writeWeeks(w io.Writer, past int, stateDir string, at time.Time, loc *time.Location) {
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "Weeks:")
+	path := filepath.Join(stateDir, state.WeeksFileName)
+	weeks, err := state.ReadWeeks(path)
+	switch {
+	case err != nil:
+		fmt.Fprintf(w, "  the week record file was not read: %s\n", printable(err.Error()))
+		return
+	case len(weeks) == 0:
+		fmt.Fprintf(w, "  no week record (%s): cumin run keeps one at each read of the usage\n", path)
+		return
+	}
+	since := at.Add(-time.Duration(past) * 7 * 24 * time.Hour)
+	var lines []string
+	for i := len(weeks) - 1; i >= 0; i-- {
+		week := weeks[i]
+		current := week.ResetsAt.After(at)
+		if !current && !week.ResetsAt.After(since) {
+			break
+		}
+		lines = append(lines, weekLine(week, current, loc))
+	}
+	if len(lines) == 0 {
+		fmt.Fprintln(w, "  none")
+	}
+	for _, line := range lines {
+		fmt.Fprintln(w, line)
+	}
+}
+
+// weekLine is the line of one week record: the reset time, the weekly
+// usage with the target of the record, and the stopped time for each cause.
+// A record that the stopped time created holds no read (HasRead).
+func weekLine(week state.WeekRecord, current bool, loc *time.Location) string {
+	line := "  resets at " + stamp(week.ResetsAt, loc)
+	if current {
+		line += " (current week)"
+	}
+	if week.HasRead() {
+		line += fmt.Sprintf(": %s used, target %d%%", percent(week.Utilization), week.Target)
+	} else {
+		line += ": usage not read"
+	}
+	line += ", agent starts stopped for"
+	for i, cause := range stoppedCauses {
+		if i > 0 {
+			line += ","
+		}
+		seconds := time.Duration(week.StoppedSeconds[cause] * float64(time.Second))
+		line += fmt.Sprintf(" %s %s", cause, seconds.Round(time.Second))
+	}
+	return line
 }
 
 func percent(utilization float64) string { return percentOf(utilization * 100) }
