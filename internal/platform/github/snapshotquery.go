@@ -62,12 +62,19 @@ const pullRequestsQuery = `query($ids: [ID!]!, $labels: Int!, $pullRequests: Int
 // the fields of an issue that cumin reads. The two queries of the poll and
 // the queries of one issue are built from these fragments, so that a rule
 // gets the same facts from either read.
+//
+// The assignees are read with first: 10 and no pageInfo, because GitHub
+// allows 10 assignees on an issue ("Add assignees to an issue": "Adds up to
+// 10 assignees to an issue"). Official: Issue.assignees, a UserConnection
+// (https://docs.github.com/en/graphql/reference/issues). A User has no
+// "[bot]" form, so the login is the login of the REST API.
 const requirementIssueFields = `
 fragment requirementIssueFields on Issue {
   number
   title
   state
   labels(first: $labels) { pageInfo { hasNextPage } nodes { name } }
+  assignees(first: 10) { nodes { login } }
   blockedBy(first: $blockedBy) { pageInfo { hasNextPage } nodes { number state } }
   subIssues(first: $subIssues) {
     pageInfo { hasNextPage endCursor }
@@ -84,6 +91,7 @@ fragment requirementIssueFields on Issue {
   title
   state
   labels(first: $labels) { pageInfo { hasNextPage } nodes { name } }
+  assignees(first: 10) { nodes { login } }
   blockedBy(first: $blockedBy) { pageInfo { hasNextPage } nodes { number state } }
   subIssues(first: $subIssues) {
     pageInfo { hasNextPage endCursor }
@@ -100,6 +108,7 @@ fragment subIssueFields on Issue {
   state
   closedAt
   labels(first: $labels) { pageInfo { hasNextPage } nodes { name } }
+  assignees(first: 10) { nodes { login } }
   blockedBy(first: $blockedBy) { pageInfo { hasNextPage } nodes { number state } }
 }
 `
@@ -298,6 +307,11 @@ type issueNode struct {
 			Name string `json:"name"`
 		} `json:"nodes"`
 	} `json:"labels"`
+	Assignees struct {
+		Nodes []struct {
+			Login string `json:"login"`
+		} `json:"nodes"`
+	} `json:"assignees"`
 	SubIssues struct {
 		PageInfo pageInfo    `json:"pageInfo"`
 		Nodes    []issueNode `json:"nodes"`
@@ -563,6 +577,9 @@ func (n issueNode) issue() (Issue, error) {
 	}
 	for _, label := range n.Labels.Nodes {
 		issue.Labels = append(issue.Labels, label.Name)
+	}
+	for _, assignee := range n.Assignees.Nodes {
+		issue.Assignees = append(issue.Assignees, assignee.Login)
 	}
 	var errs []error
 	for _, sub := range n.SubIssues.Nodes {

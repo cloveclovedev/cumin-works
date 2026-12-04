@@ -21,6 +21,9 @@ type Issue struct {
 	// ClosedAt is when a closed issue closed. The zero time answers null.
 	ClosedAt time.Time
 	Labels   []string
+	// Assignees are the logins of the assignees, in the order in which they
+	// were added. "Add assignees to an issue" adds to them.
+	Assignees []string
 	// Parent is the number of the parent issue, or 0.
 	Parent int
 	// BlockedBy holds the numbers of the issues that block this one.
@@ -112,6 +115,7 @@ func (f *Fake) Issue(r *Repository, number int) *Issue {
 	}
 	copied := *issue
 	copied.Labels = slices.Clone(issue.Labels)
+	copied.Assignees = slices.Clone(issue.Assignees)
 	copied.BlockedBy = slices.Clone(issue.BlockedBy)
 	copied.LabelEvents = slices.Clone(issue.LabelEvents)
 	return &copied
@@ -262,6 +266,46 @@ func (f *Fake) serveSetIssueLabels(w http.ResponseWriter, body []byte, owner, na
 		labels = append(labels, map[string]any{"name": labelName})
 	}
 	writeJSON(w, http.StatusOK, labels)
+}
+
+// serveAddAssignees answers POST /repos/{owner}/{repo}/issues/{n}/assignees
+// with 201 and the issue (official: "Add assignees to an issue"). It adds
+// each login that it can assign after the assignees of the issue, once, up
+// to 10. A login without push access is silently ignored, as GitHub does:
+// in the fake, a login with push access is SeedActor, until a test sets
+// its permission, or a login that SetPermission gave write or admin (the
+// permission endpoint answers maintain as write).
+func (f *Fake) serveAddAssignees(w http.ResponseWriter, body []byte, owner, name string, number int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	repo, ok := f.repository(w, owner, name)
+	if !ok {
+		return
+	}
+	issue, ok := repo.Issues[number]
+	if !ok {
+		writeJSON(w, http.StatusNotFound, map[string]any{"message": "Not Found"})
+		return
+	}
+	var request struct {
+		Assignees []string `json:"assignees"`
+	}
+	if err := json.Unmarshal(body, &request); err != nil {
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"message": "Validation Failed"})
+		return
+	}
+	for _, login := range request.Assignees {
+		p, set := f.permissions[login]
+		canPush := (!set && login == SeedActor) || p.Permission == "write" || p.Permission == "admin"
+		if canPush && !slices.Contains(issue.Assignees, login) && len(issue.Assignees) < 10 {
+			issue.Assignees = append(issue.Assignees, login)
+		}
+	}
+	assignees := []map[string]any{}
+	for _, login := range issue.Assignees {
+		assignees = append(assignees, map[string]any{"login": login})
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"number": issue.Number, "assignees": assignees})
 }
 
 // serveCreateIssueComment answers

@@ -454,6 +454,7 @@ func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 	labels := repoLabelsPath.FindStringSubmatch(r.URL.Path)
 	issueLabels := issueLabelsPath.FindStringSubmatch(r.URL.Path)
 	issueComments := issueCommentsPath.FindStringSubmatch(r.URL.Path)
+	issueAssignees := issueAssigneesPath.FindStringSubmatch(r.URL.Path)
 	branchRules := branchRulesPath.FindStringSubmatch(r.URL.Path)
 	commitChecks := commitChecksPath.FindStringSubmatch(r.URL.Path)
 	annotations := annotationsPath.FindStringSubmatch(r.URL.Path)
@@ -488,6 +489,9 @@ func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodPost && issueComments != nil:
 		number, _ := strconv.Atoi(issueComments[3])
 		f.serveCreateIssueComment(w, body, issueComments[1], issueComments[2], number)
+	case r.Method == http.MethodPost && issueAssignees != nil:
+		number, _ := strconv.Atoi(issueAssignees[3])
+		f.serveAddAssignees(w, body, issueAssignees[1], issueAssignees[2], number)
 	case r.Method == http.MethodGet && branchRules != nil:
 		f.serveBranchRules(w, r, branchRules[1], branchRules[2], branchRules[3])
 	case r.Method == http.MethodGet && commitChecks != nil:
@@ -526,23 +530,24 @@ func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 }
 
 var (
-	repoLabelsPath    = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/labels$`)
-	issueLabelsPath   = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/issues/(\d+)/labels$`)
-	issueCommentsPath = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/issues/(\d+)/comments$`)
-	installationPath  = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/installation$`)
-	accessTokensPath  = regexp.MustCompile(`^/app/installations/(\d+)/access_tokens$`)
-	userPath          = regexp.MustCompile(`^/users/([^/]+)$`)
-	branchRulesPath   = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/rules/branches/(.+)$`)
-	commitChecksPath  = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/commits/([^/]+)/check-runs$`)
-	annotationsPath   = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/check-runs/(\d+)/annotations$`)
-	jobLogPath        = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/actions/jobs/(\d+)/logs$`)
-	reviewsPath       = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/pulls/(\d+)/reviews$`)
-	reviewRequestPath = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/pulls/(\d+)/requested_reviewers$`)
-	pullsPath         = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/pulls$`)
-	pullPath          = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/pulls/(\d+)$`)
-	mergePath         = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/pulls/(\d+)/merge$`)
-	issuePath         = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/issues/(\d+)$`)
-	permissionPath    = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/collaborators/([^/]+)/permission$`)
+	repoLabelsPath     = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/labels$`)
+	issueLabelsPath    = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/issues/(\d+)/labels$`)
+	issueCommentsPath  = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/issues/(\d+)/comments$`)
+	issueAssigneesPath = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/issues/(\d+)/assignees$`)
+	installationPath   = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/installation$`)
+	accessTokensPath   = regexp.MustCompile(`^/app/installations/(\d+)/access_tokens$`)
+	userPath           = regexp.MustCompile(`^/users/([^/]+)$`)
+	branchRulesPath    = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/rules/branches/(.+)$`)
+	commitChecksPath   = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/commits/([^/]+)/check-runs$`)
+	annotationsPath    = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/check-runs/(\d+)/annotations$`)
+	jobLogPath         = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/actions/jobs/(\d+)/logs$`)
+	reviewsPath        = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/pulls/(\d+)/reviews$`)
+	reviewRequestPath  = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/pulls/(\d+)/requested_reviewers$`)
+	pullsPath          = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/pulls$`)
+	pullPath           = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/pulls/(\d+)$`)
+	mergePath          = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/pulls/(\d+)/merge$`)
+	issuePath          = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/issues/(\d+)$`)
+	permissionPath     = regexp.MustCompile(`^/repos/([^/]+)/([^/]+)/collaborators/([^/]+)/permission$`)
 	// moveHeadPath is not an endpoint of GitHub. A fake agent run calls it
 	// to move the head of a pull request while it runs, as a push would.
 	moveHeadPath = regexp.MustCompile(`^/_fake/repos/([^/]+)/([^/]+)/pulls/(\d+)/head$`)

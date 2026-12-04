@@ -58,6 +58,7 @@
 | sub-issueのGraphQLのid。「wait for the checks」がリンクを付けるときに使う。スカラーなので、問い合わせのコストは変わらない | `Issue.id` | 「wait for the checks」 |
 | 状態ラベルが付いた時刻。定期確認の問い合わせとは別の、小さな問い合わせで読む (「ラベルの時刻の読み取り」) | `timelineItems(itemTypes: [LABELED_EVENT, UNLABELED_EVENT])` の `createdAt` と `label` | 「mark the requirement as in work」、レビューのラウンド、「send back for changes」、「stop for missing checks」 |
 | 最新の `cumin/status/ready` を付けたアカウント。着手の候補 (「request the split」、「request the implementation」) では判定の前に、ほかの起動ではAgentを起動する前に、別の小さな問い合わせで読む (「Maintainerのreadyの確認 (request the split、request the implementation)」「Issue Ownerのログイン名の読み取り」) | `timelineItems(itemTypes: [LABELED_EVENT, UNLABELED_EVENT])` の `createdAt`、`label`、`actor { __typename login }` | 「request the split」と「request the implementation」の条件 (Maintainerのready)、起動の依頼の事実 (どのroleでも) |
+| 要求Issueとsub-issueのassigneeのログイン名。GitHubが1つのIssueに許すのは10人までなので、10人を読む (`first: 10`)。まだどの行も読まない。「cumin sets the assignee」(`CWK-ACCESS-010`) の準備である | `Issue.assignees(first: 10)` の `login` | なし |
 | blocked by のIssueの開閉。要求Issueとsub-issueの両方 | `Issue.blockedBy` | 「request the split」、「request the implementation」 |
 | Issueを閉じる、開いているPull Request。番号、作成者、先頭のコミット、ブランチの名前 | `Issue.closedByPullRequestsReferences`、`author { __typename login }`、`headRefOid`、`headRefName` | 「request the implementation」、「wait for the checks」 (リンクがあるか)、「request a check fix」、「stop for failed checks」、「start the merge」、「ask for the merge decision」、「copy the labels to the pull request」 |
 | 開いているPull Requestの、今のラベル | `PullRequest.labels` | 「copy the labels to the pull request」 |
@@ -74,7 +75,7 @@
 
 2つの問い合わせ:
 
-- 1回の定期確認は、GitHubを2つの問い合わせで読む。1つ目 (`snapshotQuery`) はsub-issueまでで止まり、番号、id、題、開閉、閉じた時刻、ラベル、blocked by を読む。2つ目 (`pullRequestsQuery`) は、選んだsub-issueだけについて、Issueを閉じる開いているPull Request (`closedByPullRequestsReferences` と、その下の全ての項目) を読む。上の表のPull Requestの行は、どれも2つ目の問い合わせで読む。
+- 1回の定期確認は、GitHubを2つの問い合わせで読む。1つ目 (`snapshotQuery`) はsub-issueまでで止まり、番号、id、題、開閉、閉じた時刻、ラベル、assignee、blocked by を読む。2つ目 (`pullRequestsQuery`) は、選んだsub-issueだけについて、Issueを閉じる開いているPull Request (`closedByPullRequestsReferences` と、その下の全ての項目) を読む。上の表のPull Requestの行は、どれも2つ目の問い合わせで読む。
 - 1つ目の問い合わせは、sub-issueを12件ずつのページで読む (`subIssues(first: 12)` と `pageInfo { hasNextPage endCursor }`)。12件は、1回の分割の上限である。`hasNextPage` のIssueだけ、そのIssue 1つの問い合わせ (`subIssuePageQuery`) で、`after` を付けて次のページを読む。3ページ、36件までである。分割し直した要求Issueは、前の分割の閉じたsub-issueを持ち続けるためである。36件を超えるIssueは、全部を読めないIssueである (下の「全部を読めないIssue」)。次のページは1ページごとに1ポイントで、どのIssueも12件以下の定期確認では、問い合わせの数もポイントも増えない (2026-10-08にcumin-worksで実測)。スナップショットのポイントの合計は、次のページのポイントを含む。1つの要求Issueの読み取り (`ReadRequirementIssue`) も、同じページで読む。ラベルの時刻の問い合わせと、ラベルを付けたアカウントの問い合わせも、sub-issueを12件ずつのページで、36件まで読む。
 - 分ける理由はポイントである。Pull Requestは、1ページ17ポイントのうち14ポイントを占めていた (2026-10-03に実測、[#421](https://github.com/cloveclovedev/cumin-works/pull/421))。今の値は、下の「ポイント」の項目にある。Pull Requestを読む行が当てはまるsub-issueは、少ない。
 - 選ぶのは、開いていて `cumin/status/*` のラベルが付いたsub-issueである。`internal/workflow` の純粋関数 `Snapshot.SubIssuesWithPullRequestRules` が、1つ目の読み取りから選ぶ。選んだsub-issueがなければ、2つ目の問い合わせを送らない。
@@ -117,7 +118,7 @@
 
 - sub-issueは、1つ目の問い合わせで読んだidで指定する (`nodes(ids:)`)。1回に100件までで、101件ではGitHubがエラーを返す (2026-10-03 にcumin-worksで実測)。選んだsub-issueが100件を超えるときは、100件ごとに分けて送る。
 - Pull Requestは1つのsub-issueに2件まで、その下のラベル、check、レビューは100件までである。超えたsub-issueは、全部を読めないIssueである (上の「全部を読めないIssue」)。上限は、1つのIssueの読み取りと同じ値である。
-- ポイント (2026-10-03 にcumin-worksで `rateLimit { cost }` を実測)。1つ目の問い合わせは1ページ3ポイントである。2つ目の問い合わせは、sub-issueが1件でも9件でも1ポイント、100件で9ポイントである。
+- ポイント (2026-10-03 にcumin-worksで `rateLimit { cost }` を実測)。1つ目の問い合わせは1ページ3ポイントだった。assigneeの接続を足して、1ページ4ポイントになった (2026-12-04にcumin-worksで実測、足す前は3ポイント)。1つのIssueの読み取りのポイントは変わらなかった。2つ目の問い合わせは、sub-issueが1件でも9件でも1ポイント、100件で9ポイントである。
 
 Pull Requestの読み方:
 

@@ -545,6 +545,9 @@ func (f *Fake) issueNode(repo *Repository, issue *Issue, labels, subIssues, bloc
 			return issue.ClosedAt.UTC().Format(time.RFC3339Nano)
 		}(),
 		"labels": connection(issue.Labels, labels, func(name string) any { return map[string]any{"name": name} }),
+		// The client asks for the assignees with first: 10, the most that
+		// GitHub allows on an issue.
+		"assignees": connection(issue.Assignees, 10, func(login string) any { return map[string]any{"login": login} }),
 	}
 	node["subIssues"] = f.subIssues(repo, issue, "", labels, subIssues, blockedBy, pullRequests, checks, reviews)
 	node["blockedBy"] = connection(issue.BlockedBy, blockedBy, func(number int) any {

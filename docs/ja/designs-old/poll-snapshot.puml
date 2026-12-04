@@ -7,8 +7,8 @@ skinparam defaultFontName sans-serif
 
 package "Query 1: the poll query (each page of 10 requirement issues)" {
   object "repository" as repo
-  object "requirement issue (open, cumin/type/requirement)\nnumber, state, labels (up to 100)" as req
-  object "sub-issue (implementation issue)\nnumber, id, title, state, closedAt, labels (up to 100)" as sub
+  object "requirement issue (open, cumin/type/requirement)\nnumber, state, labels (up to 100)\nassignees (up to 10)" as req
+  object "sub-issue (implementation issue)\nnumber, id, title, state, closedAt, labels (up to 100)\nassignees (up to 10)" as sub
   object "blocked-by issue\nnumber, state" as blocker
 }
 package "Query 2: the pull requests of the selected sub-issues (up to 100 ids in one call)" {
