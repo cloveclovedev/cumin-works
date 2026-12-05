@@ -1,7 +1,6 @@
 package cuminmaintainer
 
 import (
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -68,26 +67,34 @@ func TestDecisionRequestSkill_HoldsTheTwoKindsAndTheFormOfTheTemplate(t *testing
 	}
 }
 
-// The skills decision-request and acceptance-leftovers read the copies of the
-// templates in their own directories. Each read stands under "Read, without
-// asking", and no read of a copy stands under the commands that GitHub
-// records.
+// Every skill reads the copies of the templates in its own directory. Each
+// read stands under "Read, without asking", and no read of a copy stands
+// under the commands that GitHub records. The skills decision-request and
+// acceptance-leftovers hold copies.
 func TestTemplateSkills_ReadEachCopyWithoutAsking(t *testing.T) {
-	for skill, names := range map[string][]string{
-		"decision-request":     {"decision-request.md", "stop-note.md"},
-		"acceptance-leftovers": {"implementation-issue.md", "requirement-issue.md"},
-	} {
-		dir := filepath.Join("skills", skill)
-		text := readText(dir, "SKILL.md")
+	copies, err := templateCopies(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[string][]string{}
+	for path := range copies {
+		skill := filepath.Base(filepath.Dir(filepath.Dir(path)))
+		names[skill] = append(names[skill], filepath.Base(path))
+	}
+	for _, skill := range []string{"decision-request", "acceptance-leftovers"} {
+		if len(names[skill]) == 0 {
+			t.Errorf("%s: the skill holds no copy of a template", skill)
+		}
+	}
+	for skill, files := range names {
+		text := readText(filepath.Join("skills", skill), "SKILL.md")
 		commands, _ := section(text, "Commands")
 		read, recorded, ok := strings.Cut(commands, "Recorded by GitHub, so ask first:")
 		if !ok {
-			t.Fatalf("%s: the section \"## Commands\" does not mark the commands that GitHub records", skill)
+			t.Errorf("%s: the section \"## Commands\" does not mark the commands that GitHub records", skill)
+			continue
 		}
-		for _, name := range names {
-			if _, err := os.Stat(filepath.Join(dir, "templates", name)); err != nil {
-				t.Errorf("%s: the copy templates/%s is missing", skill, name)
-			}
+		for _, name := range files {
 			want := "- `cat ${CLAUDE_SKILL_DIR}/templates/" + name + "`"
 			if !strings.Contains(read, want) {
 				t.Errorf("%s: the commands under \"Read, without asking\" lack %q", skill, want)

@@ -318,10 +318,16 @@ func checkPlugin(root string) ([]string, error) {
 			return err
 		}
 		rel, _ := filepath.Rel(dir, path)
-		template := filepath.Base(filepath.Dir(path)) == "templates"
+		template := isTemplateCopy(rel)
 		for n, line := range strings.Split(string(text), "\n") {
 			for _, host := range hostTexts {
-				if strings.Contains(line, host) {
+				switch {
+				case !strings.Contains(line, host):
+				case template:
+					// The copy equals its source, so only a change of the
+					// template of the repository removes the text.
+					problems = append(problems, fmt.Sprintf("%s:%d names %q: a template that the plugin copies names no command or file of the account that runs cumin: change templates/%s, then copy it again", rel, n+1, host, filepath.Base(rel)))
+				default:
 					problems = append(problems, fmt.Sprintf("%s:%d names %q: a file of the plugin names no command or file of the account that runs cumin", rel, n+1, host))
 				}
 			}
@@ -375,22 +381,38 @@ var pluginCopies = map[string]string{
 	filepath.Join("plugins", pluginName, "skills", "plan-review", "risk-criteria.md"): filepath.Join("disciplines", "software-engineering", "risk-criteria.md"),
 }
 
+// isTemplateCopy reports whether a path from the directory of the plugin is
+// a copy of a template: skills/<skill>/templates/<file>, where the name of
+// the file does not start with ".". A file that starts with "." is a file of
+// the system, such as .DS_Store of macOS.
+func isTemplateCopy(rel string) bool {
+	parts := strings.Split(filepath.ToSlash(rel), "/")
+	return len(parts) == 4 && parts[0] == "skills" && parts[2] == "templates" && !strings.HasPrefix(parts[3], ".")
+}
+
 // templateCopies returns the copies of the templates of cumin under root:
-// each file under a directory templates/ of a skill, mapped to the template
-// of the same name under templates/ of the repository.
+// each regular file that isTemplateCopy takes, mapped to the template of the
+// same name under templates/ of the repository.
 func templateCopies(root string) (map[string]string, error) {
-	skills := filepath.Join("plugins", pluginName, "skills")
-	paths, err := filepath.Glob(filepath.Join(root, skills, "*", "templates", "*"))
+	dir := filepath.Join("plugins", pluginName)
+	paths, err := filepath.Glob(filepath.Join(root, dir, "skills", "*", "templates", "*"))
 	if err != nil {
 		return nil, err
 	}
 	copies := map[string]string{}
 	for _, path := range paths {
-		rel, err := filepath.Rel(root, path)
+		info, err := os.Stat(path)
 		if err != nil {
 			return nil, err
 		}
-		copies[rel] = filepath.Join("templates", filepath.Base(path))
+		rel, err := filepath.Rel(filepath.Join(root, dir), path)
+		if err != nil {
+			return nil, err
+		}
+		if !info.Mode().IsRegular() || !isTemplateCopy(rel) {
+			continue
+		}
+		copies[filepath.Join(dir, rel)] = filepath.Join("templates", filepath.Base(path))
 	}
 	return copies, nil
 }
@@ -476,7 +498,8 @@ func TestCheckCopies_FindsADifferenceOfOneByte(t *testing.T) {
 
 // TestTemplateCopies_FindsADifferenceOfOneByte proves that every file under
 // a directory templates/ of a skill is compared with the template of the
-// repository, and that a difference of one byte fails.
+// repository, and that a difference of one byte fails. A file that starts
+// with "." and a directory are not copies.
 func TestTemplateCopies_FindsADifferenceOfOneByte(t *testing.T) {
 	const source = "## Decision needed: <question>\n\nWork stopped: #42\n"
 	tests := []struct {
@@ -491,7 +514,14 @@ func TestTemplateCopies_FindsADifferenceOfOneByte(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			root := t.TempDir()
 			copyPath := filepath.Join("plugins", pluginName, "skills", "good", "templates", "decision-request.md")
-			for path, text := range map[string]string{filepath.Join("templates", "decision-request.md"): source, copyPath: tt.copy} {
+			// A file of the system and a directory are not copies.
+			skillTemplates := filepath.Join("plugins", pluginName, "skills", "good", "templates")
+			for path, text := range map[string]string{
+				filepath.Join("templates", "decision-request.md"): source,
+				copyPath: tt.copy,
+				filepath.Join(skillTemplates, ".DS_Store"):       "\x00\x01",
+				filepath.Join(skillTemplates, "old", "notes.md"): "Notes.\n",
+			} {
 				full := filepath.Join(root, path)
 				if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 					t.Fatal(err)
@@ -812,6 +842,15 @@ func TestCheckPlugin_FindsEachProblem(t *testing.T) {
 		{"a copy of a template holds the number of an example issue",
 			map[string]string{filepath.Join("skills", "good", "templates", "implementation-issue.md"): "Part of #156\n"},
 			nil},
+		{"a file of another directory templates/ holds the number of an issue",
+			map[string]string{filepath.Join("templates", "notes.md"): "This follows #385.\n"},
+			[]string{"holds the number of an issue"}},
+		{"a file under the directory templates/ of a script holds the number of an issue",
+			map[string]string{filepath.Join("skills", "good", "scripts", "templates", "y.md"): "This follows #385.\n"},
+			[]string{"holds the number of an issue"}},
+		{"a copy of a template names the status command of the Host",
+			map[string]string{filepath.Join("skills", "good", "templates", "stop-note.md"): "To continue: run cumin status.\n"},
+			[]string{`names "cumin status": a template that the plugin copies names no command or file of the account that runs cumin: change templates/stop-note.md`}},
 		{"a copy of a template holds a person",
 			map[string]string{filepath.Join("skills", "good", "templates", "implementation-issue.md"): "Ask @someone first.\n"},
 			[]string{"holds a person"}},
