@@ -1,6 +1,6 @@
 # Maintainerのpluginの設計
 
-plugin `cumin-maintainer` のskill `session-start` が、判断を待つIssueをどこから読み、どの形で示すかを決める。skill `watch` が、新しく待つIssueをどこから読むかも決める。判断の4つのskillが、判断のための報告をどの形で書くかと、skill `plan-review` が計画を要求Issueとどう比べ、リスクの基準をどこから読むかも決める。pluginの入れ方と権限のルールは、[Maintainerのセッションにskillを入れる](../../operations/maintainer-skills.md) にある。
+plugin `cumin-maintainer` のskill `session-start` が、判断を待つIssueをどこから読み、どの形で示すかを決める。skill `watch` が、新しく待つIssueをどこから読むかも決める。判断の4つのskillが、判断のための報告をどの形で書くかと、skill `plan-review` が計画を要求Issueとどう比べ、リスクの基準をどこから読むかも決める。skill `decision-request` と `acceptance-leftovers` が、テンプレートをどこから読むかも決める。pluginの入れ方と権限のルールは、[Maintainerのセッションにskillを入れる](../../operations/maintainer-skills.md) にある。
 
 ## 要件
 
@@ -118,3 +118,16 @@ skill `plan-review` は、既定のブランチの `.cumin/risk-criteria.md` (cu
 - 制限: cuminは、今もHostのスコープのリスクの基準を読む ([設定](../../operations/configuration.md))。OperatorがHostにそのファイルを置くと、Plannerと `plan-review` は違う基準を使う。`plan-review` は、そのファイルを読めない。Hostのスコープをなくすことは、バックログの「[Hostのスコープのリスクの基準をなくす](../../requirements/backlog.md#hostのスコープのリスクの基準をなくす)」にある。
 - 採らなかった案: 組み込みの基準を、GitHubのcumin-worksのリポジトリから読む。pluginの版と違う版の基準を読むことがあり、読む先のリポジトリをpluginに書くことになる。
 - 採らなかった案: 写しを作らず、skillの本文に基準を書く。元のファイルとの比べ方が、ファイルの比べ方より複雑になる。
+
+### テンプレートは、pluginが持つ写しを読む
+
+skill `decision-request` は `templates/decision-request.md` と `templates/stop-note.md` を、skill `acceptance-leftovers` は `templates/implementation-issue.md` と `templates/requirement-issue.md` を、自分のディレクトリから `cat ${CLAUDE_SKILL_DIR}/templates/<name>.md` で読む。どれも、cumin-worksのリポジトリの `templates/` の同じ名前のファイルの写しである。テスト (`plugin_test.go`) は、skillの `templates/` の全てのファイルを元のファイルとバイトで比べ、skillが名前を挙げた `templates/<name>.md` の写しがあることを確かめる。`checkPlugin` は、cuminを動かすアカウントのコマンドとファイル (`cumin status`、`~/.config/cumin/`、`~/.local/state/cumin/`、`checkout of cumin`) を名前で挙げるpluginのファイルを報告する。テストのファイルは確かめない。
+
+- 理由: 入れたpluginは、cuminのチェックアウトを持たない。pluginの部品のパスは、pluginのディレクトリの中になければならない (公式の文書「Plugins reference」)。リスクの基準の写しと同じ形にする。
+- 理由: 写しがバイトで同じなら、同じリリースのskillは、cuminとAgentと同じテンプレートの形を読む (`CWK-PLUGIN-001`)。
+- 理由: Maintainerは、cuminを動かすアカウントとは別のアカウントで働く。そのアカウントのコマンドとファイルをskillが挙げると、Maintainerのセッションで失敗する。4つの文字をテストで探せば、新しいskillも同じ誤りを持たない。
+- 理由: テストのファイルは、探す文字そのものを持ち、セッションは読まない。
+- 例外: テンプレートの写しは、元のファイルと同じく、例のIssueの番号 (`#42` など) を持つ。1つのOrganizationの事実の確かめのうち、Issueの番号だけを、写しでは確かめない。ほかの事実は、写しでも確かめる。
+- 採らなかった案: テンプレートを、GitHubのcumin-worksのリポジトリから読む。pluginの版と違う版を読むことがあり、読む先のリポジトリをpluginに書くことになる。
+- 採らなかった案: 写しを持たず、要求の文章そのものから見出しを読む。答えの形 (`templates/decision-request.md` の「Next step」) は、要求の文章にない。
+- 採らなかった案: 写しのテストを、pluginの写しの一覧 (`pluginCopies`) に1つずつ書く。テンプレートを足すたびに一覧を直すことになる。skillの `templates/` のファイルを全て比べれば、足したテンプレートも比べる。
