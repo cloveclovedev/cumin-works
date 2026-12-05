@@ -54,7 +54,10 @@ skill `watch` は、スクリプト `wait-for-waiting.sh` を裏で動かす。�
 
 - 理由: Maintainerは、cuminを動かすアカウントとは別のアカウントで働くので、モニターファイルを読めない。モニターファイルは、全ての担当者の待つIssueも持つ。
 - 理由: `session-start` と同じスクリプトを使うと、一覧と見張りで、待つIssueの選び方が同じになる。読み取りは `list-waiting.sh` の読み取りだけで、GitHubに何も書かない。
-- 理由: 報告したIssueのファイルは、リポジトリごとに `${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/` に置く。Maintainerのアカウントのファイルで、cuminの状態のディレクトリと分ける。
+- 理由: 報告したIssueのファイルは、リポジトリごとに `${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen/<owner>/<repository>` に置く。Maintainerのアカウントのファイルで、cuminの状態のディレクトリと分ける。GitHubの名前は `/` を持たないので、`a-b/c` と `a/b-c` のように `-` の位置だけが違う2つのリポジトリも、別のファイルになる。
+- 理由: 報告したIssueのファイルに書けないときも、新しいIssueを出してから、終了コード3で終わる。出さずに2で終わると、セッションは何も報告しない。次の呼び出しは同じIssueをまた出すので、セッションはMaintainerが言うまで次のスクリプトを始めない。
+- 理由: ファイルのパスは、`awk -v` ではなく環境変数で `awk` に渡す。`awk -v` は、バックスラッシュを変える。
+- 採らなかった案: 前のファイル `watch-seen-<owner>-<repository>` も読む。2つのリポジトリが1つのファイルを使う誤りが残る。前のファイルは読まないので、更新のあとの最初の見張りは、待つIssueを全部1回出す。
 - 理由: 間隔は、cuminの定期確認の間隔の初期値 (`poll.interval`) と同じ60秒にする。それより短くしても、新しく待つIssueは早く現れない。1回の読み取りは、待つIssueごとにイベントを1回読むだけである。
 - 費用: 1回の読み取りは、`gh` を、3回と待つIssueの数 (N) だけ呼ぶ。待つIssueごとのイベントは、`waiting since` のためで、`watch` は使わない。60秒ごとなので、1時間に (3 + N) × 60回である。Nが10なら780回で、GitHubのREST APIの、認証した利用者の制限 (1時間に5000回。公式の文書「Rate limits for the REST API」、2026-12-03に読んだ) の中に収まる。この費用は受け入れる。イベントを読まない引数を `list-waiting.sh` に足すと、2つのスクリプトの一覧の読み方が分かれる。
 - 採らなかった案: モニターファイルを読み続け、読めないときだけGitHubを読む。Maintainerのアカウントでは、いつも読めない。

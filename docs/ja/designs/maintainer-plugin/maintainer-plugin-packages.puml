@@ -14,7 +14,7 @@ package "account of the Maintainer" {
   rectangle "list-waiting.sh" as script
   rectangle "skill watch" as watch
   rectangle "wait-for-waiting.sh" as wait
-  file "watch-seen-<owner>-<repository>" as seen
+  file "watch-seen/<owner>/<repository>" as seen
 }
 
 package "account that runs cumin" {

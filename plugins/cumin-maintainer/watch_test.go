@@ -31,12 +31,13 @@ const (
 const issue30 = "30\topen\tsomeone-else,the-maintainer\tcumin/status/awaiting-decision\thttps://github.com/some-owner/some-repo/issues/30\tAsk a question\n"
 
 // watch is one directory with the answers of the fake gh and an empty home
-// directory.
+// directory. The script runs with the environment variables of env too.
 type watch struct {
 	t    *testing.T
 	bin  string
 	data string
 	home string
+	env  []string
 }
 
 // newWatch returns a watch whose fake gh gives the answers of
@@ -80,7 +81,17 @@ func (w *watch) answer(name, text string) {
 
 // seen is the default seen file in the home directory of w.
 func (w *watch) seen() string {
-	return filepath.Join(w.home, ".local", "state", "cumin-maintainer", "watch-seen-some-owner-some-repo")
+	return filepath.Join(w.home, ".local", "state", "cumin-maintainer", "watch-seen", "some-owner", "some-repo")
+}
+
+// forRepository makes the fake gh of w answer with the waiting issues of
+// waitingIssues in the repository repo, and returns the four entries.
+func (w *watch) forRepository(repo string) string {
+	w.t.Helper()
+	for name, text := range waitingIssues() {
+		w.answer(name, strings.ReplaceAll(text, "some-owner/some-repo", repo))
+	}
+	return strings.ReplaceAll(entry20+entry21+entry30+entry40, "some-owner/some-repo", repo)
 }
 
 // command returns the script with an interval of one second, the arguments
@@ -94,6 +105,7 @@ func (w *watch) command(args ...string) (*exec.Cmd, *bytes.Buffer, *bytes.Buffer
 		"HOME="+w.home,
 		"XDG_STATE_HOME=",
 		"CUMIN_LIST_TIME_LIMIT=")
+	cmd.Env = append(cmd.Env, w.env...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	return cmd, &stdout, &stderr
@@ -306,6 +318,130 @@ func TestWaitForWaiting_WritesTheSeenFileOfTheArgument(t *testing.T) {
 	}
 }
 
+func TestWaitForWaiting_KeepsOneSeenFileForEachRepository(t *testing.T) {
+	t.Parallel()
+	// The names of the two repositories differ only in where "-" stands.
+	first, second := newWatch(t), newWatch(t)
+	second.home = first.home
+	firstEntries, secondEntries := first.forRepository("a-b/c"), second.forRepository("a/b-c")
+	for _, call := range []struct {
+		w    *watch
+		want string
+	}{{first, firstEntries}, {second, secondEntries}} {
+		if entries, messages, code := call.w.run("--timeout", "10"); code != 0 || entries != call.want {
+			t.Fatalf("exit code = %d, entries = %q, want 0 and %q\n%s", code, entries, call.want, messages)
+		}
+	}
+	state := filepath.Join(first.home, ".local", "state", "cumin-maintainer", "watch-seen")
+	for _, repo := range []string{"a-b/c", "a/b-c"} {
+		if seen := readFile(filepath.Join(state, repo)); strings.Count(seen, "\t"+repo+"\t") != 4 {
+			t.Errorf("the seen file of %s holds %q, want the four waiting issues of %s", repo, seen, repo)
+		}
+	}
+
+	// The run for a/b-c left the seen file of a-b/c as it was.
+	if entries, messages, code := first.run("--timeout", "1"); entries != "" || code != exitTimeLimit {
+		t.Errorf("the second run for a-b/c: exit code = %d, entries = %q, want %d and no entry\n%s", code, entries, exitTimeLimit, messages)
+	}
+}
+
+func TestWaitForWaiting_PrintsTheNewEntriesWhenTheSeenFileCannotBeWritten(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		// args returns the arguments and the environment variables of the
+		// script, with a seen file under the regular file blocker.
+		args func(w *watch, blocker string) ([]string, []string)
+		// reason is in the message, after "cannot be written".
+		reason string
+	}{
+		{"the seen file of --seen", func(w *watch, blocker string) ([]string, []string) {
+			return []string{"--seen", filepath.Join(blocker, "seen")}, nil
+		}, ""},
+		{"the default seen file", func(w *watch, blocker string) ([]string, []string) {
+			return nil, []string{"XDG_STATE_HOME=" + blocker}
+		}, " because the directory '"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			w := newWatch(t)
+			blocker := filepath.Join(t.TempDir(), "state")
+			if err := os.WriteFile(blocker, nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			args, env := tt.args(w, blocker)
+			w.env = env
+			args = append(args, "--timeout", "10")
+
+			want := "cannot be written" + tt.reason
+			entries, messages, code := w.run(args...)
+			if code != 3 || entries != entry20+entry21+entry30+entry40 || !strings.Contains(messages, want) {
+				t.Fatalf("exit code = %d, entries = %q, messages = %q, want 3, the four waiting issues, and %q", code, entries, messages, want)
+			}
+
+			// With no waiting issue, no entry is new: the failed write ends
+			// with 2.
+			w.answer("issues", "page\n")
+			if entries, messages, code := w.run(args...); code != 2 || entries != "" || !strings.Contains(messages, want) {
+				t.Errorf("no waiting issue: exit code = %d, entries = %q, messages = %q, want 2, no entry, and %q", code, entries, messages, want)
+			}
+			w.answer("issues", waitingIssues()["issues"])
+
+			// The same path, now a directory that the script can write to.
+			if err := os.Remove(blocker); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Mkdir(blocker, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if entries, messages, code := w.run(args...); code != 0 || entries != entry20+entry21+entry30+entry40 {
+				t.Errorf("the next run: exit code = %d, entries = %q, want 0 and the same four entries\n%s", code, entries, messages)
+			}
+		})
+	}
+}
+
+func TestWaitForWaiting_KeepsABackslashInThePathOfTheSeenFile(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		// args returns the arguments and the environment variables of the
+		// script, and the seen file, for a directory dir with a backslash.
+		args func(dir string) ([]string, []string, string)
+	}{
+		{"--seen", func(dir string) ([]string, []string, string) {
+			return []string{"--seen", filepath.Join(dir, "seen")}, nil, filepath.Join(dir, "seen")
+		}},
+		{"XDG_STATE_HOME", func(dir string) ([]string, []string, string) {
+			return nil, []string{"XDG_STATE_HOME=" + dir}, filepath.Join(dir, "cumin-maintainer", "watch-seen", "some-owner", "some-repo")
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			w := newWatch(t)
+			// awk -v reads "\t" as a tab.
+			dir := filepath.Join(t.TempDir(), `back\tslash`)
+			if err := os.Mkdir(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			args, env, seen := tt.args(dir)
+			w.env = env
+
+			if entries, messages, code := w.run(append(args, "--timeout", "10")...); code != 0 || entries != entry20+entry21+entry30+entry40 {
+				t.Fatalf("exit code = %d, entries = %q, want 0 and the four waiting issues\n%s", code, entries, messages)
+			}
+			if got := readFile(seen); strings.Count(got, "\n") != 4 {
+				t.Fatalf("the seen file %s holds %q, want the four waiting issues", seen, got)
+			}
+			if entries, messages, code := w.run(append(args, "--timeout", "1")...); entries != "" || code != exitTimeLimit {
+				t.Errorf("the second run: exit code = %d, entries = %q, want %d and no entry\n%s", code, entries, exitTimeLimit, messages)
+			}
+		})
+	}
+}
+
 func TestWaitForWaiting_ReadsNoMonitorFile(t *testing.T) {
 	script := readText(filepath.Join("skills", "watch"), "wait-for-waiting.sh")
 	for _, name := range []string{"monitor", ".local/state/cumin/", "last_poll"} {
@@ -374,6 +510,8 @@ func TestWatchSkill_StartsTheScriptAndNamesTheSkillOfEachKind(t *testing.T) {
 		"| `decision` | A stopped issue waits for an answer | `decision-request` |",
 		"| `acceptance` | A requirement issue waits for the acceptance | `acceptance-leftovers`",
 		"| 124 | The time limit ended with no new entry.",
+		"| 3 | At least one new entry is printed, and the seen file cannot be written | Say the message. Report each entry as step 4 says, but start no new script until the Maintainer says so",
+		"When the seen file does not exist, the call prints every entry that waits.",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("SKILL.md lacks %q", want)
@@ -397,6 +535,17 @@ func TestWatchSkill_StartsTheScriptAndNamesTheSkillOfEachKind(t *testing.T) {
 	}
 	if strings.Contains(text, "monitor.json") {
 		t.Errorf("SKILL.md names monitor.json, a file of the account that runs cumin")
+	}
+	// At its start, the session says only that the watch runs.
+	steps, _ := section(text, "Steps")
+	step2 := regexp.MustCompile(`(?m)^2\. .*$`).FindString(steps)
+	for _, want := range []string{"only that the watch runs", "Say nothing about entries that may be reported as new."} {
+		if !strings.Contains(step2, want) {
+			t.Errorf("step 2 of SKILL.md is %q, want %q", step2, want)
+		}
+	}
+	if strings.Contains(text, "may appear as new") || strings.Contains(text, "first call with a new seen file") {
+		t.Errorf("SKILL.md says that entries of the seen file may appear as new")
 	}
 	for _, c := range skillCommands("watch", text) {
 		if c.askedFirst || strings.HasPrefix(c.text, "gh ") || strings.HasPrefix(c.text, "git ") {

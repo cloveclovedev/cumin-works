@@ -125,12 +125,13 @@ skill `session-start` は、次の4つを聞かずにしてよいかを、1回�
 | 終了コード | 意味 |
 |---|---|
 | 0 | 新しいIssueを1つ以上出した |
-| 2 | 引数が違う。または、報告したIssueのファイルに書けない |
+| 2 | 引数が違う。または、報告したIssueのファイルに書けず、新しいIssueもない |
+| 3 | 新しいIssueを1つ以上出したが、報告したIssueのファイルに書けない。標準エラー出力の文がそう言う。次の呼び出しは、同じIssueをまた出す |
 | 124 | 時間の上限まで、新しいIssueがなかった。標準エラー出力の文が「time limit」を含む。失敗した読み取りがあれば、その数と最後の理由を言う |
 
 | 引数 | 初期値 | 意味 |
 |---|---|---|
-| `--seen <path>` | `${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen-<owner>-<repository>` | 報告したIssueを持つファイル。初期値のファイルは、リポジトリごとにあり、スクリプトが作る |
+| `--seen <path>` | `${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen/<owner>/<repository>` | 報告したIssueを持つファイル。初期値のファイルは、リポジトリごとにあり、スクリプトが作る。前の `watch-seen-<owner>-<repository>` は読まない。前のファイルは使わないので、消してよい |
 | `--timeout <seconds>` | 1500 | 時間の上限 |
 | `--interval <seconds>` | 60 | GitHubを読む間隔 |
 
