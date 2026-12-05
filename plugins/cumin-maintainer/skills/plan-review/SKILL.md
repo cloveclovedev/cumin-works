@@ -1,11 +1,11 @@
 ---
 name: plan-review
-description: Review a plan of the Planner of cumin before the Maintainer adds `cumin/status/ready`. Use when a requirement issue waits for the plan review. Checks the rules of the requirement, the assumptions, the Owner tasks, the risk labels, the order, the time limit of an agent run, and the rows of the requirement documents. Drafts the instruction to the Planner when the plan should change.
+description: Review a plan of the Planner of cumin before the Maintainer adds `cumin/status/ready`. Use when a requirement issue waits for the plan review. Checks the rules of the requirement, the assumptions, the Owner tasks, the risk labels, the order, and the rows of the requirement documents. Drafts the instruction to the Planner when the plan should change.
 ---
 
 # Review a plan before `ready`
 
-The Planner of cumin splits a requirement issue into sub-issues, and writes one comment `## Plan for approval` on it. The requirement issue then has the label `cumin/status/awaiting-plan-review` (waits for a Maintainer). This skill checks the plan in seven fixed checks, so that no check depends on habit. When the plan itself should change, the skill drafts the instruction to the Planner. The Maintainer approves the plan: the label `cumin/status/ready` on a sub-issue starts the work.
+The Planner of cumin splits a requirement issue into sub-issues, and writes one comment `## Plan for approval` on it. The requirement issue then has the label `cumin/status/awaiting-plan-review` (waits for a Maintainer). This skill checks the plan in six fixed checks, so that no check depends on habit. When the plan itself should change, the skill drafts the instruction to the Planner. The Maintainer approves the plan: the label `cumin/status/ready` on a sub-issue starts the work.
 
 ## Steps
 
@@ -15,12 +15,11 @@ The Planner of cumin splits a requirement issue into sub-issues, and writes one 
 4. Check each Owner task: a sub-issue with the label `cumin/type/owner-task` (the Maintainer does it by hand). Say what the Maintainer must do, why the Implementer cannot do it, and which issues wait for it through "blocked by". cumin never starts an Owner task. Note an Owner task that "Please check" of the plan does not name.
 5. Check each risk label against the risk criteria of the repository. Find the criteria as "The risk criteria" below says. Every sub-issue has exactly one `risk/*` label. Note a label that is lower than the criteria ask for, with the row of the criteria. When two rows fit, the higher risk applies.
 6. Check the order of the sub-issues, as "The check of the order" says.
-7. Check each acceptance criterion against the time limit of an agent run. Read the limit as "The time limit" below says. For each criterion and each command under "How to verify", estimate how long the check takes: a repeated test run, a wait, a live run. Note a criterion whose check does not fit in one run together with the work itself. Note also a criterion that no command of an agent run can check. When no estimate is possible, say so; do not guess.
-8. Check the rows of the requirement documents that the plan touches. The instructions of the repository and its document index name the requirement documents. For each sub-issue, open the documents under "Related documents" and "Where this fits", and find the rows on the behavior that the issue changes. Note an issue whose behavior differs from a row, and an issue that needs a new row or a changed row. Such a change is requirement content: the Maintainer decides it, and an Owner task or a pull request by hand carries it. Say "no requirement change is needed" only after this step read the rows.
-9. Draft the instruction to the Planner when a check found that the plan itself should change, as "The instruction to the Planner" says.
-10. Report in the form under "The report for a decision", with the content under "The report".
-11. Correct the text of a sub-issue when a check found an error in it, as "A correction of a sub-issue" says.
-12. Add `cumin/status/ready` as "The label `cumin/status/ready`" says. End with the state: which sub-issues have the label now, and which lines under "Concerns" wait for the Maintainer.
+7. Check the rows of the requirement documents that the plan touches. The instructions of the repository and its document index name the requirement documents. For each sub-issue, open the documents under "Related documents" and "Where this fits", and find the rows on the behavior that the issue changes. Note an issue whose behavior differs from a row, and an issue that needs a new row or a changed row. Such a change is requirement content: the Maintainer decides it, and an Owner task or a pull request by hand carries it. Say "no requirement change is needed" only after this step read the rows.
+8. Draft the instruction to the Planner when a check found that the plan itself should change, as "The instruction to the Planner" says.
+9. Report in the form under "The report for a decision", with the content under "The report".
+10. Correct the text of a sub-issue when a check found an error in it, as "A correction of a sub-issue" says.
+11. Add `cumin/status/ready` as "The label `cumin/status/ready`" says. End with the state: which sub-issues have the label now, and which lines under "Concerns" wait for the Maintainer.
 
 ## The check of the order
 
@@ -37,22 +36,16 @@ The order is the "blocked by" of each sub-issue: cumin starts a sub-issue only a
 
 ## The risk criteria
 
-cumin gives the Planner and the Reviewer one file of risk criteria. The session reads the same file. The first file that exists applies, and it replaces the later ones as a whole:
+cumin gives the Planner and the Reviewer one file of risk criteria. The session reads the criteria from the first of these two sources that exists. The first source replaces the second as a whole:
 
-1. `.cumin/risk-criteria.md` on the default branch of the repository.
-2. `risk-criteria.md` in the directory of the Host settings file of cumin.
-3. The built-in criteria of cumin: `disciplines/software-engineering/risk-criteria.md` in the checkout of cumin.
+1. `.cumin/risk-criteria.md` on the default branch of the repository: the risk criteria of the repository. This is the path that cumin reads.
+2. `${CLAUDE_SKILL_DIR}/risk-criteria.md`: the built-in criteria of cumin. The plugin holds a copy of them.
 
-- Read the first file from the default branch, not from the checkout of the session: another branch can hold another text.
-- When the session can read none of the three, ask the Maintainer for the criteria. The session does not check a risk label from memory.
-
-## The time limit
-
-- The limit is the key `roles.<role>.time_limit` of the Host settings file of cumin. Two roles run the checks of an implementation issue: `implementer` does the work, and `reviewer` runs the checks again. Read the limit of both roles, and compare each criterion with the lower one.
-- The Host settings file is `~/.config/cumin/config.toml`, or the file that the Maintainer gives to `cumin run --config <path>`.
-- When the file does not hold the key, the default of cumin applies. Read the default in the row of the key in `docs/ja/operations/configuration.md` of the checkout of cumin.
-- When the session can read neither the file nor the default, ask the Maintainer for the limit. This skill holds no value of the limit, and the session does not take one from memory.
-- Read only the lines of the key. The session does not print the other lines of the settings file.
+- Read the first source with `gh api repos/{owner}/{repo}/contents/.cumin/risk-criteria.md -H "Accept: application/vnd.github.raw"`. Without a `ref`, GitHub answers with the file on the default branch, not with the file of the checkout of the session: another branch can hold another text.
+- A "Not Found" answer of GitHub (HTTP 404) means that the repository has no criteria. Then read the second source with `cat ${CLAUDE_SKILL_DIR}/risk-criteria.md`.
+- After any other failed read of the first source, say so with the error, and check no risk label. The second source applies only when the repository has no criteria.
+- A first source that holds only white space is an error of the settings of the repository. Write it under "Concerns", and check no risk label.
+- When the session can read neither source, ask the Maintainer for the criteria. The session does not check a risk label from memory.
 
 ## The report
 
@@ -75,7 +68,7 @@ Write these parts, in this order:
 1. The approach of the plan, in one or two sentences: how the work is split and ordered, and its main design choice. The source is the comment `## Plan for approval`. Write no list of issue numbers.
 2. Each sub-issue with a finding, one item each: the issue with its meaning, and the finding with its source. Sub-issues that form one finding, such as a circle, share one item. The kinds of finding are in the table below.
 3. One line for the rest: the numbers of the sub-issues with no finding, with a link to the comment `## Plan for approval`.
-4. One line that names the checks of steps 2 to 8 that found nothing.
+4. One line that names the checks of steps 2 to 7 that found nothing.
 
 | Kind of finding | What the item says | Source |
 |---|---|---|
@@ -83,14 +76,13 @@ Write these parts, in this order:
 | Owner task | What the Maintainer must do, and which issues wait | The labels of the sub-issue |
 | Risk | The label, and the row of the criteria that asks for another label | The risk criteria |
 | Blocked by | The case of the check of the order, and the other issues | The "blocked by" of the sub-issues |
-| Time limit | The criterion that is too long, with the estimate and the limit | The time limit |
 | Requirement rows | The row that the issue touches, and the difference | The rows that step 8 read |
 
 Every sub-issue with the label `cumin/type/owner-task` gets an item, also an Owner task that the plan names under "Please check": the Maintainer must learn which issues wait for a task by hand.
 
 ## A correction of a sub-issue
 
-- A correction changes the text of one sub-issue so that the text says what the plan means: an acceptance criterion that can be true or false, a command under "How to verify", a pointer, a link, a criterion that is too long for one run.
+- A correction changes the text of one sub-issue so that the text says what the plan means: an acceptance criterion that can be true or false, a command under "How to verify", a pointer, or a link.
 - A new issue, a removed issue, a different split, or a changed order is a change of the plan itself. The session does not make it. "The instruction to the Planner" says which change goes to the Planner and which one the Maintainer makes by hand.
 - A correction that changes what the requirement asks for is requirement content. The session proposes it and waits for the answer.
 - Show the change first: save the body of the issue to a file, write the new body to a second file, and show the difference of the two files. Then ask, as the rules of the session say. Change the issue only after the answer.
@@ -196,7 +188,7 @@ Read, without asking:
 - `gh api repos/{owner}/{repo}/issues/<number>/sub_issues`
 - `gh api repos/{owner}/{repo}/issues/<number>/dependencies/blocked_by`
 - `gh api repos/{owner}/{repo}/contents/.cumin/risk-criteria.md -H "Accept: application/vnd.github.raw"`
-- `grep -n -E '^\[roles\.|time_limit' <Host settings file>`
+- `cat ${CLAUDE_SKILL_DIR}/risk-criteria.md`
 - `gh issue view <number> --json body --jq .body > <file>`
 - `diff -u <file of the old body> <file of the new body>`
 
