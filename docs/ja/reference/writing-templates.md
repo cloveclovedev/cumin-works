@@ -19,6 +19,8 @@ GitHubに残す文章は、平易な英語で書く。読み手は、英語を�
 | [decision-request.md](../../../templates/decision-request.md) | 全てのAgent | Maintainer | Maintainerに判断を求める。`blocked`のときと、ラウンドの上限で指摘が残ったとき |
 | [follow-up-note.md](../../../templates/follow-up-note.md) | cumin（Agentではない）| Maintainer | mergeのあとに、残った作業をフォローアップノートとして要求Issueに転記する |
 
+`decision-request.md`、`stop-note.md`、`implementation-issue.md`、`requirement-issue.md` は、Maintainerのpluginの `plugins/cumin-maintainer/skills/*/templates/` に写しがある。この4つを変えるPull Requestは、写しも同じに変える。写しが違うと、`plugins/cumin-maintainer` のテストが失敗する ([Maintainerのpluginの設計](../designs/maintainer-plugin/index.md))。
+
 ## どのテンプレートにも共通の決まり
 
 - 見出しは、テンプレートの通りに書く。見出しは、AgentとcuminとMaintainerの間の約束である。
