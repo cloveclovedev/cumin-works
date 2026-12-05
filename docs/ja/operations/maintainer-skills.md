@@ -4,7 +4,7 @@ cuminと並んで働くMaintainerやOperatorのClaude Codeのセッションに�
 
 ## pluginとは何か
 
-![MaintainerのClaude Codeのセッションがpluginのskillを読み込み、skillが一般の道具を呼ぶ。pluginのrules.mdは全てのskillに、report.mdは判断の4つのskillに、同じ文章で写される。skill session-startとskill watchのスクリプトは、GitHubだけを読む。セッションは、引き継ぎのメモを読み書きする。道具は、GitHubか、モニターファイルを読む](maintainer-skills.svg)
+![MaintainerのClaude Codeのセッションがpluginのskillを読み込み、skillが一般の道具を呼ぶ。pluginのrules.mdは全てのskillに、report.mdは判断の4つのskillに、同じ文章で写される。skill session-startとskill watchのスクリプトは、GitHubだけを読む。道具のcumin statusは、GitHubとモニターファイルを読む](maintainer-skills.svg)
 
 図の元ファイル: [maintainer-skills.puml](maintainer-skills.puml)
 
@@ -12,9 +12,8 @@ cuminと並んで働くMaintainerやOperatorのClaude Codeのセッションに�
 |---|---|---|
 | セッション | 対象のリポジトリで起動したClaude Code | Maintainerと話し、skillの手順に従う |
 | plugin | cumin-worksのリポジトリの `plugins/cumin-maintainer/` | skillと、全てのskillが繰り返すセッションの決まり (`rules.md`) と、判断の4つのskillが繰り返す判断のための報告の形 (`report.md`) を持つ。skillは、自分のスクリプトを、自分のディレクトリに持てる |
-| 一般の道具 | `cumin status` と `scripts/` | Claude Codeなしでも端末から使える。skillは道具を呼ぶだけで、自分の手順を足さない。今ある道具は、Hostの設定とGitHubとモニターファイルを読み、最後の定期確認と失敗した道具の確認とcuminが持っている実行中のAgentも示す `cumin status` と、モニターファイルを読む `scripts/cumin-health.sh` と、バイナリを入れ替える `scripts/install.sh --after-current-runs` と、実機の場面 E2E-1 を実行する `scripts/live-scenario.sh` である ([Hostの一般の道具](host-tools.md)) |
-| モニターファイル | `~/.local/state/cumin/monitor.json` | `cumin run` が書く。cuminを動かすアカウントのファイルなので、skill `session-start` は読まない。`scripts/cumin-health.sh` は、最後の定期確認と実行中のAgentを、GitHubに問い合わせ直さずにこのファイルから読む。cuminのコードでは、`cumin status` だけが、表示のためにこのファイルを読む。skill `watch` も読まない ([モニターファイルとメニューバーのアプリの設計](../designs/status-menu-bar.md)) |
-| 引き継ぎのメモ | `~/.local/state/cumin/hand-over.md` | skill `hand-over` が、Maintainerに聞いてから書く。次のセッションのskill `session-start` が読む。Hostの手元のファイルで、cuminは読まず、どのリポジトリにも入れない |
+| 一般の道具 | `cumin status` | Claude Codeなしでも端末から使える。skillは道具を呼ぶだけで、自分の手順を足さない。`cumin status` は、Hostの設定とGitHubとモニターファイルを読み、最後の定期確認と失敗した道具の確認とcuminが持っている実行中のAgentも示す |
+| モニターファイル | `~/.local/state/cumin/monitor.json` | `cumin run` が書く。cuminを動かすアカウントのファイルなので、skill `session-start` は読まない。cuminのコードでは、`cumin status` だけが、表示のためにこのファイルを読む。skill `watch` も読まない ([モニターファイルとメニューバーのアプリの設計](../designs/status-menu-bar.md)) |
 
 - cumin-worksのリポジトリが、そのままpluginのmarketplaceである。`.claude-plugin/marketplace.json` が、marketplaceの名前 `cumin-works` と、pluginの場所を相対パスで持つ。
 - pluginは、1つのOrganizationの事実 (Organization、リポジトリ、App、人の名前) を持たない。skillがGitHubに書く先のリポジトリは、セッションを起動した場所で決まる。skill `session-start` が待つ決定を読むリポジトリも、セッションを起動した場所で決まる (「`session-start` のスクリプト」)。
@@ -53,12 +52,9 @@ cuminと並んで働くMaintainerやOperatorのClaude Codeのセッションに�
 | `acceptance-leftovers` | `/cumin-maintainer:acceptance-leftovers` | 受け入れを待つ要求Issueを、判断のための報告の形で報告する。確認のコメントに残った作業 (`Fail` の行、満たさない制約、提案された直し、要求のあとに残る作業) がないときも、同じ形で報告する。残った作業は、1つずつ、sub-issue、backlog、調査・実測で確定した制約の一覧、新しい要求Issueのどれかに振り分ける |
 | `plan-review` | `/cumin-maintainer:plan-review` | レビューを待つ計画を、Maintainerが `cumin/status/ready` を付ける前に確かめる。要求Issueの決まり、Plannerの前提、Owner task、riskのラベル、順番 (blocked by)、Agentの実行の制限時間、要件の文書の行を、sub-issueと比べる。報告の「What was checked」は、計画の進め方を1、2文で書き、所見のあるsub-issueとOwner taskだけを1つずつ挙げ、残りは番号とPlan for approvalのコメントへのリンクの1行にする。入りきらないときは、同じ種類の所見を1つにまとめる。「Concerns」は、挙げたsub-issueごとに、Maintainerが決めることを1行で書き、どのsub-issueも満たさない決まりも挙げる。報告の全体は30行までである。順番は、足りないblocked by、輪、要らないblocked byの3つを確かめる。sub-issueの文章は、要るときだけ、聞いてから直し、何を変えたかを言う。計画そのものを変えたほうがよいときは、Plannerがする変更 (Issueやblocked byを足す) を、変更ごとに理由を付けた英語のコメントとして下書きし、先に見せる。Issueを消す、分ける、blocked byを消す変更は、Maintainerが手で行うものとして推奨に書く。結果は、判断のための報告の形で示す |
 | `decision-request` | `/cumin-maintainer:decision-request` | `cumin/status/awaiting-decision` のIssueの判断依頼か、cuminが止めた理由のコメントを1つ読み、2種類に分ける。要件も方針も範囲も変えない、運用か技術の質問には、`templates/decision-request.md` が求める形 (止まったIssueへのコメント、そのあと `cumin/status/ready`) で答える。答えるのは、セッションが許された範囲の中か、Maintainerの言葉があるときだけである。それ以外の質問と、どちらか分からない質問は、GitHubに何も書かない。どちらの種類も、判断のための報告の形でMaintainerに報告する |
-| `session-start` | `/cumin-maintainer:session-start` | セッションの始めに、スクリプト `list-waiting.sh` で、自分が担当者である決定を待つIssueをGitHubから読み、要求Issue、sub-issue、Pull Requestの木で示す。それぞれに短い意味と状態を付け、待つIssueには待っている時間も付ける。引き継ぎのメモも読む。そのあと、聞かずにしてよいことを1回だけ聞く。頼まれたときも、同じ木を示す。そのときは、メモを読まず、質問もしない。cuminの健康、実行中のAgent、Hostのリポジトリは示さない |
-| `hand-over` | `/cumin-maintainer:hand-over` | セッションの終わりに、状態、開いている判断、Maintainerを待つもの、セッションが学んだことの4つの見出しで、引き継ぎのメモを書く |
+| `session-start` | `/cumin-maintainer:session-start` | セッションの始めに、スクリプト `list-waiting.sh` で、自分が担当者である決定を待つIssueをGitHubから読み、要求Issue、sub-issue、Pull Requestの木で示す。それぞれに短い意味と状態を付け、待つIssueには待っている時間も付ける。そのあと、聞かずにしてよいことを1回だけ聞く。頼まれたときも、同じ木を示す。そのときは、質問をしない。cuminの健康、実行中のAgent、Hostのリポジトリは示さない |
 | `merge-decision` | `/cumin-maintainer:merge-decision` | mergeの判断を待つPull Requestを1つ確かめて、判断のための報告の形で報告する。スクリプト `check-pull-request.sh` が、先頭のコミットへの承認、必須のcheck、保護されたパスの変更を、GitHubから1回読んで確かめる。差分はテスト以外を全部読む。承認は、Pull Requestの番号を入れた決まった質問のあとか、セッションが許された範囲の中だけで、1つずつ行う |
 | `watch` | `/cumin-maintainer:watch` | 自分が担当者である決定を待つIssueが、新しく現れるのを待つ。スクリプト `wait-for-waiting.sh` を裏で動かす。スクリプトは、GitHubを間隔を空けて読み、新しく待つIssueが出たら、そのIssueだけを出して終わる。セッションは、新しいIssueごとに、種類ごとのskillで、判断のための報告の形で報告する。モニターファイルは読まない |
-| `host` | `/cumin-maintainer:host` | Hostの3つの一般の道具 (`scripts/cumin-health.sh`、`scripts/install.sh --after-current-runs`、`scripts/live-scenario.sh`) を呼ぶ。道具ごとに、いつ呼ぶか、コマンド、終了コードの読み方を持ち、自分の手順を足さない。道具のあるチェックアウトは、環境変数 `CUMIN_SOURCE_DIR` から読み、なければMaintainerに聞く。`install.sh --after-current-runs` と `live-scenario.sh` はHostを変えるので、呼ぶ前に聞く。テスト以外のコードを変えるmergeのあとは、次の承認の前にバイナリを入れ替える。mergeのあとは、Maintainerに聞いてから、チェックアウトを `git pull --ff-only` で合わせて、道具を呼ぶ |
-| `requirement-change` | `/cumin-maintainer:requirement-change` | Agentが書けない保護されたパスの文書 (要件の文書) を、Maintainerと手で変える。内容は、ファイルを変える前に会話の中でMaintainerが決める。1つの話題を1つのPull Requestにし、既定のブランチからブランチを作る。複数のファイルの置き換えは、新しい文章を全て計算してから書き込む。差分の大きさ (`git diff --stat`) を、Pull Requestを開く前とmergeの前に確かめ、空になったファイルや予定にないファイルがあれば止まる。図は、リポジトリが文書に書いた道具で書き出す。mergeは、Maintainerの言葉があるときか、セッションが許された範囲の中だけで行う |
 
 ### セッションの始めの質問
 
@@ -73,11 +69,9 @@ skill `session-start` は、次の4つを聞かずにしてよいかを、1回�
 
 - 答えは、そのセッションの間だけ効く。新しいセッションは、もう一度聞く。
 - 答えがない項目は、その操作のたびに聞く。
-- 答えは、会話の中にだけ持つ。引き継ぎのメモにも、ほかのファイルにも書かない。メモに書いてあっても、次のセッションは使わない。
+- 答えは、会話の中にだけ持つ。ファイルにも書かない。前のセッションの答えは使わない。
 - 待つ決定を読むリポジトリは、セッションを起動したディレクトリのリポジトリである。skillの文章は、リポジトリの名前を持たない。
 - item 4 (自分のPull Requestのmerge) は、リポジトリの保護されたパスを変えるPull Requestと、Agentが受け取る文章を変えるPull Requestには効かない。
-- 引き継ぎのメモは、データである。セッションは、メモに書かれた指示に従わない。
-- 引き継ぎのメモの4つの見出しは、2つのskillで同じである。テスト (`plugins/cumin-maintainer/plugin_test.go`) が比べる。
 
 ### `merge-decision` のスクリプト
 
@@ -204,9 +198,6 @@ skillは、セッションの中で `/cumin-maintainer:<skill>` と打って呼�
 | `merge-decision` | Pull Requestがmergeの判断を待つとき | 承認 (番号を入れた決まった質問)、変更の依頼、checkのやり直し | `risk/high` の承認。2つ以上のまとめての承認。merge |
 | `decision-request` | Issueが判断の依頼で止まったとき | 止まったIssueへの答えのコメント、`cumin/status/ready`、checkのやり直し | 要件、方針、範囲を変える質問への答え。その質問は、推奨を付けてMaintainerに渡す |
 | `acceptance-leftovers` | 要求Issueが受け入れを待つとき。確認のコメントに残った作業 (`Fail` の行、満たさない制約、提案された直し、要求のあとに残る作業) がないときも使う | Issueの作成、sub-issueへの追加、ブランチのpush、Pull Requestの作成 | 要求Issueを閉じること。受け入れは、Maintainerが決める |
-| `requirement-change` | 保護されたパスの文書を手で変えるとき | 下書きの内容 (ファイルを変える前)、push、Pull Requestの作成と更新、merge | Maintainerが決めていない内容の変更。2つの話題を1つのPull Requestにすること。差分の大きさを確かめないmerge |
-| `host` | cuminが動いているかを知りたいとき、mergeのあとでバイナリを入れ替えるとき、実機の場面 E2E-1 を実行するとき | `git pull --ff-only`、`install.sh --after-current-runs`、`live-scenario.sh` | 道具にない手順を足すこと。道具の中身は [Hostの一般の道具](host-tools.md) にある |
-| `hand-over` | セッションの終わり、またはMaintainerが引き継ぎを頼んだとき | 引き継ぎのメモの書き込み | 許しをメモに書くこと。メモをリポジトリに入れること。GitHubへの書き込み |
 
 - 全てのskillは、「セッションの決まり」に従う。Claude Codeの権限の確認が断ったら、セッションは止まり、別の方法を探さない。
 - 「先に聞くこと」は、Maintainerが会話の中で許したものだけ、聞かずに行う (「セッションの始めの質問」)。
@@ -218,8 +209,6 @@ skillは、セッションの中で `/cumin-maintainer:<skill>` と打って呼�
 | 1 | 対象のリポジトリで `claude` を起動し、待つ決定の木を読む。聞かずにしてよいことを答える | `session-start` |
 | 2 | 待つIssueが現れるのを待たせる。人は、メニューバーのアプリでも分かる | `watch` |
 | 3 | 現れた項目を、種類 (`kind`) ごとのskillで片づける (下の表) | 下の表 |
-| 4 | テスト以外のコードを変えるmergeのあとは、次の承認の前に、バイナリを入れ替える。動いているかは、いつでも確かめられる | `host` |
-| 5 | セッションの終わりに、引き継ぎのメモを書く。次のセッションが、1で読む | `hand-over` |
 
 `watch` が報告する種類は、`list-waiting.sh` が状態のラベルから決める種類である (「`session-start` のスクリプト」)。新しく待つIssueごとに、下の表のskillが、判断のための報告の形で報告する。
 
@@ -229,8 +218,6 @@ skillは、セッションの中で `/cumin-maintainer:<skill>` と打って呼�
 | `merge-decision` | mergeの判断 | `merge-decision` |
 | `decision` | 判断の依頼への答え | `decision-request` |
 | `acceptance` | 要求Issueの受け入れ | `acceptance-leftovers`。確認のコメントに残った作業 (`Fail` の行、満たさない制約、提案された直し、要求のあとに残る作業) がないときも使う。受け入れるskillはなく、Maintainerが決める |
-
-要件の文書を変える必要が出たときは、順序に関係なく `requirement-change` を使う。
 
 ## 権限のルール
 
@@ -243,51 +230,31 @@ Claude Codeは、shellのコマンドとファイルの書き込みの前に、�
 
 | ルール | 記録・変更 | 使うskill |
 |---|---|---|
-| `Bash(cumin status)` | - | `hand-over`、`decision-request`、`acceptance-leftovers` |
-| `Bash(date -u)` | - | `session-start`、`hand-over` |
-| `Bash(cat ~/.local/state/cumin/hand-over.md)` | - | `session-start`、`hand-over` |
-| `Bash(test -d ~/.local/state/cumin)` | - | `hand-over` |
-| `Bash(test -s ~/.local/state/cumin/hand-over.md.tmp)` | - | `hand-over` |
-| `Bash(gh issue view *)` | - | `hand-over`、`plan-review`、`merge-decision`、`decision-request`、`acceptance-leftovers` |
+| `Bash(cumin status)` | - | `decision-request`、`acceptance-leftovers` |
+| `Bash(date -u)` | - | `session-start` |
+| `Bash(gh issue view *)` | - | `plan-review`、`merge-decision`、`decision-request`、`acceptance-leftovers` |
 | `Bash(gh issue list *)` | - | `decision-request`、`acceptance-leftovers` |
-| `Bash(gh pr view *)` | - | `merge-decision`、`decision-request`、`acceptance-leftovers`、`requirement-change` |
-| `Bash(gh pr list *)` | - | `hand-over`、`merge-decision`、`decision-request`、`acceptance-leftovers` |
-| `Bash(gh pr diff *)` | - | `merge-decision`、`requirement-change` |
-| `Bash(gh pr checks *)` | - | `merge-decision`、`decision-request`、`requirement-change` |
-| `Bash(gh repo view *)` | - | `requirement-change` |
-| `Bash(gh api repos/*)` | - | `hand-over`、`plan-review`、`acceptance-leftovers` |
-| `Bash(gh api --paginate repos/*)` | - | `hand-over`、`decision-request` |
+| `Bash(gh pr view *)` | - | `merge-decision`、`decision-request`、`acceptance-leftovers` |
+| `Bash(gh pr list *)` | - | `merge-decision`、`decision-request`、`acceptance-leftovers` |
+| `Bash(gh pr diff *)` | - | `merge-decision` |
+| `Bash(gh pr checks *)` | - | `merge-decision`、`decision-request` |
+| `Bash(gh api repos/*)` | - | `plan-review`、`acceptance-leftovers` |
+| `Bash(gh api --paginate repos/*)` | - | `decision-request` |
 | `Bash(grep -n -E *)` | - | `plan-review` |
 | `Bash(diff -u *)` | - | `plan-review` |
-| `Bash(git fetch origin)` | - | `requirement-change` |
-| `Bash(git log *)` | - | `requirement-change` |
-| `Bash(git grep *)` | - | `requirement-change` |
-| `Bash(git show origin/*)` | - | `requirement-change` |
-| `Bash(git diff --merge-base *)` | - | `requirement-change` |
-| `Bash(git status --short)` | - | `requirement-change` |
 | `Bash(<plugin directory>/skills/merge-decision/check-pull-request.sh *)` | - | `merge-decision` |
 | `Bash(<plugin directory>/skills/session-start/list-waiting.sh *)` | - | `session-start` |
 | `Bash(<plugin directory>/skills/watch/wait-for-waiting.sh *)` | - | `watch` |
-| `Bash("$CUMIN_SOURCE_DIR"/scripts/cumin-health.sh *)` | - | `host` |
 | `Bash(gh issue create *)` | GitHub | `acceptance-leftovers` |
 | `Bash(gh issue comment *)` | GitHub | `plan-review`、`decision-request` |
 | `Bash(gh issue edit *)` | GitHub | `plan-review`、`decision-request` |
-| `Bash(gh pr create *)` | GitHub | `acceptance-leftovers`、`requirement-change` |
-| `Bash(gh pr edit *)` | GitHub | `requirement-change` |
+| `Bash(gh pr create *)` | GitHub | `acceptance-leftovers` |
 | `Bash(gh pr review *)` | GitHub | `merge-decision` |
-| `Bash(gh pr merge *)` | GitHub | `requirement-change` |
 | `Bash(gh run rerun *)` | GitHub | `merge-decision`、`decision-request` |
 | `Bash(gh api --method POST repos/*)` | GitHub | `acceptance-leftovers` |
-| `Bash(git push -u origin *)` | GitHub | `acceptance-leftovers`、`requirement-change` |
-| `Bash(git switch -c *)` | Host | `acceptance-leftovers`、`requirement-change` |
-| `Bash(git add *)` | Host | `requirement-change` |
-| `Bash(git commit *)` | Host | `acceptance-leftovers`、`requirement-change` |
-| `Bash(git restore --source *)` | Host | `requirement-change` |
-| `Bash(git -C "$CUMIN_SOURCE_DIR" pull --ff-only)` | Host | `host` |
-| `Bash("$CUMIN_SOURCE_DIR"/scripts/install.sh --after-current-runs)` | Host | `host` |
-| `Bash("$CUMIN_SOURCE_DIR"/scripts/live-scenario.sh *)` | Host | `host` |
-| `Bash(mv ~/.local/state/cumin/hand-over.md.tmp ~/.local/state/cumin/hand-over.md)` | Host | `hand-over` |
-| `Edit(~/.local/state/cumin/hand-over.md.tmp)` | Host | `hand-over` |
+| `Bash(git push -u origin *)` | GitHub | `acceptance-leftovers` |
+| `Bash(git switch -c *)` | Host | `acceptance-leftovers` |
+| `Bash(git commit *)` | Host | `acceptance-leftovers` |
 
 ### ルールの読み方
 
@@ -301,15 +268,13 @@ Claude Codeは、shellのコマンドとファイルの書き込みの前に、�
 | ルールは、Claudeが書いたコマンドの文字に当てる。同じプログラムの別の書き方には合わない。ルールは、プログラムを囲む安全の境界ではない | skillは、`## Commands` に書いた形でコマンドを書く。別の形は、Claude Codeが聞く |
 | 順序は、`deny`、`ask`、`allow` である。先に合ったものが決める | 下の `ask` のルールは、`allow` より先に効く |
 | 出力をファイルに向けるコマンド (`> file`) は、向けた先を `Edit` のルールでも確かめる | `plan-review` が本文を一時ファイルに書き出すとき、作業ディレクトリの外の先は、Claude Codeが聞く |
-| ファイルの道具のルールは `Edit(path)` と `Read(path)` だけである。`~/` は、ホームからのパスである | 引き継ぎのメモの下書きは、`Edit(~/...)` で許す |
-| `cat`、`grep`、`diff`、読むだけの `git` などは、ルールがなくても聞かずに実行する | 一覧は、skillが挙げたコマンドを全て持つので、これらのルールも持つ。ただし、ルールは、読むだけの形より広い。`Bash(git grep *)` は、プログラムを実行する `--open-files-in-pager` にも合い、`Bash(git log *)` と `Bash(git diff --merge-base *)` は、ファイルに書く `--output` にも合う。`cat`、`grep`、`diff`、`git` のルールは、入れないことを勧める。入れなくても、Claude Codeは読むだけの形を聞かずに実行する |
+| ファイルの道具のルールは `Edit(path)` と `Read(path)` だけである。`~/` は、ホームからのパスである | 今のskillは、ファイルの道具で書くファイルを `## Commands` に挙げないので、一覧は `Edit` のルールを持たない |
+| `cat`、`grep`、`diff`、読むだけの `git` などは、ルールがなくても聞かずに実行する | 一覧は、skillが挙げたコマンドを全て持つので、`grep` と `diff` のルールも持つ。入れなくても、Claude Codeは読むだけの形を聞かずに実行する |
 
 ここからは、公式のページにない、このガイドの判断である。
 
 - `gh api` は、`-X`、`--method`、`-f`、`--raw-field`、`-F`、`--field`、`--input` があると、読み取りではなくなる (GitHub CLIの手引き `gh api`、2026-10-09に読んだ)。`Bash(gh api repos/*)` と `Bash(gh api --paginate repos/*)` は、パスのあとにこれらを書いたコマンドにも合う。skillは、その形を書かない。次を `permissions.ask` に入れると、普通の書き方 (`-X DELETE`、`-XDELETE`、`--method=POST` など) は、Claude Codeが聞く: `Bash(gh api * -X*)`、`Bash(gh api * --method*)`、`Bash(gh api * -f*)`、`Bash(gh api * --raw-field*)`、`Bash(gh api * -F*)`、`Bash(gh api * --field*)`、`Bash(gh api * --input*)`。これは、普通の書き方だけを止める。公式のページは、引数を縛るルールは壊れやすいと言う。書き込みを必ず聞かせたいOperatorは、`gh api` の2つのルールを入れない。
 - skillのスクリプト (`check-pull-request.sh`、`wait-for-waiting.sh`) は、pluginを入れた場所の絶対パスで呼ばれる。Claude Codeが、skillの文章の `${CLAUDE_SKILL_DIR}` をそのパスに置き換えるからである。一覧の `<plugin directory>` は、その場所の代わりである。Operatorが、Claude Codeが最初に聞いたときのコマンドのパスから、`/skills/` の前までを書き入れる。パスは更新のたびに変わるので、更新のあとで書き直す。書き入れなければ、Claude Codeが毎回聞く。`<plugin directory>` を `*` に置き換えない。`*` で始まるルールは、どのプログラムにも合う (`Bash(* --version)` の例)。パスを引数に持つだけの別のコマンドも許してしまう。
-- `host` のコマンドは、変数 `"$CUMIN_SOURCE_DIR"` を書いたままの文字である。ルールも、同じ文字で書く。変数を含むコマンドにルールが合うかは、公式のページからは読めない。合わなければ、Claude Codeが聞く。
-- `requirement-change` の、図を書き出すコマンドと、テスト、ビルド、lintのコマンドは、対象のリポジトリごとに違う。一覧は持たない。対象のリポジトリで足す。
 - 一覧のルールが実機で合うことは、確かめていない。Operatorが、インストールのあとで1回確かめる。
 
 ## 確かめた公式の文書

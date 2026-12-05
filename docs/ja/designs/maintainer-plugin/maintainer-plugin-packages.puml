@@ -15,7 +15,6 @@ package "account of the Maintainer" {
   rectangle "skill watch" as watch
   rectangle "wait-for-waiting.sh" as wait
   file "watch-seen-<owner>-<repository>" as seen
-  file "hand-over.md" as note
 }
 
 package "account that runs cumin" {
@@ -31,7 +30,6 @@ watch --> wait : run in the background
 wait -[#red,bold]-> script : run --no-tree\nevery 60 seconds
 wait --> seen : read, write
 script -[#red,bold]-> github : read only:\nwaiting issues, events,\nparents, sub-issues, pull requests
-skill --> note : read
 run --> github : poll, change labels
 run --> monitor : write
 skill .[#gray].> monitor : not read

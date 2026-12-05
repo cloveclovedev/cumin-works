@@ -24,17 +24,25 @@ plugin `cumin-maintainer` のskill `session-start` が、判断を待つIssueを
 
 ### 一覧はGitHubだけを読む
 
-skill `session-start` は、スクリプト `list-waiting.sh` を1回動かして、待つ決定の木を示す。スクリプトは、セッションを起動したディレクトリのリポジトリを、GitHubから読むだけである。セッションの始めと、Maintainerが頼んだときに、同じ木を示す。頼まれたときは、木だけを示し、引き継ぎのメモと始めの質問を繰り返さない。
+skill `session-start` は、スクリプト `list-waiting.sh` を1回動かして、待つ決定の木を示す。スクリプトは、セッションを起動したディレクトリのリポジトリを、GitHubから読むだけである。セッションの始めと、Maintainerが頼んだときに、同じ木を示す。頼まれたときは、木だけを示し、始めの質問を繰り返さない。
 
 - 理由: Maintainerは、cuminを動かすアカウントとは別のアカウントで働く。`cumin status` とモニターファイルは、cuminを動かすアカウントのものなので、Maintainerのセッションでは読めない。
 - 理由: 待つIssueとその木は、ラベル、Assignee、sub-issue、Pull RequestとしてGitHubにある。cuminがローカルに持つものを読まなくても、同じ一覧になる。
 - 理由: 選び方、木の作り方、待っている時間の元 (状態のラベルの最新の `labeled` のイベント) をスクリプトに置くと、テストで確かめられ、セッションごとに読み方が変わらない。
 - 理由: 木の各項目の短い意味、状態、待っている時間は、セッションがスクリプトの出力と `date -u` から作る。スクリプトの出力は、ガイドの「`session-start` のスクリプト」にある。
 - 採らなかった案: モニターファイルを読み、読めないときだけGitHubを読む。Maintainerのアカウントでは、いつも読めないので、使わない道が残る。
-- 採らなかった案: cuminの健康 (最後の定期確認、使用量の制限、実行中のAgent) も示す。cuminを動かすアカウントでしか読めない。Operatorは、skill `host` と `cumin status` で読む。
+- 採らなかった案: cuminの健康 (最後の定期確認、使用量の制限、実行中のAgent) も示す。cuminを動かすアカウントでしか読めない。Operatorは、`cumin status` で読む。
+- 採らなかった案: 前のセッションが書いた引き継ぎのメモも読む。メモはcuminを動かすアカウントのファイルで、Maintainerは読めない。待つ決定はGitHubにあるので、メモがなくても同じ木になる。
 - 採らなかった案: Hostが扱う全てのリポジトリを読む。Hostの設定を読むことになる。一覧は、今のリポジトリだけを読む。
 - 採らなかった案: セッションが `gh` のコマンドを1つずつ実行して木を作る。手順が長く、テストで確かめられない。
 - 細部: スクリプトの引数、出力、終了コードは、ガイドの「`session-start` のスクリプト」にある。
+
+### skillは要件にたどれるものだけを持つ
+
+pluginのskillは、`session-start`、`watch`、`plan-review`、`merge-decision`、`decision-request`、`acceptance-leftovers` の6つである。テスト (`plugin_test.go`) が、ほかのskillと、消したskillの名前を持つpluginのファイルを見つける。
+
+- 理由: Maintainerは、cuminを動かすアカウントとは別のアカウントで働く。引き継ぎのメモを書くskill、Hostの道具を呼ぶskill、要件の文書を手で変えるskillは、どの要件にもたどれず、そのアカウントのコマンドとファイルを要るものもある。
+- 採らなかった案: 3つのskillを、Operatorのためにpluginに残す。どの要件にもたどれない手順が、Maintainerのセッションに入る。
 
 ### watchは、一覧のスクリプトを間隔を空けて動かす
 
@@ -59,7 +67,7 @@ skill `watch` は、スクリプト `wait-for-waiting.sh` を裏で動かす。�
 - 理由: 確かめた事実には出典を付け、推測は `Guess:` で始めて「Concerns」か「Recommendation」にだけ置く。Maintainerは、確かめ直すものと、そのまま使えるものを分けられる。
 - 理由: `acceptance-leftovers` は、確認のコメントに残った作業 (`Fail` の行、満たさない制約、提案された直し、要求のあとに残る作業) がない要求Issueも報告する。受け入れを待つ全ての要求Issueが、同じ形の報告を受ける。
 - 採らなかった案: skillごとに自分の形を持つ。`merge-decision` の4つの見出し、`plan-review` の表、`decision-request` の3つの部分があり、Maintainerが形ごとに覚えることになった。
-- 採らなかった案: 報告の形を `rules.md` に入れる。判断を準備しないskill (`hand-over`、`host` など) にも、使わない形が入る。
+- 採らなかった案: 報告の形を `rules.md` に入れる。判断を準備しないskill (`session-start`、`watch`) にも、使わない形が入る。
 - 採らなかった案: GitHubに記録が残る操作の前の質問 (承認の決まった質問など) も、この形にする。質問は1つの操作の許しで、報告のあとに、元の形のまま聞く。
 - 細部: 5つの部分の中身は、[Maintainerのセッションにskillを入れる](../../operations/maintainer-skills.md) の「判断のための報告」にある。
 
