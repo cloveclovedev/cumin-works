@@ -1,6 +1,6 @@
 # Maintainerのpluginの設計
 
-plugin `cumin-maintainer` のskill `session-start` が、判断を待つIssueをどこから読み、どの形で示すかを決める。skill `watch` が、新しく待つIssueをどこから読むかも決める。判断の4つのskillが、判断のための報告をどの形で書くかと、skill `plan-review` が計画を要求Issueとどう比べるかも決める。pluginの入れ方と権限のルールは、[Maintainerのセッションにskillを入れる](../../operations/maintainer-skills.md) にある。
+plugin `cumin-maintainer` のskill `session-start` が、判断を待つIssueをどこから読み、どの形で示すかを決める。skill `watch` が、新しく待つIssueをどこから読むかも決める。判断の4つのskillが、判断のための報告をどの形で書くかと、skill `plan-review` が計画を要求Issueとどう比べ、リスクの基準をどこから読むかも決める。pluginの入れ方と権限のルールは、[Maintainerのセッションにskillを入れる](../../operations/maintainer-skills.md) にある。
 
 ## 要件
 
@@ -9,6 +9,10 @@ plugin `cumin-maintainer` のskill `session-start` が、判断を待つIssueを
   - `CWK-DECIDE-002` 新しく判断を待つIssueを報告する
   - `CWK-DECIDE-003` 判断のための報告に書くこと
   - `CWK-DECIDE-004` 計画結果の確認で確かめること
+- [Agent](../../requirements/agent/index.md)
+  - `CWK-AGENT-009` リスクの基準
+- [plugin](../../requirements/plugin/index.md)
+  - `CWK-PLUGIN-001` pluginをmarketplaceで配る
 
 ## 全体像
 
@@ -94,3 +98,22 @@ skill `plan-review` は、sub-issueごとに、満たす決まり、riskのラ�
 - 採らなかった案: セッションが、blocked byやsub-issueを自分で直す。計画の変更はPlannerが行い、Maintainerが確認する。
 - 採らなかった案: 推奨だけを示し、指示の文章はMaintainerが書く。スマホで英語の指示を書くのは重い。
 - 細部: 手順、所見の種類、下書きの形は、skill `plan-review` の本文にある。
+
+### riskのラベルは、GitHubのリスクの基準と、pluginが持つ写しで確かめる
+
+![skill plan-reviewは、まず既定のブランチの.cumin/risk-criteria.mdをGitHubから読む。GitHubがNot Foundと答えたときだけ、pluginが持つ組み込みのリスクの基準の写しを読む。写しは、cumin-worksのリポジトリのdisciplines/software-engineering/risk-criteria.mdと同じで、テストがバイトで比べる。Hostの設定ファイルとcuminのチェックアウトは読まない](plan-review-risk-criteria.svg)
+
+図の元ファイル: [plan-review-risk-criteria.puml](plan-review-risk-criteria.puml)
+
+赤い箱と赤い矢印が、2つの読む先と、その順番である。灰色の点線は、読まないものを示す。
+
+skill `plan-review` は、既定のブランチの `.cumin/risk-criteria.md` (cuminが読むパス `CuminRiskCriteriaPath`) を、GitHubから読む。GitHubが「Not Found」と答えたときだけ、pluginの `skills/plan-review/risk-criteria.md` を読む。これは、cuminの組み込みのリスクの基準 `disciplines/software-engineering/risk-criteria.md` の写しである。ほかの失敗のときと、ファイルが空白だけのときは、riskのラベルを確かめず、そう言う。Agentの実行の制限時間は確かめない。
+
+- 理由: Maintainerは、cuminを動かすアカウントとは別のアカウントで働く。Hostの設定ファイルとcuminのチェックアウトは、Maintainerのセッションにない。リポジトリの基準はGitHubにあるので、Maintainerも読める。
+- 理由: pluginは写しを持ち、テストが比べる。pluginの部品のパスは、pluginのディレクトリの中になければならない (公式の文書「Plugins reference」)。テスト (`plugin_test.go`) は、写しが元のファイルと1バイトでも違うと失敗する。同じリリースの写しは、cuminの組み込みの基準と同じになる (`CWK-PLUGIN-001`)。
+- 理由: 「Not Found」だけが、リポジトリに基準がないことを示す。権限やネットワークの失敗で組み込みの基準に移ると、リポジトリの基準と違う基準でラベルを確かめてしまう。
+- 理由: 空白だけのファイルは、リポジトリの設定の誤りである (`CWK-AGENT-009`)。cuminも、そのファイルを誤りとして扱う。
+- 理由: 制限時間を確かめることは、`CWK-DECIDE-004` が求めていない。制限時間はHostの設定にあり、Maintainerは読めない。
+- 採らなかった案: Hostの設定ファイルと同じディレクトリの基準と、cuminのチェックアウトの組み込みの基準も読む。Maintainerのセッションにないファイルである。Hostのスコープのリスクの基準は、今はやらないことである。
+- 採らなかった案: 組み込みの基準を、GitHubのcumin-worksのリポジトリから読む。pluginの版と違う版の基準を読むことがあり、読む先のリポジトリをpluginに書くことになる。
+- 採らなかった案: 写しを作らず、skillの本文に基準を書く。元のファイルとの比べ方が、ファイルの比べ方より複雑になる。
