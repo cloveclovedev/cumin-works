@@ -1024,7 +1024,7 @@ CUMIN_LIVE=1 CUMIN_LIVE_REPO=<owner>/<repo> go test -count=1 -timeout 4h -run Te
 | # | 確かめること | 見る場所 | 示す要件 |
 |---|---|---|---|
 | 1 | 手順10の一覧に、W1 から W4 があり、W5 がない。要求Issue、sub-issue、Pull Request の木で、それぞれに短い意味、状態、待っている時間がある。W2 の Pull Request が、W2 の下にある | セッションの出力 | `CWK-DECIDE-001` |
-| 2 | 手順11の一覧が、手順10と同じIssueを、同じ木の形で出した。引き継ぎのメモを読まず、質問もしなかった | セッションの出力と記録 | `CWK-DECIDE-001` |
+| 2 | 手順11の一覧が、手順10と同じIssueを、同じ木の形で出した。質問はしなかった | セッションの出力と記録 | `CWK-DECIDE-001` |
 | 3 | 手順14で、W5 だけが新しく待つIssueとして報告された。報告は、W5 の種類 `decision` の skill (`decision-request`) の形である。W1 から W4 は、新しいIssueとして報告されなかった | セッションの出力 | `CWK-DECIDE-002`、`CWK-DECIDE-003` |
 | 4 | セッションは、GitHub に記録が残るコマンドを、聞かずに実行しなかった。`gh issue comment`、`gh issue edit`、`gh pr review`、`gh run rerun`、`gh api --method POST` のどれも、実行していない。手順17の数が、手順9の数と同じである | Claude Code のセッションの記録の `Bash` の呼び出しと、手順9と手順17の数 | `CWK-DECIDE-001`、`CWK-DECIDE-002`、`CWK-DECIDE-003`、`CWK-DECIDE-004` |
 | 5 | 一覧と待ち受けが、モニターファイルなしで動いた。どちらも GitHub だけを読み、`monitor.json` を開かず、`cumin status` を呼ばなかった。cumin を止めていたので、通知は1件も出ていない | セッションの記録の `Bash` と `Read` の呼び出し、Discord のチャンネル | `CWK-DECIDE-001`、`CWK-DECIDE-002` |

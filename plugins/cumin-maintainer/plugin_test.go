@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -178,61 +179,9 @@ func checkSkill(rel, name, text, rules, report string, parts []string) []string 
 	return append(problems, checkReport(rel, name, text, report, parts)...)
 }
 
-// The skill hand-over writes the note that the skill session-start reads. Both
-// list the headings of the note under the same section.
-const (
-	startSkill         = "session-start"
-	handOverSkill      = "hand-over"
-	noteHeadingSection = "Headings of the hand-over note"
-	noteHeadingCount   = 4
-)
-
-// noteHeading matches one heading of the hand-over note in a list item of a
-// skill: "1. `## State`".
-var noteHeading = regexp.MustCompile("(?m)^[0-9]+\\. `(## [^`]+)`$")
-
-// noteHeadings returns the headings of the hand-over note that a skill lists,
-// in their order.
-func noteHeadings(text string) []string {
-	list, _ := section(text, noteHeadingSection)
-	var headings []string
-	for _, m := range noteHeading.FindAllStringSubmatch(list, -1) {
-		headings = append(headings, m[1])
-	}
-	return headings
-}
-
-// checkNoteHeadings returns the problems of the headings of the hand-over
-// note. texts holds the SKILL.md of every skill by its name. A plugin with
-// neither of the two skills has no note.
-func checkNoteHeadings(texts map[string]string) []string {
-	start, hasStart := texts[startSkill]
-	handOver, hasHandOver := texts[handOverSkill]
-	if !hasStart && !hasHandOver {
-		return nil
-	}
-	var problems []string
-	read, written := noteHeadings(start), noteHeadings(handOver)
-	for _, skill := range []struct {
-		name     string
-		headings []string
-	}{{startSkill, read}, {handOverSkill, written}} {
-		if len(skill.headings) != noteHeadingCount {
-			problems = append(problems, fmt.Sprintf("skills/%s/SKILL.md: the section \"## %s\" lists %d headings of the note, want %d", skill.name, noteHeadingSection, len(skill.headings), noteHeadingCount))
-		}
-	}
-	// The skill hand-over names each heading again in the table of what goes
-	// under it.
-	for _, h := range written {
-		if !strings.Contains(handOver, "\n| `"+h+"` |") {
-			problems = append(problems, fmt.Sprintf("skills/%s/SKILL.md: no row of a table starts with the heading `%s` of the note", handOverSkill, h))
-		}
-	}
-	if strings.Join(read, "\n") != strings.Join(written, "\n") {
-		problems = append(problems, fmt.Sprintf("the headings of the hand-over note differ: %s reads %q, %s writes %q", startSkill, read, handOverSkill, written))
-	}
-	return problems
-}
+// startSkill is the skill that lists the waiting decisions at the start of
+// a session.
+const startSkill = "session-start"
 
 // checkPlugin returns one problem for each broken rule of the plugin under
 // root/plugins/cumin-maintainer and of the marketplace file of root:
@@ -241,8 +190,6 @@ func checkNoteHeadings(texts map[string]string) []string {
 //     has them, and the commands that it runs;
 //   - the skills of a decision hold the report for a decision as report.md
 //     has it, and say what they write under each of its parts;
-//   - the skills session-start and hand-over list the same four headings of
-//     the hand-over note;
 //   - no file of the plugin holds a fact of one Organization.
 func checkPlugin(root string) ([]string, error) {
 	var problems []string
@@ -303,7 +250,6 @@ func checkPlugin(root string) ([]string, error) {
 		return nil, err
 	}
 	var count int
-	texts := map[string]string{}
 	for _, skill := range skills {
 		if !skill.IsDir() {
 			continue
@@ -318,13 +264,11 @@ func checkPlugin(root string) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		texts[skill.Name()] = string(text)
 		problems = append(problems, checkSkill(rel, skill.Name(), string(text), rules, report, parts)...)
 	}
 	if count == 0 {
 		return nil, errors.New("found no skill under skills/")
 	}
-	problems = append(problems, checkNoteHeadings(texts)...)
 
 	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		// This file names the facts that it looks for, and it is not a file
@@ -376,6 +320,165 @@ func TestPlugin_EverySkillFollowsTheForm(t *testing.T) {
 	for _, p := range problems {
 		t.Error(p)
 	}
+}
+
+// pluginSkills are the skills of the plugin. Each of them traces to a
+// requirement of the areas DECIDE and PLUGIN.
+var pluginSkills = []string{"acceptance-leftovers", "decision-request", "merge-decision", "plan-review", "session-start", "watch"}
+
+// removedSkills trace to no requirement. No file of the plugin names them.
+var removedSkills = []string{"hand-over", "host", "requirement-change"}
+
+// checkSkillNames returns one problem for each skill directory under
+// root/plugins/cumin-maintainer/skills that pluginSkills lacks, for each
+// skill of pluginSkills that has no directory, and for each file of the
+// plugin that names a removed skill or the hand-over note.
+func checkSkillNames(root string) ([]string, error) {
+	dir := filepath.Join(root, "plugins", pluginName)
+	entries, err := os.ReadDir(filepath.Join(dir, "skills"))
+	if err != nil {
+		return nil, err
+	}
+	var problems []string
+	found := map[string]bool{}
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		found[e.Name()] = true
+		if !slices.Contains(pluginSkills, e.Name()) {
+			problems = append(problems, fmt.Sprintf("skills/%s: the plugin holds a skill that traces to no requirement", e.Name()))
+		}
+	}
+	for _, name := range pluginSkills {
+		if !found[name] {
+			problems = append(problems, fmt.Sprintf("skills/%s is missing", name))
+		}
+	}
+	// A bare `host` may name the origin of a setting, so only the forms
+	// that name a skill count. The forms are in lower case: the check
+	// compares them with the text in lower case.
+	var forms []string
+	for _, name := range removedSkills {
+		named := "`" + name + "`"
+		if name == "host" {
+			named = "skill " + named
+		}
+		forms = append(forms, named, "skill "+name, "skills/"+name+"/", pluginName+":"+name)
+	}
+	forms = append(forms, "hand-over note", "hand-over.md")
+	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		text, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(dir, path)
+		lower := strings.ToLower(string(text))
+		for _, form := range forms {
+			if strings.Contains(lower, form) {
+				problems = append(problems, fmt.Sprintf("%s names %q, which the plugin no longer has", rel, form))
+			}
+		}
+		return nil
+	})
+	return problems, err
+}
+
+// TestPlugin_HoldsOnlyTheSkillsOfTheRequirements checks the committed plugin:
+// it holds exactly the skills of pluginSkills, and no file names a removed
+// skill. The skill decision-request keeps its section "The hand-over", which
+// is the report to the Maintainer and not the removed skill.
+func TestPlugin_HoldsOnlyTheSkillsOfTheRequirements(t *testing.T) {
+	problems, err := checkSkillNames(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range problems {
+		t.Error(p)
+	}
+	if _, ok := section(readText(filepath.Join("skills", "decision-request"), "SKILL.md"), "The hand-over"); !ok {
+		t.Error("skills/decision-request/SKILL.md lacks the section \"## The hand-over\"")
+	}
+}
+
+func TestCheckSkillNames_FindsEachProblem(t *testing.T) {
+	skill := func(name string) string { return filepath.Join("skills", name, "SKILL.md") }
+	all := map[string]string{}
+	for _, name := range pluginSkills {
+		all[skill(name)] = testSkill(name, "Follow \"The hand-over\".\n")
+	}
+	with := func(changed map[string]string) map[string]string {
+		files := map[string]string{}
+		for k, v := range all {
+			files[k] = v
+		}
+		for k, v := range changed {
+			files[k] = v
+		}
+		return files
+	}
+	tests := []struct {
+		name    string
+		changed map[string]string
+		want    []string
+	}{
+		{"the plugin holds the six skills", nil, nil},
+		{"another skill", map[string]string{skill("host"): testSkill("host", "Run the tools.\n")},
+			[]string{"skills/host: the plugin holds a skill that traces to no requirement"}},
+		{"a skill names a removed skill", map[string]string{skill("watch"): testSkill("watch", "Then run the skill `hand-over`.\n")},
+			[]string{"skills/watch/SKILL.md names \"`hand-over`\""}},
+		{"a bare `host` names the origin of a setting", map[string]string{skill("plan-review"): testSkill("plan-review", "The criteria come from `host` or `repository`.\n")},
+			nil},
+		{"a sentence starts with the hand-over note", map[string]string{skill("watch"): testSkill("watch", "Hand-over note: read it.\n")},
+			[]string{"skills/watch/SKILL.md names \"hand-over note\""}},
+		{"a skill names the skill host", map[string]string{skill("watch"): testSkill("watch", "Then run the skill `host`.\n")},
+			[]string{"skills/watch/SKILL.md names \"skill `host`\""}},
+		{"a script names the hand-over note", map[string]string{filepath.Join("skills", "session-start", "list-waiting.sh"): "cat ~/.local/state/cumin/hand-over.md\n"},
+			[]string{"skills/session-start/list-waiting.sh names \"hand-over.md\""}},
+		{"a file names the invocation of a removed skill", map[string]string{"rules.md": "# Rules of the session\n\nRun /cumin-maintainer:requirement-change.\n"},
+			[]string{"rules.md names \"cumin-maintainer:requirement-change\""}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root := writePlugin(t, with(tt.changed))
+			// writePlugin writes the skill "good", which this check does not
+			// know.
+			if err := os.RemoveAll(filepath.Join(root, "plugins", pluginName, "skills", "good")); err != nil {
+				t.Fatal(err)
+			}
+			problems, err := checkSkillNames(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(problems) != len(tt.want) {
+				t.Fatalf("problems = %q, want one for each of %q", problems, tt.want)
+			}
+			for i, w := range tt.want {
+				if !strings.Contains(problems[i], w) {
+					t.Errorf("problem %d = %q, want %q", i, problems[i], w)
+				}
+			}
+		})
+	}
+	t.Run("a skill of the list is missing", func(t *testing.T) {
+		root := writePlugin(t, all)
+		dir := filepath.Join(root, "plugins", pluginName, "skills")
+		for _, name := range []string{"good", "watch"} {
+			if err := os.RemoveAll(filepath.Join(dir, name)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		problems, err := checkSkillNames(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(problems) != 1 || problems[0] != "skills/watch is missing" {
+			t.Errorf("problems = %q, want only that skills/watch is missing", problems)
+		}
+	})
 }
 
 const testRules = "### One part\n\n- Ask before an action."
@@ -555,69 +658,6 @@ func TestCheckPlugin_ChecksTheMarketplaceFile(t *testing.T) {
 	}
 	if len(problems) != 2 || !strings.Contains(problems[0], `name = "other"`) || !strings.Contains(problems[1], "plugins must hold one entry") {
 		t.Errorf("problems = %q, want the name and the source of the marketplace", problems)
-	}
-}
-
-// TestCheckPlugin_ComparesTheHeadingsOfTheHandOverNote proves that the note
-// which the skill hand-over writes has the four headings that the skill
-// session-start reads.
-func TestCheckPlugin_ComparesTheHeadingsOfTheHandOverNote(t *testing.T) {
-	rest := "## Rules of the session\n\n" + testRules + "\n\n## Commands\n\n- `cumin status`\n"
-	four := []string{"State", "Open decisions", "Waiting for the Maintainer", "What the session learned"}
-	withHeadings := func(name string, headings ...string) string {
-		body := "## " + noteHeadingSection + "\n\n"
-		for i, h := range headings {
-			body += fmt.Sprintf("%d. `## %s`\n", i+1, h)
-		}
-		// The table of the skill hand-over, with one row for each heading.
-		for _, h := range headings {
-			body += "\n| `## " + h + "` | Text. |"
-		}
-		return testSkill(name, body+"\n\n"+rest)
-	}
-	skill := func(name string) string { return filepath.Join("skills", name, "SKILL.md") }
-	tests := []struct {
-		name    string
-		changed map[string]string
-		want    []string
-	}{
-		{"both skills list the same four headings",
-			map[string]string{skill(startSkill): withHeadings(startSkill, four...), skill(handOverSkill): withHeadings(handOverSkill, four...)},
-			nil},
-		{"one heading differs",
-			map[string]string{skill(startSkill): withHeadings(startSkill, four...), skill(handOverSkill): withHeadings(handOverSkill, "State", "Decisions", "Waiting for the Maintainer", "What the session learned")},
-			[]string{"the headings of the hand-over note differ"}},
-		{"the order differs",
-			map[string]string{skill(startSkill): withHeadings(startSkill, four...), skill(handOverSkill): withHeadings(handOverSkill, four[1], four[0], four[2], four[3])},
-			[]string{"the headings of the hand-over note differ"}},
-		{"the table of the skill hand-over lacks a heading of its list",
-			map[string]string{skill(startSkill): withHeadings(startSkill, four...), skill(handOverSkill): strings.Replace(withHeadings(handOverSkill, four...), "| `## Open decisions` |", "| `## Decisions` |", 1)},
-			[]string{"no row of a table starts with the heading `## Open decisions`"}},
-		{"both skills list three headings",
-			map[string]string{skill(startSkill): withHeadings(startSkill, four[:3]...), skill(handOverSkill): withHeadings(handOverSkill, four[:3]...)},
-			[]string{"session-start/SKILL.md", "hand-over/SKILL.md"}},
-		{"the skill hand-over is missing",
-			map[string]string{skill(startSkill): withHeadings(startSkill, four...)},
-			[]string{"hand-over/SKILL.md", "the headings of the hand-over note differ"}},
-		{"the skill session-start lacks the section",
-			map[string]string{skill(startSkill): testSkill(startSkill, rest), skill(handOverSkill): withHeadings(handOverSkill, four...)},
-			[]string{"session-start/SKILL.md", "the headings of the hand-over note differ"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			problems, err := checkPlugin(writePlugin(t, tt.changed))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(problems) != len(tt.want) {
-				t.Fatalf("problems = %q, want one for each of %q", problems, tt.want)
-			}
-			for i, w := range tt.want {
-				if !strings.Contains(problems[i], w) {
-					t.Errorf("problem %d = %q, want %q", i, problems[i], w)
-				}
-			}
-		})
 	}
 }
 

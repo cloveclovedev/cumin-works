@@ -6,7 +6,6 @@ skinparam shadowing false
 skinparam defaultFontName sans-serif
 
 actor "Maintainer /\nOperator" as person
-rectangle "Claude Code session\nplugin cumin-maintainer" as session
 
 rectangle "general tools\nscripts/" as tools {
   rectangle "cumin-health.sh\nis cumin running" as health
@@ -21,7 +20,6 @@ file "config.toml\nHost settings" as settings
 cloud "GitHub" as github
 
 person --> tools : from a terminal
-session --> tools : call
 
 run --> monitor : write after every poll
 run --> log : write

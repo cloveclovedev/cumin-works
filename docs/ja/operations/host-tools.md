@@ -1,10 +1,10 @@
 # Hostの一般の道具
 
-MaintainerやOperatorが、Claude Codeなしで端末から使う道具の使い方。道具は `scripts/` のスクリプトで、どれも待つ時間に上限がある。Maintainerのセッションのskill ([Maintainerのセッションにskillを入れる](maintainer-skills.md)) は、同じ道具を呼ぶだけで、自分の手順を足さない。
+MaintainerやOperatorが、Claude Codeなしで端末から使う道具の使い方。道具は `scripts/` のスクリプトで、どれも待つ時間に上限がある。
 
 ## 一般の道具とは何か
 
-![MaintainerとClaude Codeのセッションが、scripts/ の3つの一般の道具を呼ぶ。cumin-health.sh は、cumin run が書くモニターファイルとログを読む。install.sh --after-current-runs は、cuminを止め、新しいバイナリを入れ、起動し直し、cumin-health.sh を呼ぶ。live-scenario.sh は、sandboxの開いているIssueを読み、cuminを止め、Hostの設定ファイルをsandboxのものに替えて戻し、cumin-health.sh を呼ぶ](host-tools.svg)
+![MaintainerやOperatorが、端末から scripts/ の3つの一般の道具を呼ぶ。cumin-health.sh は、cumin run が書くモニターファイルとログを読む。install.sh --after-current-runs は、cuminを止め、新しいバイナリを入れ、起動し直し、cumin-health.sh を呼ぶ。live-scenario.sh は、sandboxの開いているIssueを読み、cuminを止め、Hostの設定ファイルをsandboxのものに替えて戻し、cumin-health.sh を呼ぶ](host-tools.svg)
 
 図の元ファイル: [host-tools.puml](host-tools.puml)
 

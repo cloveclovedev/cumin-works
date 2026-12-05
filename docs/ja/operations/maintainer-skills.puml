@@ -1,5 +1,5 @@
 @startuml maintainer-skills
-' cumin works - the plugin of the Maintainer session: the session loads the skills, the skills call the general tools.
+' cumin works - the plugin of the Maintainer session: the session loads the skills, the skills call the general tool cumin status.
 ' Document: maintainer-skills.md, topic on what the plugin is.
 ' Render: run scripts/render-diagrams.sh at the root of the repository.
 skinparam shadowing false
@@ -14,9 +14,8 @@ rectangle "plugin cumin-maintainer\nplugins/cumin-maintainer/" as plugin {
   file "report.md\nreport for a decision" as report
   rectangle "skills/<skill>/SKILL.md\nsteps, rules of the session, commands" as skills
 }
-rectangle "general tools\ncumin status, scripts/" as tools
+rectangle "general tool\ncumin status" as tools
 file "monitor.json\n&#126;/.local/state/cumin/" as monitor
-file "hand-over.md\n&#126;/.local/state/cumin/" as note
 rectangle "cumin run" as run
 
 person --> session : talk, decide, allow
@@ -27,9 +26,8 @@ report .up.> skills : same text in the four\ndecision skills (plugin_test.go)
 session --> tools : call
 session --> github : gh, after the question
 session --> github : session-start, watch\n(their scripts): read only
-session --> note : hand-over: write\nsession-start: read
 tools --> github : cumin status:\nread
-tools --> monitor : cumin status,\ncumin-health.sh:\nread
+tools --> monitor : cumin status:\nread
 run --> monitor : write after every poll
 run -right-> github : poll
 
