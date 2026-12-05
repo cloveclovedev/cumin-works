@@ -1,21 +1,21 @@
 # Maintainerのユーザアカウントを用意する
 
-いつも動いているMacのHostに、Maintainerがplugin`cumin-maintainer`を使うためのmacOSのユーザアカウントを用意する手順と、日々の使い方。pluginの入れ方と使い方は[Maintainerのセッションにskillを入れる](maintainer-skills.md)にある。この文書は、その前と後の、アカウントと端末の準備を書く。
+いつも動いているMacのHostに、Maintainerがplugin`cumin-maintainer`を使うためのmacOSのユーザアカウントを用意する手順と、日々の使い方。pluginの入れ方と使い方は[Maintainerのセッションにskillを入れる](maintainer-skills.md)にある。この文書はその前後に要るアカウントと端末の準備を書く。
 
-ここに書く構成は、勧める使い方であり、要件ではない（[plugin](../requirements/plugin/index.md)の全体像）。Claude Codeを手元のPCだけで動かしてもよい。
+ここに書く構成は勧める使い方であり、要件ではない（[plugin](../requirements/plugin/index.md)の全体像）。Claude Codeを手元のPCだけで動かしてもよい。
 
 ## 想定する構成
 
-- Hostには、cuminを動かすユーザアカウント、Operatorのユーザアカウント、Maintainerのユーザアカウントを分けて作る。この文書は、Maintainerのユーザアカウントを作る。
+- Hostにはcuminを動かすユーザアカウント、Operatorのユーザアカウント、Maintainerのユーザアカウントを分けて作る。この文書ではMaintainerのユーザアカウントを作る。
 - Maintainerのユーザアカウントは管理者にしない。Hostを変える操作（cuminの入れ替え、設定の変更）は、OperatorがOperatorのユーザアカウントで行う。
-- Maintainerは、ノートPCからSSHでHostに入り、`tmux`の中でClaude Codeを動かす。SSHが切れても、チャットはHostで動き続ける。
+- MaintainerはノートPCからSSHでHostに入り、`tmux`の中でClaude Codeを動かす。SSHが切れても、チャットはHostで動き続ける。
 - Remote Controlをオンにしておき、同じチャットをスマホからも続ける。
 
-この文書では、Maintainerのユーザアカウントの名前を`cumin-<name>`、ノートPCの`~/.ssh/config`での名前を`host-maintainer`とする。
+この文書ではMaintainerのユーザアカウントの名前を`cumin-<name>`、ノートPCの`~/.ssh/config`での名前を`host-maintainer`とする。
 
 ## 準備する
 
-準備の多くは、Hostの画面で行う。Claude Codeと`gh`は、ログインの情報をKeychainに保存する。SSHのセッションからは、Keychainに書き込めないことがある。
+準備の多くはHostの画面で行う。Claude Codeと`gh`はログインの情報をKeychainに保存し、SSHのセッションからはKeychainに書き込めないことがあるためである。
 
 ### 1. ユーザアカウントを作る
 
@@ -37,11 +37,11 @@ Hostの管理者のユーザアカウントで、システム設定の「ユー�
 curl -fsSL https://claude.ai/install.sh | bash
 ```
 
-- 公式のインストーラは、Claude Codeを`~/.local/bin/claude`と`~/.local/share/claude/`に入れる。ほかのユーザアカウントで入れたClaude Codeは、このユーザアカウントからは使えないので、入れ直す。自動で更新され、管理者の権限は要らない。
+- 公式のインストーラはClaude Codeを`~/.local/bin/claude`と`~/.local/share/claude/`に入れる。ほかのユーザアカウントで入れたClaude Codeは、このユーザアカウントからは使えないので、入れ直す。自動で更新され、管理者の権限は要らない。
 - Homebrewで入れたClaude Codeは、ほかのユーザアカウントからも動かせる。ただ、自動で更新されず、更新できるのはHomebrewを入れた管理者だけである。
 - 新しいターミナルで`claude --version`を実行し、pluginが求めるバージョン（[Maintainerのセッションにskillを入れる](maintainer-skills.md)の「インストールする」）以上であることを確かめる。`claude`が見つからないときは、`~/.zprofile`に`export PATH="$HOME/.local/bin:$PATH"`を足す。
 
-`claude`を起動し、`/login`でclaude.aiのアカウントにログインする。Remote Controlは、claude.aiのサブスクリプションでのログインでだけ使える。APIキーでは使えない。
+`claude`を起動し、`/login`でclaude.aiのアカウントにログインする。Remote Controlを使えるのは、claude.aiのサブスクリプションでログインしたときだけである。APIキーでは使えない。
 
 ### 4. `gh`にログインする
 
@@ -72,7 +72,7 @@ Host host-maintainer
     User cumin-<name>
 ```
 
-HostのSSHがパスワードでのログインを受け付けないときは、`ssh-copy-id`が使えない。画面共有で、公開鍵を直接置く。ノートPCで`ssh-add -L | pbcopy`（ssh-agentの鍵のとき）を実行し、Hostのターミナルで次を実行する。画面共有は、クリップボードを共有する。
+HostのSSHがパスワードでのログインを受け付けないときは、`ssh-copy-id`が使えない。画面共有で、公開鍵を直接置く。ノートPCで、Hostに使う鍵の公開鍵だけを`pbcopy < ~/.ssh/<key>.pub`でコピーし、Hostのターミナルで次を実行する。画面共有ではクリップボードを共有できる。`ssh-add -L`は、ssh-agentに入っている全ての鍵を出すので使わない。
 
 ```sh
 mkdir -p ~/.ssh && chmod 700 ~/.ssh
@@ -84,13 +84,13 @@ chmod 600 ~/.ssh/authorized_keys
 
 ### 7. 端末の定義を入れる
 
-ノートPCの端末が、Hostの知らない端末の種類を名乗ると、`tmux`は`missing or unsuitable terminal`で起動しない。Ghosttyは`xterm-ghostty`と名乗る。ノートPCで1回実行し、定義をHostのユーザアカウントにコピーする。
+ノートPCの端末がHostの知らない端末の種類（`TERM`）を名乗ると、`tmux`は`missing or unsuitable terminal`で起動しない。たとえばGhosttyは`xterm-ghostty`と名乗る。その端末で、`tmux`の外から1回実行し、定義をHostのユーザアカウントにコピーする。
 
 ```sh
-infocmp -x xterm-ghostty | ssh host-maintainer -- tic -x -
+infocmp -x "$TERM" | ssh host-maintainer -- tic -x -
 ```
 
-`older tic versions may treat the description field as an alias`という警告は、無視してよい。管理者でないユーザアカウントでは、定義は`~/.terminfo/`に入る。
+Ghosttyの定義では`older tic versions may treat the description field as an alias`という警告が出る。Ghosttyの文書によれば、無視してよい。管理者でないユーザアカウントでは、定義は`~/.terminfo/`に入る。
 
 ### 8. リポジトリを取得してpluginを入れる
 
@@ -100,7 +100,7 @@ cd ~/<repo>
 claude
 ```
 
-ディレクトリを信頼するかを聞かれたら、信頼する。pluginは、[Maintainerのセッションにskillを入れる](maintainer-skills.md)の「インストールする」の手順で入れる。
+ディレクトリを信頼するかを聞かれたら、信頼する。pluginは[Maintainerのセッションにskillを入れる](maintainer-skills.md)の「インストールする」の手順で入れる。
 
 ### 9. `tmux`を画面から起動する
 
@@ -110,9 +110,9 @@ Hostの画面のターミナルで、`tmux`のセッションを起動する。
 tmux new -A -s maintainer
 ```
 
-この`tmux`を、画面から起動することに意味がある。画面から起動した`tmux`の中では、あとからSSHでつないで開いたウィンドウでも、Claude Codeと`gh`がKeychainを読める。SSHのセッションで直接動かした`gh`は、Keychainを読めず、`Failed to log in`になる。
+この`tmux`は、SSHからではなく画面から起動する。画面から起動した`tmux`の中では、あとからSSHでつないで開いたウィンドウでも、Claude Codeと`gh`がKeychainを読める。SSHのセッションで直接動かした`gh`は、Keychainを読めず、`Failed to log in`になる。
 
-Remote Controlは、`claude --remote-control`で起動するか、セッションの中で`/remote-control`を実行するとオンになる。オンにしたチャットは、スマホのClaudeのアプリやclaude.aiから続けられる。
+Remote Controlは`claude --remote-control`で起動するか、セッションの中で`/remote-control`を実行するとオンになる。オンにしたチャットは、スマホのClaudeのアプリやclaude.aiから続けられる。
 
 ## 日々の使い方
 
@@ -129,7 +129,7 @@ tmux attach -t maintainer
 | ほかの場所がつながっていても入る | `tmux attach -d -t maintainer`（ほかを抜けさせる。画面の大きさが小さいほうに合わない） |
 | 抜ける | プレフィックスのあとに`d` |
 
-抜けても、`tmux`とClaude Codeは動き続ける。プレフィックスは、`tmux`の既定では`Ctrl-b`である。
+抜けても、`tmux`とClaude Codeは動き続ける。`tmux`のプレフィックスは、既定では`Ctrl-b`である。
 
 SSHのエスケープ（Enterのあとの`~.`）で接続を切らない。`tmux`とClaude Codeは動き続けるが、ノートPCの端末がマウスの動きを送るモードのまま残り、マウスを動かすたびに`35;85;8M`のような文字が入る。そうなったら、`Ctrl-c`のあとに`reset`を実行する。
 
@@ -138,10 +138,10 @@ SSHのエスケープ（Enterのあとの`~.`）で接続を切らない。`tmux
 1つのチャットに、`tmux`のウィンドウを1つ使う。
 
 1. プレフィックスのあとに`c`で、新しいウィンドウを作る。プレフィックスのあとに`,`で、ウィンドウにリポジトリか話題の名前を付ける。
-2. `cd ~/<repo>`のあとに`claude`を起動する。
+2. `cd ~/<repo>`のあとに`claude --remote-control`を起動する。
 3. 終わったら、`/exit`でClaude Codeを閉じ、`exit`でウィンドウを閉じる。
 
-開いたままのチャットは、Hostのメモリを使う。使い終わったチャットは閉じる。
+開いたままのチャットはHostのメモリを使う。使い終わったチャットは閉じる。
 
 ### ノートPCの`tmux`の中から入る
 
@@ -160,7 +160,9 @@ SSHのエスケープ（Enterのあとの`~.`）で接続を切らない。`tmux
 3. 画面共有を切る。ログアウトはしない。
 4. ノートPCから`ssh host-maintainer`のあとに`tmux attach -t maintainer`で入り、チャットを始める。
 
-cuminを動かすユーザアカウントも、再起動のあとは画面からのログインが要る（[セットアップの手順](setup-guide.md)）。同じときに済ませる。
+cuminも再起動のあとは、LaunchAgentを入れたユーザアカウントが画面からログインするまで動かない（[セットアップの手順](setup-guide.md)）。同じときに済ませる。
+
+SSHだけでチャットを立て直す方法は、確かめていない。
 
 ## つまずいたとき
 
@@ -179,6 +181,6 @@ cuminを動かすユーザアカウントも、再起動のあとは画面から
 |---|---|
 | Claude Code「Remote Control」（https://code.claude.com/docs/en/remote-control） | `claude --remote-control`と`/remote-control`。claude.aiのサブスクリプションが要り、APIキーでは使えない。プロセスが止まるかMacがスリープすると、チャットはオフラインになる |
 | Claude Code「Set up Claude Code」（https://code.claude.com/docs/en/setup） | 公式のインストーラは`~/.local/bin/claude`と`~/.local/share/claude/`に入れる。Homebrewで入れたものは自動で更新されない |
-| Ghostty「Terminfo」（https://ghostty.org/docs/help/terminfo） | `infocmp -x xterm-ghostty \| ssh <host> -- tic -x -`。古い`tic`の警告は無視してよい |
+| Ghostty「Terminfo」（https://ghostty.org/docs/help/terminfo） | `infocmp -x xterm-ghostty \| ssh <host> -- tic -x -`で定義をコピーする。古い`tic`の警告は無視してよい |
 
 `tmux`の画面とKeychainの振る舞い、画面共有とリモートログインの許可は、Hostで確かめたことである。公式の文書では確かめていない。
