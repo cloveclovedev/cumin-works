@@ -250,7 +250,7 @@ disciplines = ["software-engineering"]
 
 #### `CWK-HOST-014` cuminの入れ替え
 
-Operatorは、リリースのバイナリ（[リリース](../release/index.md)の`CWK-RELEASE-005`）をchecksumで確かめてから、cuminを入れ替える。入れる場所は、Hostのほかのユーザアカウントも実行できる場所にする（[plugin](../plugin/index.md)の`CWK-PLUGIN-002`）。
+Operatorは、リリースのバイナリ（[リリース](../release/index.md)の`CWK-RELEASE-005`）をchecksumで確かめてから、cuminを入れ替える。
 
 - 検証: `demo` Hostで入れ替えて確認
 
