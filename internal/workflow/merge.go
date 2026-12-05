@@ -8,7 +8,7 @@ package workflow
 // handles the review of a Maintainer on a pull request that waits for the
 // merge decision: "start the merge" (an approval, cumin-core merges) and
 // "send back for changes" (a request for changes, the Implementer fixes).
-// docs/ja/designs/poll.md, the topic on the merge step.
+// docs/ja/designs-old/poll.md, the topic on the merge step.
 
 import (
 	"context"

@@ -6,7 +6,7 @@ package agent
 // directory of its own role with --add-dir, so that a role is offered only
 // the skills of its own work. The agent loads a skill right before the
 // action that needs it, instead of carrying every template in its system
-// prompt. docs/ja/designs/agent-run.md, the topic on the start of Claude
+// prompt. docs/ja/designs-old/agent-run.md, the topic on the start of Claude
 // Code, records the decision.
 
 import (

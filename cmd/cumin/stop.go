@@ -4,7 +4,7 @@ package main
 // running cumin to start no new work, to let the agent runs that are going
 // on end, and then to exit. The command writes the stop request file and
 // returns; cumin run reads the file at its next poll and removes it when it
-// exits (docs/ja/designs/cumin-core.md, the topic on the stop). Nothing
+// exits (docs/ja/designs-old/cumin-core.md, the topic on the stop). Nothing
 // leaves the Host.
 
 import (

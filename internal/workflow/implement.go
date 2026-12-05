@@ -6,7 +6,7 @@ package workflow
 // checks", the copy of the labels to the pull request), the Implementer
 // run, the facts that the end of a run needs, and the end itself ("wait for
 // the checks", "stop the implementation", "request the implementation
-// again"). docs/ja/designs/poll.md, the topics on the request to the
+// again"). docs/ja/designs-old/poll.md, the topics on the request to the
 // Implementer and on the end of a run.
 
 import (

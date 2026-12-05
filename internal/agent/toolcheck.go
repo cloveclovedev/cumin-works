@@ -3,7 +3,7 @@ package agent
 // This file runs one tool check of a repository: a command that proves
 // that a tool of the agents works on the Host (requirements/cumin-core.md,
 // the topic on the tool checks). The caller decides what a failed check
-// stops. docs/ja/designs/agent-run.md (the topic on the tool checks)
+// stops. docs/ja/designs-old/agent-run.md (the topic on the tool checks)
 // records the decisions.
 
 import (

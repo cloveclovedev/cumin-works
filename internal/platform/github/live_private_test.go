@@ -382,7 +382,7 @@ func (l *live) recordGitFact(t *testing.T) {
 	}
 	// The token of a clone and a fetch of cumin: of the App of a role,
 	// limited to the one repository and to the read of its contents
-	// (docs/ja/designs/agent-run.md, the topic on the work directory).
+	// (docs/ja/designs-old/agent-run.md, the topic on the work directory).
 	for _, app := range []string{"planner", "implementer", "reviewer"} {
 		parts = append(parts, "Token of the "+app+" App limited to `contents: read`: "+l.gitReads(t, l.readToken(t, app)))
 	}

@@ -27,8 +27,9 @@ import (
 
 // quotaNotices keeps cumin from sending the same notification of "stop agent
 // starts" twice. It lives in memory: a restart may send one more, and the
-// state file holds nothing for it (designs/usage-limits/notifications.md, on
-// duplicate notifications).
+// state file holds nothing for it
+// (docs/ja/designs/usage-limits/notifications.md, on duplicate
+// notifications).
 type quotaNotices struct {
 	// told holds the windows that cumin notified about since agent starts last
 	// resumed.
@@ -554,7 +555,7 @@ func (s *Service) quotaSettings() config.QuotaSettings {
 }
 
 // decideQuota applies the limits of the Host settings to one usage. The
-// numbers go to the debug log only (designs/usage-limits/index.md).
+// numbers go to the debug log only (docs/ja/designs/usage-limits/index.md).
 func (s *Service) decideQuota(log *slog.Logger, usage quota.Usage) quota.Decision {
 	decision := quota.Decide(usage, s.quotaSettings(), s.allowance(log), s.now())
 	s.forgetResumedWindows(decision)

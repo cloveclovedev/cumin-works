@@ -6,7 +6,7 @@ package workflow
 // reads it for its report; `cumin run` never reads it, and cumin decides
 // nothing from it. The content comes from facts that the poll
 // already has: no query and no minimal run is added for it.
-// docs/ja/designs/status-menu-bar.md, the topic on the monitor file.
+// docs/ja/designs-old/status-menu-bar.md, the topic on the monitor file.
 
 import (
 	"cmp"

@@ -3,8 +3,8 @@ package state
 // This file is the stop request file of the Host: `cumin stop
 // --after-current-runs` writes it, and `cumin run` reads it at every poll.
 // `cumin run` removes it when it starts and when that stop ends, so a
-// request never reaches the next start (designs/cumin-core.md, the topic on
-// the stop).
+// request never reaches the next start (docs/ja/designs-old/cumin-core.md,
+// the topic on the stop).
 
 import (
 	"encoding/json"

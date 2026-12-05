@@ -3,7 +3,7 @@ package workflow
 // This file is the stop after the current runs: the Operator asked cumin to
 // finish the agent runs that are going on, to start no new work, and then to
 // exit (`cumin stop --after-current-runs`). The request is a file in the
-// state directory of the Host. docs/ja/designs/cumin-core.md, the topic on
+// state directory of the Host. docs/ja/designs-old/cumin-core.md, the topic on
 // the stop.
 
 import (

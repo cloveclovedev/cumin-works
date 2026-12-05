@@ -19,7 +19,7 @@ import (
 
 // This file proves "stop agent starts" of issue-states.md and the stop
 // after the current runs for every kind of request to an agent: the table
-// of requests of designs/usage-limits/start-check.md, one row for each
+// of requests of docs/ja/designs/usage-limits/start-check.md, one row for each
 // call of permitStart. While cumin stops after the current runs, and at a
 // quota limit, no agent starts, no label changes, and nothing is counted.
 
@@ -57,7 +57,7 @@ func session(t *testing.T, _ *scene, service *workflow.Service) {
 }
 
 // everyRequestRows are the requests of the table of requests of
-// designs/usage-limits/start-check.md.
+// docs/ja/designs/usage-limits/start-check.md.
 var everyRequestRows = []everyRequest{
 	{
 		request: "split", logged: "split", needsReadyOfMaintainer: true,

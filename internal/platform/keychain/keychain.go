@@ -1,7 +1,7 @@
 // Package keychain stores secrets in the macOS Keychain as generic passwords.
 // It calls the security command of macOS, so it needs no cgo and no dependency.
 //
-// docs/ja/designs/cumin-core.md lists the items that cumin keeps.
+// docs/ja/designs-old/cumin-core.md lists the items that cumin keeps.
 package keychain
 
 import (

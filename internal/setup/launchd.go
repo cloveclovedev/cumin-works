@@ -7,7 +7,7 @@ package setup
 // command takes every value from the process that runs it.
 //
 // The keys come from `man launchd.plist`, and the reason for each is in
-// docs/ja/designs/cumin-core.md, the topic on launchd.
+// docs/ja/designs-old/cumin-core.md, the topic on launchd.
 
 import (
 	"bytes"

@@ -5,7 +5,7 @@ package workflow
 // cumin/status/planning (the check of the split). It also holds what the
 // split and the acceptance check share: the Planner request, the Planner
 // run, and the read of the requirement issue at the end of a run.
-// acceptance.go holds the acceptance check. docs/ja/designs/poll.md, the
+// acceptance.go holds the acceptance check. docs/ja/designs-old/poll.md, the
 // topics on the request to the Planner and on the end of a run.
 
 import (

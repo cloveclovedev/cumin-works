@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// The merge step of "start the merge" (docs/ja/designs/poll.md, the topic
+// The merge step of "start the merge" (docs/ja/designs-old/poll.md, the topic
 // on the merge step): merge the pull request at the approved head commit,
 // tell a conflict apart from the other failures, and close the
 // implementation issue once when GitHub did not.

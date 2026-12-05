@@ -269,7 +269,8 @@ func (l *live) recordFailedCheckFact(t *testing.T, token, sha string) {
 // recordSnapshotFact runs the poll query and the read of the required
 // checks of cumin against the sandbox, and records the cost of the query.
 // The cost decides whether one poll a minute fits in the hourly points of
-// an installation (designs/cumin-core.md, the topic on the GitHub client).
+// an installation (docs/ja/designs-old/cumin-core.md, the topic on the
+// GitHub client).
 func (l *live) recordSnapshotFact(t *testing.T, token string, issueNumber, pullNumber int) {
 	t.Helper()
 	client := github.NewAppClient(github.DefaultBaseURL, nil)

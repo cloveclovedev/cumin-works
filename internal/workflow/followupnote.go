@@ -4,7 +4,7 @@ package workflow
 // requirement issue is closed and a pull request linked to close it is
 // merged, cumin copies the work left into one follow-up note on the
 // requirement issue. It reads apart from the snapshot, and only for closed
-// sub-issues without a note. docs/ja/designs/poll.md, the topic on the
+// sub-issues without a note. docs/ja/designs-old/poll.md, the topic on the
 // follow-up notes.
 
 import (

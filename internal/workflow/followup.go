@@ -4,7 +4,7 @@ package workflow
 // left after a merge into a follow-up note): which closed sub-issues still
 // need a read, what the note copies from the pull request, and the text of
 // the note. The text follows templates/follow-up-note.md; a test keeps the
-// two equal. docs/ja/designs/poll.md, the topic on the follow-up notes, and
+// two equal. docs/ja/designs-old/poll.md, the topic on the follow-up notes, and
 // docs/ja/designs/review-follow-up/index.md, the items and their IDs.
 
 import (

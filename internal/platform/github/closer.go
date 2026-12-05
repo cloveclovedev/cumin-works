@@ -21,7 +21,7 @@ const linkedLimit = 10
 // The query of the pull requests that are linked to close one issue, open,
 // closed, and merged ("write the follow-up note"). Who closed the issue
 // does not matter: since 2026-09-30 GitHub may not close an issue at the
-// merge, and cumin or a Maintainer closes it then (docs/ja/designs/poll.md,
+// merge, and cumin or a Maintainer closes it then (docs/ja/designs-old/poll.md,
 // the topic on the follow-up notes).
 //
 // Official, GraphQL schema: Issue.closedByPullRequestsReferences with
