@@ -49,6 +49,7 @@ GitHubのIssueとラベルを状態として、Agentに計画、実装、レビ�
 - [メニューバーのアプリを作って起動する](operations/status-menu-bar.md)
 - [作業場所の片付け](operations/work-directory.md)
 - [Maintainerのセッションにskillを入れる](operations/maintainer-skills.md)
+- [Maintainerのユーザアカウントを用意する](operations/maintainer-account.md)
 
 ## 開発
 
