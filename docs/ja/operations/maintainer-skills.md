@@ -1,6 +1,6 @@
 # Maintainerのセッションにskillを入れる
 
-cuminと並んで働くMaintainerやOperatorのClaude Codeのセッションに、cuminとの働き方を教えるplugin `cumin-maintainer` の、インストール、更新、使い方、権限のルールの手順。cuminがAgentに渡すskill ([Agentの実行の設計](../designs/agent-run.md)) とは別のものである。cuminは、このpluginを読まない。
+cuminと並んで働くMaintainerやOperatorのClaude Codeのセッションに、cuminとの働き方を教えるplugin `cumin-maintainer` の、インストール、更新、使い方、権限のルールの手順。cuminがAgentに渡すskill ([Agentの実行の設計](../designs-old/agent-run.md)) とは別のものである。cuminは、このpluginを読まない。
 
 ## pluginとは何か
 
@@ -16,7 +16,7 @@ cuminと並んで働くMaintainerやOperatorのClaude Codeのセッションに�
 | plugin | cumin-worksのリポジトリの `plugins/cumin-maintainer/` | skillと、全てのskillが繰り返すセッションの決まり (`rules.md`) と、判断の4つのskillが繰り返す判断のための報告の形 (`report.md`) を持つ。skillは、自分のスクリプトを、自分のディレクトリに持てる |
 | テンプレートの写し | `skills/decision-request/templates/` (`decision-request.md`、`stop-note.md`)、`skills/acceptance-leftovers/templates/` (`implementation-issue.md`、`requirement-issue.md`) | cumin-worksのリポジトリの `templates/` の同じ名前のファイルの写しである。skillは、`cat ${CLAUDE_SKILL_DIR}/templates/<name>.md` で読む。入れたpluginは、cuminのチェックアウトを持たないからである。テスト (`plugin_test.go`) が、skillの `templates/` の全てのファイルを元のファイルとバイトで比べ、skillが名前を挙げたテンプレートの写しがあることを確かめる |
 | 一般の道具 | `cumin status` | Operatorが、cuminを動かすアカウントの端末で使う。Hostの設定とGitHubとモニターファイルを読み、最後の定期確認と失敗した道具の確認とcuminが持っている実行中のAgentも示す。Maintainerは別のアカウントで働くので、skillは `cumin status` を動かさない |
-| モニターファイル | `~/.local/state/cumin/monitor.json` | `cumin run` が書く。cuminを動かすアカウントのファイルなので、どのskillも読まない。cuminのコードでは、`cumin status` だけが、表示のためにこのファイルを読む ([モニターファイルとメニューバーのアプリの設計](../designs/status-menu-bar.md)) |
+| モニターファイル | `~/.local/state/cumin/monitor.json` | `cumin run` が書く。cuminを動かすアカウントのファイルなので、どのskillも読まない。cuminのコードでは、`cumin status` だけが、表示のためにこのファイルを読む ([モニターファイルとメニューバーのアプリの設計](../designs-old/status-menu-bar.md)) |
 
 - cumin-worksのリポジトリが、そのままpluginのmarketplaceである。`.claude-plugin/marketplace.json` が、marketplaceの名前 `cumin-works` と、pluginの場所を相対パスで持つ。
 - pluginは、cuminを動かすアカウントのコマンドとファイル (`cumin status`、`~/.config/cumin/`、`~/.local/state/cumin/`、cuminのチェックアウト) を名前で挙げない。テスト (`plugin_test.go`) が、テストのファイルのほかの、pluginの全てのファイルを確かめる。
@@ -54,7 +54,7 @@ cuminと並んで働くMaintainerやOperatorのClaude Codeのセッションに�
 | skill | 呼び方 | すること |
 |---|---|---|
 | `acceptance-leftovers` | `/cumin-maintainer:acceptance-leftovers` | 受け入れを待つ要求Issueを、判断のための報告の形で報告する。確認のコメントに残った作業 (`Fail` の行、満たさない制約、提案された直し、要求のあとに残る作業) がないときも、同じ形で報告する。残った作業は、1つずつ、sub-issue、backlog、調査・実測で確定した制約の一覧、新しい要求Issueのどれかに振り分ける |
-| `plan-review` | `/cumin-maintainer:plan-review` | レビューを待つ計画を、Maintainerが `cumin/status/ready` を付ける前に確かめる。要求Issueの決まり、Plannerの前提、Owner task、riskのラベル、順番 (blocked by)、要件の文書の行の6つを、sub-issueと比べる。riskのラベルは、既定のブランチの `.cumin/risk-criteria.md` があればそれと、なければpluginが持つcuminの組み込みのリスクの基準の写しと比べる。GitHubが「Not Found」以外の失敗を返したときと、ファイルが空白だけかテキストでないときは、riskのラベルを確かめず、そう言う。Agentの実行の制限時間は確かめない。報告の「What was checked」は、計画の進め方を1、2文で書き、所見のあるsub-issueとOwner taskだけを1つずつ挙げ、残りは番号とPlan for approvalのコメントへのリンクの1行にする。入りきらないときは、同じ種類の所見を1つにまとめる。「Concerns」は、挙げたsub-issueごとに、Maintainerが決めることを1行で書き、どのsub-issueも満たさない決まりも挙げる。報告の全体は30行までである。順番は、足りないblocked by、輪、要らないblocked byの3つを確かめる。sub-issueの文章は、要るときだけ、聞いてから直し、何を変えたかを言う。計画そのものを変えたほうがよいときは、Plannerがする変更 (Issueやblocked byを足す) を、変更ごとに理由を付けた英語のコメントとして下書きし、先に見せる。Issueを消す、分ける、blocked byを消す変更は、Maintainerが手で行うものとして推奨に書く。結果は、判断のための報告の形で示す |
+| `plan-review` | `/cumin-maintainer:plan-review` | レビューを待つ計画を、Maintainerが `cumin/status/ready` を付ける前に確かめる。要求Issueの決まり、Plannerの前提、Owner task、riskのラベル、順番 (blocked by)、要件の文書の行の6つを、sub-issueと比べる。riskのラベルは、既定のブランチの `.cumin/risk-criteria.md` があればそれと、なければpluginが持つcuminの組み込みのリスクの基準の写しと比べる。GitHubが「Not Found」以外の失敗を返したときと、ファイルが空白だけかテキストでないときは、riskのラベルを確かめず、そう言う。報告の「What was checked」は、計画の進め方を1、2文で書き、所見のあるsub-issueとOwner taskだけを1つずつ挙げ、残りは番号とPlan for approvalのコメントへのリンクの1行にする。入りきらないときは、同じ種類の所見を1つにまとめる。「Concerns」は、挙げたsub-issueごとに、Maintainerが決めることを1行で書き、どのsub-issueも満たさない決まりも挙げる。報告の全体は30行までである。順番は、足りないblocked by、輪、要らないblocked byの3つを確かめる。sub-issueの文章は、要るときだけ、聞いてから直し、何を変えたかを言う。計画そのものを変えたほうがよいときは、Plannerがする変更 (Issueやblocked byを足す) を、変更ごとに理由を付けた英語のコメントとして下書きし、先に見せる。Issueを消す、分ける、blocked byを消す変更は、Maintainerが手で行うものとして推奨に書く。結果は、判断のための報告の形で示す |
 | `decision-request` | `/cumin-maintainer:decision-request` | `cumin/status/awaiting-decision` のIssueの判断依頼か、cuminが止めた理由のコメントを1つ読み、2種類に分ける。要件も方針も範囲も変えない、運用か技術の質問には、`templates/decision-request.md` が求める形 (止まったIssueへのコメント、そのあと `cumin/status/ready`) で答える。答えるのは、セッションが許された範囲の中か、Maintainerの言葉があるときだけである。それ以外の質問と、どちらか分からない質問は、GitHubに何も書かない。どちらの種類も、判断のための報告の形でMaintainerに報告する |
 | `session-start` | `/cumin-maintainer:session-start` | セッションの始めに、スクリプト `list-waiting.sh` で、自分が担当者である決定を待つIssueをGitHubから読み、要求Issue、sub-issue、Pull Requestの木で示す。それぞれに短い意味と状態を付け、待つIssueには待っている時間も付ける。そのあと、聞かずにしてよいことを1回だけ聞く。頼まれたときも、同じ木を示す。そのときは、質問をしない。cuminの健康、実行中のAgent、Hostのリポジトリは示さない |
 | `merge-decision` | `/cumin-maintainer:merge-decision` | mergeの判断を待つPull Requestを1つ確かめて、判断のための報告の形で報告する。スクリプト `check-pull-request.sh` が、先頭のコミットへの承認、必須のcheck、保護されたパスの変更を、GitHubから1回読んで確かめる。差分はテスト以外を全部読む。承認は、Pull Requestの番号を入れた決まった質問のあとか、セッションが許された範囲の中だけで、1つずつ行う |
@@ -212,7 +212,7 @@ skillは、セッションの中で `/cumin-maintainer:<skill>` と打って呼�
 | 順序 | すること | skill |
 |---|---|---|
 | 1 | 対象のリポジトリで `claude` を起動し、待つ決定の木を読む。聞かずにしてよいことを答える | `session-start` |
-| 2 | 待つIssueが現れるのを待たせる。人は、メニューバーのアプリでも分かる | `watch` |
+| 2 | 待つIssueが現れるのを待たせる。cuminを動かすアカウントのOperatorは、メニューバーのアプリでも分かる | `watch` |
 | 3 | 現れた項目を、種類 (`kind`) ごとのskillで片づける (下の表) | 下の表 |
 
 `watch` が報告する種類は、`list-waiting.sh` が状態のラベルから決める種類である (「`session-start` のスクリプト」)。新しく待つIssueごとに、下の表のskillが、判断のための報告の形で報告する。
@@ -231,7 +231,7 @@ Claude Codeは、shellのコマンドとファイルの書き込みの前に、�
 - ルールを入れる場所は、pluginのscopeと同じに選ぶ。既定は、自分の、このリポジトリだけに効く `.claude/settings.local.json` である。セッションの中の `/permissions` でも足せる。このリポジトリは、設定のファイルを配らない (`.claude/` は保護されたパスである)。
 - 「記録・変更」の列が `GitHub` のルールは、GitHubに記録が残るコマンドである。`Host` のルールは、Hostかチェックアウトを変える。この2つは、入れなくてよい。入れなければ、Claude Codeが毎回聞く。このガイドは、入れないことを勧める。
 - 印のあるルールを入れても、skillは「聞いてから行う」の決まりに従う。ただし、決まりは文章であり、Claude Codeが強制するのは権限のルールだけである。
-- テスト (`plugins/cumin-maintainer/plugin_test.go`) が、全てのskillの `## Commands` のコマンドに一覧のルールがあることと、skillが先に聞くコマンドのルールに印があることを確かめる。
+- テスト (`plugins/cumin-maintainer/plugin_test.go`) が、全てのskillの `## Commands` のコマンドに一覧のルールがあることと、skillが先に聞くコマンドのルールに印があることを確かめる。同じテストが、このガイドとpluginの設計 (`docs/ja/designs/maintainer-plugin/index.md`) の相対リンクが全てリポジトリのファイルを指すことと、このガイドの `/cumin-maintainer:<skill>` が全てpluginのskillであることも確かめる。
 
 | ルール | 記録・変更 | 使うskill |
 |---|---|---|
