@@ -184,6 +184,7 @@ reads=0
 good_reads=0
 failed_reads=0
 last_failed=
+because=
 while :; do
 	reads=$((reads + 1))
 	read_github
@@ -203,8 +204,13 @@ while :; do
 			fi
 			seen=$state/cumin-maintainer/watch-seen/${repo%%/*}/${repo#*/}
 			# A directory that cannot be created is a seen file that
-			# cannot be written: the write below fails.
-			mkdir -p "${seen%/*}" 2>/dev/null && check_seen
+			# cannot be written: the write below fails, and its message
+			# names the directory.
+			if mkdir -p "${seen%/*}" 2>/dev/null; then
+				check_seen
+			else
+				because=" because the directory '${seen%/*}' cannot be created"
+			fi
 		fi
 		awk 'NR > 1' "$work/read" >"$work/entries"
 		awk -F "$TAB" '{ print $1 FS $2 FS $3 }' "$work/entries" >"$work/keys"
@@ -217,8 +223,8 @@ while :; do
 			# The new file replaces the old one in one step, so a stop of
 			# the script leaves one of the two.
 			cp "$work/keys" "$seen.tmp.$$" 2>/dev/null && mv "$seen.tmp.$$" "$seen" 2>/dev/null || {
-				rm -f "$seen.tmp.$$"
-				message="the seen file '$seen' cannot be written, so the next call reports the same entries again"
+				rm -f "$seen.tmp.$$" 2>/dev/null
+				message="the seen file '$seen' cannot be written$because, so the next call reports the same entries again"
 				[ -s "$work/new" ] || fail "$message"
 				printf 'error: %s\n' "$message" >&2
 				exit 3

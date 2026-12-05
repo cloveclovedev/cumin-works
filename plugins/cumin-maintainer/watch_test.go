@@ -352,13 +352,15 @@ func TestWaitForWaiting_PrintsTheNewEntriesWhenTheSeenFileCannotBeWritten(t *tes
 		// args returns the arguments and the environment variables of the
 		// script, with a seen file under the regular file blocker.
 		args func(w *watch, blocker string) ([]string, []string)
+		// reason is in the message, after "cannot be written".
+		reason string
 	}{
 		{"the seen file of --seen", func(w *watch, blocker string) ([]string, []string) {
 			return []string{"--seen", filepath.Join(blocker, "seen")}, nil
-		}},
+		}, ""},
 		{"the default seen file", func(w *watch, blocker string) ([]string, []string) {
 			return nil, []string{"XDG_STATE_HOME=" + blocker}
-		}},
+		}, " because the directory '"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -372,10 +374,19 @@ func TestWaitForWaiting_PrintsTheNewEntriesWhenTheSeenFileCannotBeWritten(t *tes
 			w.env = env
 			args = append(args, "--timeout", "10")
 
+			want := "cannot be written" + tt.reason
 			entries, messages, code := w.run(args...)
-			if code != 3 || entries != entry20+entry21+entry30+entry40 || !strings.Contains(messages, "cannot be written") {
-				t.Fatalf("exit code = %d, entries = %q, messages = %q, want 3, the four waiting issues, and \"cannot be written\"", code, entries, messages)
+			if code != 3 || entries != entry20+entry21+entry30+entry40 || !strings.Contains(messages, want) {
+				t.Fatalf("exit code = %d, entries = %q, messages = %q, want 3, the four waiting issues, and %q", code, entries, messages, want)
 			}
+
+			// With no waiting issue, no entry is new: the failed write ends
+			// with 2.
+			w.answer("issues", "page\n")
+			if entries, messages, code := w.run(args...); code != 2 || entries != "" || !strings.Contains(messages, want) {
+				t.Errorf("no waiting issue: exit code = %d, entries = %q, messages = %q, want 2, no entry, and %q", code, entries, messages, want)
+			}
+			w.answer("issues", waitingIssues()["issues"])
 
 			// The same path, now a directory that the script can write to.
 			if err := os.Remove(blocker); err != nil {
