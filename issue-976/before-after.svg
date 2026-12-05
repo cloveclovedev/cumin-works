@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="330" viewBox="0 0 900 330" font-family="sans-serif" font-size="13">
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
+    <marker id="r" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d00"/></marker>
+  </defs>
+  <rect width="900" height="330" fill="#fff"/>
+  <text x="20" y="28" font-size="16" font-weight="bold">Before</text>
+  <text x="470" y="28" font-size="16" font-weight="bold">After</text>
+  <line x1="450" y1="10" x2="450" y2="320" stroke="#999" stroke-dasharray="4,4"/>
+
+  <!-- Before -->
+  <rect x="20" y="50" width="150" height="40" rx="4" fill="#f1f1f1" stroke="#333"/>
+  <text x="95" y="75" text-anchor="middle">skill plan-review</text>
+  <rect x="230" y="45" width="200" height="40" rx="4" fill="#f1f1f1" stroke="#333"/>
+  <text x="330" y="62" text-anchor="middle">1. GitHub: default branch</text>
+  <text x="330" y="78" text-anchor="middle">.cumin/risk-criteria.md</text>
+  <rect x="230" y="105" width="200" height="40" rx="4" fill="#f1f1f1" stroke="#333"/>
+  <text x="330" y="122" text-anchor="middle">2. Host: risk-criteria.md</text>
+  <text x="330" y="138" text-anchor="middle">next to the settings file</text>
+  <rect x="230" y="165" width="200" height="40" rx="4" fill="#f1f1f1" stroke="#333"/>
+  <text x="330" y="182" text-anchor="middle">3. checkout of cumin:</text>
+  <text x="330" y="198" text-anchor="middle">built-in criteria</text>
+  <rect x="230" y="245" width="200" height="40" rx="4" fill="#f1f1f1" stroke="#333"/>
+  <text x="330" y="262" text-anchor="middle">Host settings file:</text>
+  <text x="330" y="278" text-anchor="middle">time_limit of the roles</text>
+  <line x1="170" y1="65" x2="228" y2="65" stroke="#333" marker-end="url(#a)"/>
+  <line x1="150" y1="90" x2="228" y2="125" stroke="#333" marker-end="url(#a)"/>
+  <line x1="130" y1="90" x2="228" y2="185" stroke="#333" marker-end="url(#a)"/>
+  <line x1="95" y1="90" x2="228" y2="265" stroke="#333" marker-end="url(#a)"/>
+  <text x="40" y="200">risk labels:</text>
+  <text x="40" y="216">first file that exists</text>
+  <text x="40" y="315">step 7: time limit check</text>
+
+  <!-- After -->
+  <rect x="470" y="50" width="150" height="40" rx="4" fill="#f1f1f1" stroke="#333"/>
+  <text x="545" y="75" text-anchor="middle">skill plan-review</text>
+  <rect x="680" y="45" width="200" height="40" rx="4" fill="#f1f1f1" stroke="#333"/>
+  <text x="780" y="62" text-anchor="middle">1. GitHub: default branch</text>
+  <text x="780" y="78" text-anchor="middle">.cumin/risk-criteria.md</text>
+  <rect x="680" y="125" width="200" height="40" rx="4" fill="#ffe0e0" stroke="#d00" stroke-width="2"/>
+  <text x="780" y="142" text-anchor="middle">2. plugin: skills/plan-review/</text>
+  <text x="780" y="158" text-anchor="middle">risk-criteria.md (copy)</text>
+  <rect x="680" y="215" width="200" height="40" rx="4" fill="#f1f1f1" stroke="#333"/>
+  <text x="780" y="232" text-anchor="middle">disciplines/software-</text>
+  <text x="780" y="248" text-anchor="middle">engineering/risk-criteria.md</text>
+  <line x1="620" y1="65" x2="678" y2="65" stroke="#333" marker-end="url(#a)"/>
+  <line x1="600" y1="90" x2="678" y2="140" stroke="#d00" stroke-width="2" marker-end="url(#r)"/>
+  <text x="560" y="130" fill="#d00">only after</text>
+  <text x="560" y="146" fill="#d00">Not Found (404)</text>
+  <line x1="780" y1="215" x2="780" y2="167" stroke="#d00" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#r)"/>
+  <text x="772" y="195" fill="#d00" text-anchor="end">a test compares bytes</text>
+  <text x="480" y="275">other failure or white space:</text>
+  <text x="480" y="291">no risk label is checked</text>
+  <text x="480" y="315">no time limit check; no Host file</text>
+</svg>
