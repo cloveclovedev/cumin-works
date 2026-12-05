@@ -1040,7 +1040,7 @@ CUMIN_LIVE=1 CUMIN_LIVE_REPO=<owner>/<repo> go test -count=1 -timeout 4h -run Te
 - 準備で使った場面 (Plan-1、Merge-1、Accept-1、Fail-1) の後片付けを、それぞれの節のとおりに行う。
 - W1 から W5 の担当者を外す。
 - 止めた launchd の cumin を戻す。
-- 待ち受けの報告したIssueのファイル (`${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen/<owner>/<repository>`) を消す。次の実行の手順8で、そのときの待つIssueから埋め直すためである。
+- 待ち受けの報告したIssueのファイル (`${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen/<owner>/<repository>`) を消す。次の実行の手順8で、そのときの待つIssueから埋め直すためである。前の版のファイル `watch-seen-<owner>-<repository>` は使わないので、残っていれば消してよい。
 - plugin を残さないなら、`claude plugin uninstall cumin-maintainer@cumin-works --scope local` で外す。
 
 ### 記録

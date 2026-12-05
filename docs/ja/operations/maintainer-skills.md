@@ -131,7 +131,7 @@ skill `session-start` は、次の4つを聞かずにしてよいかを、1回�
 
 | 引数 | 初期値 | 意味 |
 |---|---|---|
-| `--seen <path>` | `${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen/<owner>/<repository>` | 報告したIssueを持つファイル。初期値のファイルは、リポジトリごとにあり、スクリプトが作る。前の `watch-seen-<owner>-<repository>` は読まない |
+| `--seen <path>` | `${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen/<owner>/<repository>` | 報告したIssueを持つファイル。初期値のファイルは、リポジトリごとにあり、スクリプトが作る。前の `watch-seen-<owner>-<repository>` は読まない。前のファイルは使わないので、消してよい |
 | `--timeout <seconds>` | 1500 | 時間の上限 |
 | `--interval <seconds>` | 60 | GitHubを読む間隔 |
 
