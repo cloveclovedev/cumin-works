@@ -30,6 +30,8 @@ var commands = []command{
 	{"run", "Run as a resident program. launchd starts this command.", runRun},
 	{"status", "Show running agents, issues that wait for a Maintainer, and the quota usage.", runStatus},
 	{"quota allow", "Allow cumin to use all of the current 5h quota window.", runQuotaAllow},
+	{"quota reset add", "Register a limit reset of the plan with its expiry: \"quota reset add --expires <time>\".", runQuotaResetAdd},
+	{"quota reset remove", "Remove the registration of the limit reset after you use it.", runQuotaResetRemove},
 	{"stop", "Ask the running cumin to finish its agent runs, start no new work, and exit: \"stop --after-current-runs\".", runStop},
 	{"setup", "Set up cumin on the Host: \"setup github-apps\" registers the GitHub App of each role, \"setup launchd\" makes launchd run cumin.", runSetup},
 }
@@ -100,7 +102,12 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "  cumin --version")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Commands:")
+	// The summaries start in one column, after the longest name.
+	width := 0
 	for _, c := range commands {
-		fmt.Fprintf(w, "  %-12s %s\n", c.name, c.summary)
+		width = max(width, len(c.name))
+	}
+	for _, c := range commands {
+		fmt.Fprintf(w, "  %-*s %s\n", width, c.name, c.summary)
 	}
 }

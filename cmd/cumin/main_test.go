@@ -20,7 +20,7 @@ func TestHelpListsSubcommands(t *testing.T) {
 			if code != 0 {
 				t.Errorf("exit code = %d, want 0", code)
 			}
-			for _, name := range []string{"run", "status", "quota allow", "stop", "setup"} {
+			for _, name := range []string{"run", "status", "quota allow", "quota reset add", "quota reset remove", "stop", "setup"} {
 				if !strings.Contains(stdout.String(), "\n  "+name+" ") {
 					t.Errorf("help does not list %q:\n%s", name, stdout.String())
 				}
@@ -29,6 +29,34 @@ func TestHelpListsSubcommands(t *testing.T) {
 				t.Errorf("stderr = %q, want empty", stderr.String())
 			}
 		})
+	}
+}
+
+// The summaries of the commands start in one column, also after the longest
+// name, "quota reset remove".
+func TestHelpListsTheSummariesInOneColumn(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	if code := runCLI([]string{"--help"}, &stdout, &stderr); code != exitOK {
+		t.Fatalf("exit code = %d", code)
+	}
+	_, list, _ := strings.Cut(stdout.String(), "Commands:\n")
+	column := -1
+	for _, line := range strings.Split(strings.TrimRight(list, "\n"), "\n") {
+		var start int
+		for _, c := range commands {
+			if strings.HasPrefix(line, "  "+c.name+" ") {
+				start = len(line) - len(strings.TrimLeft(line[len("  "+c.name):], " "))
+			}
+		}
+		if start == 0 {
+			t.Fatalf("line %q lists no command", line)
+		}
+		if column == -1 {
+			column = start
+		}
+		if start != column {
+			t.Errorf("the summary of %q starts at %d, want %d:\n%s", line, start, column, list)
+		}
 	}
 }
 
