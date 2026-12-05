@@ -930,6 +930,38 @@ func TestCheckPlugin_ChecksTheMarketplaceFile(t *testing.T) {
 // the permission rules of Claude Code.
 var guidePath = filepath.Join("docs", "ja", "operations", "maintainer-skills.md")
 
+// designPath is the design document of the plugin. checkGuide follows its
+// relative links as it follows the links of the guide.
+var designPath = filepath.Join("docs", "ja", "designs", "maintainer-plugin", "index.md")
+
+// markdownLink matches the target of a Markdown link or image: the text
+// between "](" and ")".
+var markdownLink = regexp.MustCompile(`\]\(([^()\s]+)\)`)
+
+// skillInvocation matches a name /cumin-maintainer:<skill> that names one
+// skill. The placeholder "<skill>" does not match.
+var skillInvocation = regexp.MustCompile("/" + pluginName + ":([a-z0-9-]+)")
+
+// checkLinks returns one problem for each relative link of the document rel
+// under root that points to no file. A link with a scheme, such as an
+// address on the web, and a link to a heading of the same document are not
+// relative links. The part after "#" names a heading, not a file.
+func checkLinks(root, rel, text string) []string {
+	var problems []string
+	for _, m := range markdownLink.FindAllStringSubmatch(text, -1) {
+		target := m[1]
+		if strings.Contains(target, "://") || strings.HasPrefix(target, "mailto:") || strings.HasPrefix(target, "#") {
+			continue
+		}
+		file, _, _ := strings.Cut(target, "#")
+		path := filepath.Join(root, filepath.Dir(rel), filepath.FromSlash(file))
+		if _, err := os.Stat(path); err != nil {
+			problems = append(problems, fmt.Sprintf("%s: the link `%s` points to no file", filepath.ToSlash(rel), target))
+		}
+	}
+	return problems
+}
+
 // The marks of a rule in the list of the guide: GitHub records the command,
 // or the command changes the Host. The Operator may leave such a rule out.
 var ruleMarks = map[string]bool{"GitHub": true, "Host": true}
@@ -1027,13 +1059,20 @@ func skillCommands(name, text string) []skillCommand {
 //   - a command that a skill asks first has a rule with a mark, and no rule
 //     without a mark: the Operator who leaves the marked rules out is asked;
 //   - no rule starts with "*": such a rule matches any program ("Configure
-//     permissions": in Bash(* --version), "the * stands in for the program").
+//     permissions": in Bash(* --version), "the * stands in for the program");
+//   - every relative link of the guide and of the design document of the
+//     plugin points to a file of root;
+//   - every name /cumin-maintainer:<skill> of the guide is a skill directory.
 func checkGuide(root string) ([]string, error) {
 	data, err := os.ReadFile(filepath.Join(root, guidePath))
 	if err != nil {
 		return nil, err
 	}
 	guide := strings.ReplaceAll(string(data), "\r\n", "\n")
+	design, err := os.ReadFile(filepath.Join(root, designPath))
+	if err != nil {
+		return nil, err
+	}
 	rules := guideRules(guide)
 	dir := filepath.Join(root, "plugins", pluginName, "skills")
 	skills, err := os.ReadDir(dir)
@@ -1041,6 +1080,13 @@ func checkGuide(root string) ([]string, error) {
 		return nil, err
 	}
 	var problems []string
+	problems = append(problems, checkLinks(root, guidePath, guide)...)
+	problems = append(problems, checkLinks(root, designPath, string(design))...)
+	for _, m := range skillInvocation.FindAllStringSubmatch(guide, -1) {
+		if info, err := os.Stat(filepath.Join(dir, m[1])); err != nil || !info.IsDir() {
+			problems = append(problems, fmt.Sprintf("the guide names `/%s:%s`, which is no skill of the plugin", pluginName, m[1]))
+		}
+	}
 	for _, r := range rules {
 		if strings.HasPrefix(r.pattern, "*") {
 			problems = append(problems, fmt.Sprintf("the rule `%s(%s)` of the guide starts with \"*\": it matches any program", r.tool, r.pattern))
@@ -1127,8 +1173,10 @@ func TestGuideRule_MatchesAsClaudeCodeDoes(t *testing.T) {
 }
 
 // TestCheckGuide_FindsEachProblem proves that the check fails when the guide
-// lacks a skill, lacks the rule of a command, or holds a rule without a mark
-// for a command that a skill asks first.
+// lacks a skill, lacks the rule of a command, holds a rule without a mark
+// for a command that a skill asks first, holds a relative link to no file,
+// or names a skill that the plugin lacks. A relative link of the design
+// document to no file also fails the check.
 func TestCheckGuide_FindsEachProblem(t *testing.T) {
 	skill := "## Commands\n\nRead, without asking:\n\n- `gh issue view <number> --comments`\n- `${CLAUDE_SKILL_DIR}/check.sh <number>`\n\n" +
 		"Recorded by GitHub, so ask first:\n\n- `gh pr merge <number>`, with `--merge` or `--squash`\n\n" +
@@ -1137,30 +1185,48 @@ func TestCheckGuide_FindsEachProblem(t *testing.T) {
 	read := "| `Bash(gh issue view *)` | - | `good` |\n| `Bash(<plugin directory>/skills/good/check.sh *)` | - | `good` |\n"
 	merge := "| `Bash(gh pr merge *)` | GitHub | `good` |\n"
 	write := "| `Edit(~/note.tmp)` | Host | `good` |\n"
+	// links holds a good link of each kind: a relative link with a heading,
+	// an image, an address on the web, and a heading of the same document.
+	links := "See [the design](../designs/maintainer-plugin/index.md#part), ![a diagram](a.svg), [the docs](https://example.com/x), and [below](#below).\n" +
+		"Call `/cumin-maintainer:good`, or any `/cumin-maintainer:<skill>`.\n\n"
+	goodDesign := "# A design\n\n[The guide](../../operations/maintainer-skills.md#install).\n"
 	tests := []struct {
-		name  string
-		guide string
-		want  []string
+		name   string
+		guide  string
+		design string
+		want   []string
 	}{
-		{"a good guide has no problem", row + read + merge + write, nil},
-		{"the guide lacks the row of a skill", read + merge + write, []string{"no row of a table for the skill `good`"}},
+		{"a good guide has no problem", row + read + merge + write, "", nil},
+		{"a link of the guide points to no file",
+			"Read [the old design](../designs/agent-run.md#x).\n\n" + row + read + merge + write, "",
+			[]string{"docs/ja/operations/maintainer-skills.md: the link `../designs/agent-run.md#x` points to no file"}},
+		{"an image of the guide points to no file",
+			"![a diagram](missing.svg)\n\n" + row + read + merge + write, "",
+			[]string{"docs/ja/operations/maintainer-skills.md: the link `missing.svg` points to no file"}},
+		{"a link of the design document points to no file",
+			row + read + merge + write, goodDesign + "[The app](../../operations/no-such-guide.md).\n",
+			[]string{"docs/ja/designs/maintainer-plugin/index.md: the link `../../operations/no-such-guide.md` points to no file"}},
+		{"the guide names a skill that the plugin lacks",
+			"Run `/cumin-maintainer:hand-over`.\n\n" + row + read + merge + write, "",
+			[]string{"the guide names `/cumin-maintainer:hand-over`, which is no skill of the plugin"}},
+		{"the guide lacks the row of a skill", read + merge + write, "", []string{"no row of a table for the skill `good`"}},
 		{"the guide lacks the rule of a command",
-			row + "| `Bash(gh issue view *)` | - | `good` |\n" + merge + write,
+			row + "| `Bash(gh issue view *)` | - | `good` |\n" + merge + write, "",
 			[]string{"the command `<plugin directory>/skills/good/check.sh <number>` has no rule Bash(...)"}},
 		{"a rule starts with a wildcard",
-			row + "| `Bash(gh issue view *)` | - | `good` |\n| `Bash(*/skills/good/check.sh *)` | - | `good` |\n" + merge + write,
+			row + "| `Bash(gh issue view *)` | - | `good` |\n| `Bash(*/skills/good/check.sh *)` | - | `good` |\n" + merge + write, "",
 			[]string{"the rule `Bash(*/skills/good/check.sh *)` of the guide starts with \"*\""}},
 		{"the guide lacks the rule of a written file",
-			row + read + merge,
+			row + read + merge, "",
 			[]string{"the command `~/note.tmp` has no rule Edit(...)"}},
 		{"a rule of another tool does not cover a command",
-			row + read + "| `Edit(gh pr merge *)` | GitHub | `good` |\n" + write,
+			row + read + "| `Edit(gh pr merge *)` | GitHub | `good` |\n" + write, "",
 			[]string{"the command `gh pr merge <number>` has no rule Bash(...)"}},
 		{"the rule of a command that is asked first has no mark",
-			row + read + "| `Bash(gh pr merge *)` | - | `good` |\n" + write,
+			row + read + "| `Bash(gh pr merge *)` | - | `good` |\n" + write, "",
 			[]string{"the skill asks before `gh pr merge <number>`, but the rule `Bash(gh pr merge *)` of the guide has no mark"}},
 		{"a wide rule without a mark covers a command that is asked first",
-			row + read + merge + "| `Bash(gh *)` | - | `good` |\n" + write,
+			row + read + merge + "| `Bash(gh *)` | - | `good` |\n" + write, "",
 			[]string{"the rule `Bash(gh *)` of the guide has no mark"}},
 	}
 	for _, tt := range tests {
@@ -1170,7 +1236,21 @@ func TestCheckGuide_FindsEachProblem(t *testing.T) {
 			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(path, []byte("# A guide\n\n| skill | Use |\n|---|---|\n"+tt.guide), 0o644); err != nil {
+			if err := os.WriteFile(path, []byte("# A guide\n\n"+links+"| skill | Use |\n|---|---|\n"+tt.guide), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(filepath.Dir(path), "a.svg"), []byte("<svg/>"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			design := tt.design
+			if design == "" {
+				design = goodDesign
+			}
+			path = filepath.Join(root, designPath)
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte(design), 0o644); err != nil {
 				t.Fatal(err)
 			}
 			problems, err := checkGuide(root)
