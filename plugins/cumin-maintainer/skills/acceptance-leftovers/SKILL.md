@@ -28,7 +28,7 @@ The Planner of cumin writes one comment `## Acceptance check` on a requirement i
 | A new need outside the goal of this requirement, to start now | A new requirement issue | Write the issue in the form of the requirement issue template of cumin: the goal, the reason, and rules that are true or false. The Maintainer adds the labels. |
 | Nothing: a duplicate, or an item that the Maintainer drops | No place | Say the reason in the report. |
 
-- The two templates are in the directory `templates/` of the checkout of cumin: `implementation-issue.md` and `requirement-issue.md`. Without that checkout, copy the headings of an existing issue of the same type.
+- The plugin holds a copy of the two templates in the directory of this skill: `templates/implementation-issue.md` and `templates/requirement-issue.md`. Read them with `cat ${CLAUDE_SKILL_DIR}/templates/implementation-issue.md` and `cat ${CLAUDE_SKILL_DIR}/templates/requirement-issue.md`.
 - The session writes no code for a leftover. A sub-issue is the way to the Implementer of cumin.
 - The backlog is requirement content in most repositories. The session drafts the text, and the Maintainer decides it.
 - A change of a document goes through a pull request, one topic for one pull request. An agent of cumin cannot change a protected path, so the session and the Maintainer make that pull request by hand.
@@ -113,7 +113,8 @@ Write the report in the language of the Maintainer. Keep these five headings, in
 
 Read, without asking:
 
-- `cumin status`
+- `cat ${CLAUDE_SKILL_DIR}/templates/implementation-issue.md`
+- `cat ${CLAUDE_SKILL_DIR}/templates/requirement-issue.md`
 - `gh issue view <number> --comments`
 - `gh issue list --search <text> --state all`
 - `gh pr view <number>`

@@ -27,7 +27,7 @@ An issue with the label `cumin/status/awaiting-decision` waits for an answer of 
 | A decision request of the Reviewer at the limit of the review rounds | The same template, with the type `Unresolved after <limit> review rounds`. The limit is a setting of cumin (`max_review_rounds`) | A comment on the pull request of the stopped issue |
 | A stop note of cumin | `templates/stop-note.md`: the heading `## Stopped for a Maintainer`, then the lines `Step:`, `Reason:`, and `To continue:` | A comment on the stopped issue |
 
-- The two templates are in the directory `templates/` of the checkout of cumin. Without that checkout, read the request itself: it holds the headings.
+- The plugin holds a copy of the two templates in the directory of this skill. Read them with `cat ${CLAUDE_SKILL_DIR}/templates/decision-request.md` and `cat ${CLAUDE_SKILL_DIR}/templates/stop-note.md`.
 - The line `Work stopped:` of a decision request names the stopped issue. The answer and the label go to that issue.
 - Some stops write no comment and only notify, for example a required check that failed or that gave no result. Then read the labels, the pull request, and its checks to find the reason, and say that no comment holds it.
 
@@ -169,7 +169,8 @@ Write the report in the language of the Maintainer. Keep these five headings, in
 
 Read, without asking:
 
-- `cumin status`
+- `cat ${CLAUDE_SKILL_DIR}/templates/decision-request.md`
+- `cat ${CLAUDE_SKILL_DIR}/templates/stop-note.md`
 - `gh issue list --label cumin/status/awaiting-decision`
 - `gh issue view <number> --comments`
 - `gh api --paginate repos/{owner}/{repo}/issues/<number>/events`

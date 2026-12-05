@@ -32,16 +32,47 @@ const descriptionLimit = 1536
 // Organization or of its product, a repository, an App, a person, or the
 // number of an issue. A placeholder such as <owner>/<repository> or
 // {owner}/{repo} matches none of them.
+//
+// A copy of a template of cumin holds the numbers of example issues, as its
+// source does: inTemplates marks the facts that such a copy may hold.
 var organizationFacts = []struct {
-	what    string
-	pattern *regexp.Regexp
+	what        string
+	pattern     *regexp.Regexp
+	inTemplates bool
 }{
-	{"the name of an Organization", regexp.MustCompile(`(?i)cloveclove|peppercheck`)},
-	{"a repository", regexp.MustCompile(`(?i)github\.com[/:][a-z0-9][a-z0-9-]*/[a-z0-9._-]+`)},
-	{"an issue of a repository", regexp.MustCompile(`(?i)\b[a-z0-9][a-z0-9-]*/[a-z0-9._-]+#[0-9]+`)},
-	{"the number of an issue", regexp.MustCompile(`(^|[\s(])#[0-9]+\b`)},
-	{"an App", regexp.MustCompile(`(?i)\[bot\]`)},
-	{"a person", regexp.MustCompile(`(^|[\s(])@[A-Za-z0-9][A-Za-z0-9-]*`)},
+	{"the name of an Organization", regexp.MustCompile(`(?i)cloveclove|peppercheck`), false},
+	{"a repository", regexp.MustCompile(`(?i)github\.com[/:][a-z0-9][a-z0-9-]*/[a-z0-9._-]+`), false},
+	{"an issue of a repository", regexp.MustCompile(`(?i)\b[a-z0-9][a-z0-9-]*/[a-z0-9._-]+#[0-9]+`), false},
+	{"the number of an issue", regexp.MustCompile(`(^|[\s(])#[0-9]+\b`), true},
+	{"an App", regexp.MustCompile(`(?i)\[bot\]`), false},
+	{"a person", regexp.MustCompile(`(^|[\s(])@[A-Za-z0-9][A-Za-z0-9-]*`), false},
+}
+
+// hostTexts name a command or a file of the account that runs cumin. A
+// Maintainer works with another account, and the installed plugin holds no
+// checkout of cumin.
+var hostTexts = []string{"cumin status", "~/.config/cumin/", "~/.local/state/cumin/", "checkout of cumin"}
+
+// templateRead matches a template that the text of a skill names. The skill
+// reads it from its own directory, so the path is relative to that directory.
+var templateRead = regexp.MustCompile(`\btemplates/([A-Za-z0-9._-]+\.md)`)
+
+// checkTemplateReads returns one problem for each template that the text of
+// a skill names and that the directory of the skill holds no copy of.
+func checkTemplateReads(dir, name, text string) []string {
+	var problems []string
+	seen := map[string]bool{}
+	for _, m := range templateRead.FindAllStringSubmatch(text, -1) {
+		if seen[m[1]] {
+			continue
+		}
+		seen[m[1]] = true
+		rel := filepath.Join("skills", name, "templates", m[1])
+		if _, err := os.Stat(filepath.Join(dir, rel)); err != nil {
+			problems = append(problems, fmt.Sprintf("skills/%s/SKILL.md names templates/%s, but %s is missing: copy the template of the repository", name, m[1], rel))
+		}
+	}
+	return problems
 }
 
 // section returns the text under the heading "## <title>" of a Markdown
@@ -192,7 +223,10 @@ const startSkill = "session-start"
 //     has them, and the commands that it runs;
 //   - the skills of a decision hold the report for a decision as report.md
 //     has it, and say what they write under each of its parts;
-//   - no file of the plugin holds a fact of one Organization.
+//   - every template that a skill names has a copy in the directory of the
+//     skill;
+//   - no file of the plugin holds a fact of one Organization, or names a
+//     command or a file of the account that runs cumin.
 func checkPlugin(root string) ([]string, error) {
 	var problems []string
 	dir := filepath.Join(root, "plugins", pluginName)
@@ -267,6 +301,7 @@ func checkPlugin(root string) ([]string, error) {
 			return nil, err
 		}
 		problems = append(problems, checkSkill(rel, skill.Name(), string(text), rules, report, parts)...)
+		problems = append(problems, checkTemplateReads(dir, skill.Name(), string(text))...)
 	}
 	if count == 0 {
 		return nil, errors.New("found no skill under skills/")
@@ -283,8 +318,17 @@ func checkPlugin(root string) ([]string, error) {
 			return err
 		}
 		rel, _ := filepath.Rel(dir, path)
+		template := filepath.Base(filepath.Dir(path)) == "templates"
 		for n, line := range strings.Split(string(text), "\n") {
+			for _, host := range hostTexts {
+				if strings.Contains(line, host) {
+					problems = append(problems, fmt.Sprintf("%s:%d names %q: a file of the plugin names no command or file of the account that runs cumin", rel, n+1, host))
+				}
+			}
 			for _, fact := range organizationFacts {
+				if template && fact.inTemplates {
+					continue
+				}
 				if found := fact.pattern.FindString(line); found != "" {
 					problems = append(problems, fmt.Sprintf("%s:%d holds %s (%q): a file of the plugin holds no fact of one Organization", rel, n+1, fact.what, strings.TrimSpace(found)))
 				}
@@ -331,8 +375,28 @@ var pluginCopies = map[string]string{
 	filepath.Join("plugins", pluginName, "skills", "plan-review", "risk-criteria.md"): filepath.Join("disciplines", "software-engineering", "risk-criteria.md"),
 }
 
-// checkCopies returns one problem for each copy of pluginCopies under root
-// that differs from its source by one byte or more.
+// templateCopies returns the copies of the templates of cumin under root:
+// each file under a directory templates/ of a skill, mapped to the template
+// of the same name under templates/ of the repository.
+func templateCopies(root string) (map[string]string, error) {
+	skills := filepath.Join("plugins", pluginName, "skills")
+	paths, err := filepath.Glob(filepath.Join(root, skills, "*", "templates", "*"))
+	if err != nil {
+		return nil, err
+	}
+	copies := map[string]string{}
+	for _, path := range paths {
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return nil, err
+		}
+		copies[rel] = filepath.Join("templates", filepath.Base(path))
+	}
+	return copies, nil
+}
+
+// checkCopies returns one problem for each copy of copies under root that
+// differs from its source by one byte or more.
 func checkCopies(root string, copies map[string]string) ([]string, error) {
 	var problems []string
 	for _, copyPath := range slices.Sorted(maps.Keys(copies)) {
@@ -352,9 +416,19 @@ func checkCopies(root string, copies map[string]string) ([]string, error) {
 	return problems, nil
 }
 
-// TestPlugin_CopiesAreTheSameAsTheirSources checks the committed copies.
+// TestPlugin_CopiesAreTheSameAsTheirSources checks the committed copies:
+// the risk criteria, and every copy of a template.
 func TestPlugin_CopiesAreTheSameAsTheirSources(t *testing.T) {
-	problems, err := checkCopies(filepath.Join("..", ".."), pluginCopies)
+	root := filepath.Join("..", "..")
+	copies, err := templateCopies(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(copies) == 0 {
+		t.Fatal("found no copy of a template under a directory templates/ of a skill")
+	}
+	maps.Copy(copies, pluginCopies)
+	problems, err := checkCopies(root, copies)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -390,6 +464,50 @@ func TestCheckCopies_FindsADifferenceOfOneByte(t *testing.T) {
 				}
 			}
 			problems, err := checkCopies(root, map[string]string{filepath.Join("plugin", "copy.md"): "source.md"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := len(problems) > 0; got != tt.wantProblem {
+				t.Errorf("problems = %q, want a problem: %v", problems, tt.wantProblem)
+			}
+		})
+	}
+}
+
+// TestTemplateCopies_FindsADifferenceOfOneByte proves that every file under
+// a directory templates/ of a skill is compared with the template of the
+// repository, and that a difference of one byte fails.
+func TestTemplateCopies_FindsADifferenceOfOneByte(t *testing.T) {
+	const source = "## Decision needed: <question>\n\nWork stopped: #42\n"
+	tests := []struct {
+		name, copy  string
+		wantProblem bool
+	}{
+		{"the same text", source, false},
+		{"one changed byte", strings.Replace(source, "#42", "#43", 1), true},
+		{"one more byte", source + "\n", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root := t.TempDir()
+			copyPath := filepath.Join("plugins", pluginName, "skills", "good", "templates", "decision-request.md")
+			for path, text := range map[string]string{filepath.Join("templates", "decision-request.md"): source, copyPath: tt.copy} {
+				full := filepath.Join(root, path)
+				if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(full, []byte(text), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			copies, err := templateCopies(root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := filepath.Join("templates", "decision-request.md"); len(copies) != 1 || copies[copyPath] != want {
+				t.Fatalf("copies = %q, want %q mapped to %q", copies, copyPath, want)
+			}
+			problems, err := checkCopies(root, copies)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -682,6 +800,36 @@ func TestCheckPlugin_FindsEachProblem(t *testing.T) {
 		{"a skill of a decision with CRLF line ends says nothing for any part",
 			map[string]string{skill("merge-decision"): strings.ReplaceAll(testSkill("merge-decision", rulesSection+reportSection+commands), "\n", "\r\n")},
 			[]string{`merge-decision/SKILL.md: no row of a table says what the skill writes under the part "What to decide"`}},
+		{"a skill names a template that it holds no copy of",
+			map[string]string{skill("bad"): testSkill("bad", "Read `cat ${CLAUDE_SKILL_DIR}/templates/stop-note.md`.\n\n"+rulesSection+commands)},
+			[]string{"skills/bad/SKILL.md names templates/stop-note.md, but skills/bad/templates/stop-note.md is missing"}},
+		{"a skill names a template that it holds a copy of",
+			map[string]string{
+				skill("good"): testSkill("good", "Read `cat ${CLAUDE_SKILL_DIR}/templates/stop-note.md`.\n\n"+rulesSection+commands),
+				filepath.Join("skills", "good", "templates", "stop-note.md"): "## Stopped for a Maintainer\n",
+			},
+			nil},
+		{"a copy of a template holds the number of an example issue",
+			map[string]string{filepath.Join("skills", "good", "templates", "implementation-issue.md"): "Part of #156\n"},
+			nil},
+		{"a copy of a template holds a person",
+			map[string]string{filepath.Join("skills", "good", "templates", "implementation-issue.md"): "Ask @someone first.\n"},
+			[]string{"holds a person"}},
+		{"a skill lists the status command of the Host",
+			map[string]string{skill("bad"): testSkill("bad", rulesSection+commands+"- `cumin status`\n")},
+			[]string{`skills/bad/SKILL.md:17 names "cumin status"`}},
+		{"a file names the settings of the Host",
+			map[string]string{"notes.md": "Read ~/.config/cumin/config.toml.\n"},
+			[]string{`notes.md:1 names "~/.config/cumin/"`}},
+		{"a script names the state of the Host",
+			map[string]string{filepath.Join("skills", "good", "scripts", "y.sh"): "#!/bin/sh\ncat ~/.local/state/cumin/monitor.json\n"},
+			[]string{`y.sh:2 names "~/.local/state/cumin/"`}},
+		{"a file names the checkout of cumin",
+			map[string]string{"notes.md": "Read the templates of the checkout of cumin.\n"},
+			[]string{`notes.md:1 names "checkout of cumin"`}},
+		{"a test file names the status command of the Host",
+			map[string]string{"notes_test.go": "package x // no cumin status here\n"},
+			nil},
 		{"the report holds a heading of the level of a section",
 			map[string]string{"report.md": "# The report for a decision\n\n" + testReport + "\n\n## More\n\n- A rule.\n"},
 			[]string{`report.md: a heading "## "`}},

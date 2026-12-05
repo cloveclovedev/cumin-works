@@ -1,5 +1,5 @@
 @startuml maintainer-skills
-' cumin works - the plugin of the Maintainer session: the session loads the skills, the skills call the general tool cumin status.
+' cumin works - the plugin of the Maintainer session: the session loads the skills, two skills read the copies of the templates.
 ' Document: maintainer-skills.md, topic on what the plugin is.
 ' Render: run scripts/render-diagrams.sh at the root of the repository.
 skinparam shadowing false
@@ -13,19 +13,23 @@ rectangle "plugin cumin-maintainer\nplugins/cumin-maintainer/" as plugin {
   file "rules.md\nrules of the session" as rules
   file "report.md\nreport for a decision" as report
   rectangle "skills/<skill>/SKILL.md\nsteps, rules of the session, commands" as skills
+  file "skills/decision-request/templates/\nskills/acceptance-leftovers/templates/\ncopies of the templates" as copies #FFE0E0
 }
+file "cumin-works repository\ntemplates/*.md" as templates
 rectangle "general tool\ncumin status" as tools
 file "monitor.json\n&#126;/.local/state/cumin/" as monitor
 rectangle "cumin run" as run
 
 person --> session : talk, decide, allow
-person --> tools : from a terminal
+person --> tools : Operator, from a terminal\nof the account that runs cumin
 session --> skills : load at local scope
 rules .right.> skills : same text in every skill\n(plugin_test.go)
 report .up.> skills : same text in the four\ndecision skills (plugin_test.go)
-session --> tools : call
+skills -[#red,bold]-> copies : decision-request,\nacceptance-leftovers: read
+templates .[#red].> copies : same bytes\n(plugin_test.go)
 session --> github : gh, after the question
 session --> github : session-start, watch\n(their scripts): read only
+session .[#gray].> tools : not run
 tools --> github : cumin status:\nread
 tools --> monitor : cumin status:\nread
 run --> monitor : write after every poll
@@ -34,6 +38,7 @@ run -right-> github : poll
 note bottom of plugin
   Not part of the cumin binary.
   Holds no name of an Organization,
-  a repository, an App, or a person.
+  a repository, an App, or a person,
+  and no command or file of the Host.
 end note
 @enduml
