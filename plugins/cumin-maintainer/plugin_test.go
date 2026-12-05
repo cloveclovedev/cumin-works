@@ -355,9 +355,16 @@ func checkSkillNames(root string) ([]string, error) {
 			problems = append(problems, fmt.Sprintf("skills/%s is missing", name))
 		}
 	}
+	// A bare `host` may name the origin of a setting, so only the forms
+	// that name a skill count. The forms are in lower case: the check
+	// compares them with the text in lower case.
 	var forms []string
 	for _, name := range removedSkills {
-		forms = append(forms, "`"+name+"`", "skill "+name, "skills/"+name+"/", pluginName+":"+name)
+		named := "`" + name + "`"
+		if name == "host" {
+			named = "skill " + named
+		}
+		forms = append(forms, named, "skill "+name, "skills/"+name+"/", pluginName+":"+name)
 	}
 	forms = append(forms, "hand-over note", "hand-over.md")
 	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
@@ -369,8 +376,9 @@ func checkSkillNames(root string) ([]string, error) {
 			return err
 		}
 		rel, _ := filepath.Rel(dir, path)
+		lower := strings.ToLower(string(text))
 		for _, form := range forms {
-			if strings.Contains(string(text), form) {
+			if strings.Contains(lower, form) {
 				problems = append(problems, fmt.Sprintf("%s names %q, which the plugin no longer has", rel, form))
 			}
 		}
@@ -422,6 +430,12 @@ func TestCheckSkillNames_FindsEachProblem(t *testing.T) {
 			[]string{"skills/host: the plugin holds a skill that traces to no requirement"}},
 		{"a skill names a removed skill", map[string]string{skill("watch"): testSkill("watch", "Then run the skill `hand-over`.\n")},
 			[]string{"skills/watch/SKILL.md names \"`hand-over`\""}},
+		{"a bare `host` names the origin of a setting", map[string]string{skill("plan-review"): testSkill("plan-review", "The criteria come from `host` or `repository`.\n")},
+			nil},
+		{"a sentence starts with the hand-over note", map[string]string{skill("watch"): testSkill("watch", "Hand-over note: read it.\n")},
+			[]string{"skills/watch/SKILL.md names \"hand-over note\""}},
+		{"a skill names the skill host", map[string]string{skill("watch"): testSkill("watch", "Then run the skill `host`.\n")},
+			[]string{"skills/watch/SKILL.md names \"skill `host`\""}},
 		{"a script names the hand-over note", map[string]string{filepath.Join("skills", "session-start", "list-waiting.sh"): "cat ~/.local/state/cumin/hand-over.md\n"},
 			[]string{"skills/session-start/list-waiting.sh names \"hand-over.md\""}},
 		{"a file names the invocation of a removed skill", map[string]string{"rules.md": "# Rules of the session\n\nRun /cumin-maintainer:requirement-change.\n"},
