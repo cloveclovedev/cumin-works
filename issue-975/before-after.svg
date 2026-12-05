@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="380" font-family="sans-serif" font-size="13">
+  <rect width="760" height="380" fill="#ffffff"/>
+  <text x="190" y="24" text-anchor="middle" font-size="16" font-weight="bold">Before</text>
+  <text x="570" y="24" text-anchor="middle" font-size="16" font-weight="bold">After</text>
+  <line x1="380" y1="10" x2="380" y2="370" stroke="#999" stroke-dasharray="4 4"/>
+  <!-- Before -->
+  <rect x="20" y="40" width="340" height="230" fill="#f4f4f4" stroke="#666"/>
+  <text x="30" y="58">plugin cumin-maintainer: 9 skills</text>
+  <g fill="#ffffff" stroke="#666">
+    <rect x="30" y="70" width="150" height="26"/><rect x="200" y="70" width="150" height="26"/>
+    <rect x="30" y="104" width="150" height="26"/><rect x="200" y="104" width="150" height="26"/>
+    <rect x="30" y="138" width="150" height="26"/><rect x="200" y="138" width="150" height="26"/>
+    <rect x="30" y="172" width="150" height="26"/><rect x="200" y="172" width="150" height="26"/>
+    <rect x="30" y="206" width="150" height="26"/>
+  </g>
+  <text x="40" y="88">session-start</text><text x="210" y="88">watch</text>
+  <text x="40" y="122">plan-review</text><text x="210" y="122">merge-decision</text>
+  <text x="40" y="156">decision-request</text><text x="210" y="156">acceptance-leftovers</text>
+  <text x="40" y="190">hand-over</text><text x="210" y="190">host</text>
+  <text x="40" y="224">requirement-change</text>
+  <rect x="30" y="300" width="150" height="40" fill="#ffffff" stroke="#666"/>
+  <text x="40" y="318">GitHub</text>
+  <rect x="200" y="300" width="160" height="40" fill="#ffffff" stroke="#666"/>
+  <text x="210" y="316">hand-over.md</text><text x="210" y="332">~/.local/state/cumin/</text>
+  <line x1="105" y1="96" x2="105" y2="298" stroke="#333"/>
+  <text x="110" y="288">read</text>
+  <line x1="180" y1="96" x2="270" y2="298" stroke="#333"/>
+  <text x="235" y="288">read</text>
+  <line x1="105" y1="198" x2="250" y2="298" stroke="#333" stroke-dasharray="4 3"/>
+  <text x="150" y="262">write</text>
+  <!-- After -->
+  <rect x="400" y="40" width="340" height="230" fill="#f4f4f4" stroke="#666"/>
+  <text x="410" y="58" fill="#c00000" font-weight="bold">plugin cumin-maintainer: 6 skills</text>
+  <g fill="#ffffff" stroke="#666">
+    <rect x="410" y="70" width="150" height="26" stroke="#c00000" stroke-width="2"/><rect x="580" y="70" width="150" height="26"/>
+    <rect x="410" y="104" width="150" height="26"/><rect x="580" y="104" width="150" height="26"/>
+    <rect x="410" y="138" width="150" height="26"/><rect x="580" y="138" width="150" height="26"/>
+  </g>
+  <text x="420" y="88">session-start</text><text x="590" y="88">watch</text>
+  <text x="420" y="122">plan-review</text><text x="590" y="122">merge-decision</text>
+  <text x="420" y="156">decision-request</text><text x="590" y="156">acceptance-leftovers</text>
+  <text x="410" y="196" fill="#c00000">hand-over, host, requirement-change:</text>
+  <text x="410" y="214" fill="#c00000">removed</text>
+  <rect x="410" y="300" width="150" height="40" fill="#ffffff" stroke="#666"/>
+  <text x="420" y="318">GitHub</text>
+  <line x1="485" y1="96" x2="485" y2="298" stroke="#c00000" stroke-width="2"/>
+  <text x="490" y="288" fill="#c00000">read only</text>
+  <text x="580" y="318" fill="#c00000">no hand-over note</text>
+</svg>
