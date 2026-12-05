@@ -17,15 +17,17 @@
   - `CWK-LIMIT-010` リセット前の使用率の取得
   - `CWK-LIMIT-011` Agentを起動できなかった時間の記録
   - `CWK-LIMIT-012` Agent起動を止めたことと再開したことのログ
+  - `CWK-LIMIT-013` 利用制限リセットの登録
 - [通知](../../requirements/notify/index.md)
   - `CWK-NOTIFY-003` 利用制限のしきい値に達したとき
   - `CWK-NOTIFY-004` 次に処理するIssueがないとき
 - [Host](../../requirements/host/index.md)
+  - `CWK-HOST-003` コマンドの一覧
   - `CWK-HOST-004` 状態の表示
 
 ## 全体像
 
-[ソースコード全体構成](../../architecture/overview.md) の `internal/quota` (しきい値の判定) と、それを呼ぶ `internal/workflow` (Agent起動の前の確認、通知) と `cmd/cumin` (`cumin quota allow`、`cumin status`) にあたる。
+[ソースコード全体構成](../../architecture/overview.md) の `internal/quota` (しきい値の判定) と、それを呼ぶ `internal/workflow` (Agent起動の前の確認、通知) と `cmd/cumin` (`cumin quota allow`、`cumin quota reset add` と `remove`、`cumin status`) にあたる。
 
 ![Agent起動の前の利用制限の確認](start-check.svg)
 
@@ -94,6 +96,23 @@
 - 理由: `cumin quota allow` は状態ファイルを読むだけである。1つのファイルを書くプロセスは1つだけ、という決まりを守る。
 - 理由: 残ったリセット時刻がないか過ぎていれば、許可の終わりを決められない。許可を書かずに理由を表示する。
 - 理由: 読めない許可のファイルは、許可がないものとする。警告は理由が変わるまで1回だけにし、ログを埋めない。
+
+### 利用制限リセットは利用制限リセットのファイルに書く
+
+`cumin quota reset add --expires <時刻>` は、利用制限リセットの期限を、状態ディレクトリの `quota-reset.json` に書く。`cumin quota reset remove` は、期限を消し、消した時刻を書く。ファイルはバージョンと2つの時刻だけを持ち、規則は `state.ReadLimitReset` と `state.WriteLimitReset` にある。今はこのファイルを読むコードはない (#985)。
+
+![利用制限リセットのコマンド](reset-commands.svg)
+
+図の元ファイル: [reset-commands.puml](reset-commands.puml)
+
+図は、2つのコマンドが、どの入力で何を書き、どの終了コードで終わるかを示す。
+
+- 理由: 許可のファイルと同じく、状態ファイルとは別のファイルにする。状態ファイルを書くのは `cumin run` だけ、という決まりを守る。書くのはOperatorが1回に1つ実行するコマンドだけで、ロックは要らない。
+- 理由: 消した時刻を残すので、`cumin run` は、消したあとに使用率を読み直すべきかを、ファイルから決められる (`CWK-LIMIT-013`)。登録を消しても時刻は残るので、ファイルは消さない。
+- 理由: `remove` はファイルを読まない。期限も前の消した時刻も残さないので、読む必要がない。壊れたファイルでも、消すことができる。
+- 理由: `add` は前の消した時刻を残すので、ファイルを読む。壊れたファイルは、パスを示すエラーにして、何も書かない。
+- 理由: 期限は、時刻帯を含むRFC 3339か、Hostの時刻帯の `YYYY-MM-DD HH:MM` で受け取る。プランが示す期限を、そのまま書き写せる。
+- 採らなかった案: 許可のファイルに期限を加える。許可のファイルの書き手が2つになり、形式も変わる。
 
 ### 週ごとの使用率は週の記録のファイルに残す
 

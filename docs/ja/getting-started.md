@@ -35,7 +35,7 @@ CI (GitHub Actions) も、Pull Requestとmainへのpushのたびに、同じ4つ
 go run ./cmd/cumin --help
 ```
 
-サブコマンドの一覧 (`run`、`status`、`quota allow`、`stop`、`setup`) が表示される。`setup` には `github-apps` と `launchd` がある。それぞれの役割は [cumin本体の要件](requirements/cumin-core.md) の「動かし方」にある。
+サブコマンドの一覧 (`run`、`status`、`quota allow`、`quota reset add`、`quota reset remove`、`stop`、`setup`) が表示される。`setup` には `github-apps` と `launchd` がある。それぞれの役割は [cumin本体の要件](requirements/cumin-core.md) の「動かし方」にある。
 
 実行ファイルを作るときは、次のようにする。リポジトリの直下にできる `cumin` は、gitの管理から外してある。
 
@@ -82,6 +82,8 @@ Implementer の実行は、本物の Claude Code を起動し、利用枠を使�
 常駐させるときは、ターミナルではなく launchd から起動する。`cumin setup launchd` が、今のユーザの LaunchAgent を書き出し、`launchctl` のコマンドを表示する。手順は [セットアップの手順](operations/setup-guide.md) の手順4にある。launchd から動かすと、ログは標準出力ではなく `~/.local/state/cumin/cumin.log` に出る。
 
 5h枠のしきい値で着手が止まったとき、その5h枠を使い切ってよければ、Hostで `cumin quota allow` を実行する (「resume agent starts」)。`cumin run` が最後に読んだ5h枠のリセット時刻を、`~/.local/state/cumin/quota-allowance.json` に書く。次の定期確認から、その時刻まで5h枠のしきい値が100%になる。weekly枠のペースの上限は変わらない。`cumin run` がまだ使用率を読んでいないとき、または最後に読んだ5h枠が既にリセットされたときは、何も書かずに0以外の終了コードで終わる。
+
+Claudeのプランが利用制限リセットを与えたら、Hostで `cumin quota reset add --expires <時刻>` を実行する。時刻は、RFC 3339 (`2026-12-20T09:00:00+09:00`) か、Hostの時刻帯の `2026-12-20 09:00` で書く。期限を `~/.local/state/cumin/quota-reset.json` に書く。もう1回実行すると、期限を置き換える。期限が今以前なら何も書かずに終了コード1で、`--expires` がないか読めない時刻なら終了コード2で終わる。利用制限リセットを使ったら、`cumin quota reset remove` を実行する。期限を消し、消した時刻を書く。登録がなくても成功で終わる。今は `cumin run` はこのファイルを読まない (#985)。
 
 `cumin status` は、今の状態を表示する。Agentが動いているIssueとMaintainerの対応を待つIssue (GitHubのラベルから読む)、`cumin run` が最後に読んだ両方の枠の使用率とその時刻、今の上限、許可、Agentの起動を止めているかどうか (`agent starts: go on` または `agent starts: stopped`) と次に試す時刻である。週の記録から、今週と直近の `status.weeks` 週 (初期値は4) の、週間制限の使用率、目標、原因 (`5h`、`weekly`、`unread`) ごとのAgentを起動できなかった時間も、新しい順に1週1行で表示する。Agentの起動を止めている間は、Agentが動いているIssueの一覧のIssueが、Agentなしで利用枠を待つことがある。`cumin stop --after-current-runs` の予約があるあいだは、止まる途中であることと、予約した時刻も表示する。`cumin run` が書くモニターファイルから、最後の定期確認の時刻とそこからの経過時間、その定期確認のエラー、失敗している道具の確認 (リポジトリごとに、コマンドの1つずつ。そのリポジトリのAgentの起動が待つことも示す。なければ `failed tool checks: none at the last poll`)、`cumin run` が実行中として持つAgent (roleと依頼の種類) も表示する。最後の定期確認が `poll_interval` の3倍より古いときと、モニターファイルがないときは、そのことを1行で示す。cuminが全部を読めないIssue (たとえば、sub-issueが36個を超える要求Issue) があるときは、そのIssueと超えた上限の一覧も表示する。そのIssueは、ほかの一覧には出ない。使用率の数値はターミナルにだけ出し、ログには出さない。`cumin run` と同じく `--config` で設定ファイルを変えられる。Keychainの秘密鍵を読むので、`cumin run` と同じユーザで実行する。
 
