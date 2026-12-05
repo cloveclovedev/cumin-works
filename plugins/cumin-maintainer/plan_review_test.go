@@ -1,8 +1,10 @@
 package cuminmaintainer
 
 import (
+	"fmt"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -126,5 +128,93 @@ func TestPlanReviewSkill_ShowsTheDraftOfTheInstructionAndAsksTwice(t *testing.T)
 	guide := readText(filepath.Join("..", ".."), guidePath)
 	if !regexp.MustCompile("(?m)^\\| `Bash\\(gh issue comment \\*\\)` \\| GitHub \\| .*`plan-review`").MatchString(guide) {
 		t.Error("the rule `Bash(gh issue comment *)` of the guide does not name the skill `plan-review`")
+	}
+}
+
+// The skill reads the risk criteria of the repository on GitHub, then the
+// copy of the built-in criteria in the plugin (CWK-DECIDE-004, CWK-AGENT-009).
+// A Maintainer has no Host settings file and no checkout of cumin, so the
+// skill names neither. The first path is the one that cumin reads, the
+// constant CuminRiskCriteriaPath of internal/platform/github.
+func TestPlanReviewSkill_ReadsTheRiskCriteriaFromGitHubThenFromThePlugin(t *testing.T) {
+	text := readText(filepath.Join("skills", "plan-review"), "SKILL.md")
+	criteria, ok := section(text, "The risk criteria")
+	if !ok {
+		t.Fatal("SKILL.md lacks the section \"## The risk criteria\"")
+	}
+	repository := strings.Index(criteria, "1. `.cumin/risk-criteria.md` on the default branch of the repository")
+	plugin := strings.Index(criteria, "2. `${CLAUDE_SKILL_DIR}/risk-criteria.md`")
+	if repository < 0 || plugin < 0 || repository > plugin {
+		t.Error("the section \"## The risk criteria\" does not name `.cumin/risk-criteria.md` first and `${CLAUDE_SKILL_DIR}/risk-criteria.md` second")
+	}
+	if strings.Count(criteria, "\n3. ") > 0 {
+		t.Error("the section \"## The risk criteria\" names more than two sources")
+	}
+	for _, want := range []string{
+		"A \"Not Found\" answer of GitHub (HTTP 404) means that the repository has no criteria.",
+		"After any other failed read of the first source, say so with the error, and check no risk label.",
+		"A first source that holds only white space, or that is not text, is an error of the settings of the repository. Write it under \"Concerns\"",
+		"When the first source answered \"Not Found\" and the session cannot read the second source, ask the Maintainer for the criteria.",
+	} {
+		if !strings.Contains(criteria, want) {
+			t.Errorf("the section \"## The risk criteria\" lacks %q", want)
+		}
+	}
+	for _, unwanted := range []string{"Host settings file", "settings file", "~/.config/cumin/", "config.toml", "checkout of cumin"} {
+		if strings.Contains(text, unwanted) {
+			t.Errorf("SKILL.md names %q: a Maintainer has no file of the Host and no checkout of cumin", unwanted)
+		}
+	}
+
+	// Both reads stand under the commands that the session runs without
+	// asking.
+	commands, _ := section(text, "Commands")
+	read, _, _ := strings.Cut(commands, "Recorded by GitHub, so ask first:")
+	for _, command := range []string{
+		"- `gh api repos/{owner}/{repo}/contents/.cumin/risk-criteria.md -H \"Accept: application/vnd.github.raw\"`",
+		"- `cat ${CLAUDE_SKILL_DIR}/risk-criteria.md`",
+	} {
+		if !strings.Contains(read, command) {
+			t.Errorf("the commands under \"Read, without asking\" lack %q", command)
+		}
+	}
+}
+
+// CWK-DECIDE-004 asks for no check of the time limit of an agent run, so the
+// skill holds no step, no section, no kind of finding, and no command for it.
+func TestPlanReviewSkill_HoldsNoCheckOfTheTimeLimit(t *testing.T) {
+	text := readText(filepath.Join("skills", "plan-review"), "SKILL.md")
+	if _, ok := section(text, "The time limit"); ok {
+		t.Error("SKILL.md holds the section \"## The time limit\"")
+	}
+	for _, unwanted := range []string{"time limit", "time_limit", "| Time limit |", "grep -n -E '^\\[roles\\."} {
+		if strings.Contains(strings.ToLower(text), strings.ToLower(unwanted)) {
+			t.Errorf("SKILL.md holds %q: the skill checks no time limit", unwanted)
+		}
+	}
+	if !strings.Contains(text, "This skill checks the plan in six fixed checks") {
+		t.Error("SKILL.md does not name the six checks")
+	}
+	// The steps are numbered without a gap: a removed step leaves none.
+	steps, _ := section(text, "Steps")
+	numbers := map[string]int{}
+	for i, line := range regexp.MustCompile(`(?m)^([0-9]+)\. (.*)$`).FindAllStringSubmatch(steps, -1) {
+		if line[1] != strconv.Itoa(i+1) {
+			t.Errorf("step %d has the number %s", i+1, line[1])
+		}
+		for _, start := range []string{"Check each rule", "Check the rows of the requirement documents"} {
+			if strings.HasPrefix(line[2], start) {
+				numbers[start] = i + 1
+			}
+		}
+	}
+	// Every reference to a step points to the step that it means.
+	for _, want := range []string{
+		fmt.Sprintf("| The rows that step %d read |", numbers["Check the rows of the requirement documents"]),
+		fmt.Sprintf("names the checks of steps %d to %d that found nothing", numbers["Check each rule"], numbers["Check the rows of the requirement documents"]),
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("SKILL.md lacks %q: a reference to a step points to another step", want)
+		}
 	}
 }

@@ -50,7 +50,7 @@ cuminと並んで働くMaintainerやOperatorのClaude Codeのセッションに�
 | skill | 呼び方 | すること |
 |---|---|---|
 | `acceptance-leftovers` | `/cumin-maintainer:acceptance-leftovers` | 受け入れを待つ要求Issueを、判断のための報告の形で報告する。確認のコメントに残った作業 (`Fail` の行、満たさない制約、提案された直し、要求のあとに残る作業) がないときも、同じ形で報告する。残った作業は、1つずつ、sub-issue、backlog、調査・実測で確定した制約の一覧、新しい要求Issueのどれかに振り分ける |
-| `plan-review` | `/cumin-maintainer:plan-review` | レビューを待つ計画を、Maintainerが `cumin/status/ready` を付ける前に確かめる。要求Issueの決まり、Plannerの前提、Owner task、riskのラベル、順番 (blocked by)、Agentの実行の制限時間、要件の文書の行を、sub-issueと比べる。報告の「What was checked」は、計画の進め方を1、2文で書き、所見のあるsub-issueとOwner taskだけを1つずつ挙げ、残りは番号とPlan for approvalのコメントへのリンクの1行にする。入りきらないときは、同じ種類の所見を1つにまとめる。「Concerns」は、挙げたsub-issueごとに、Maintainerが決めることを1行で書き、どのsub-issueも満たさない決まりも挙げる。報告の全体は30行までである。順番は、足りないblocked by、輪、要らないblocked byの3つを確かめる。sub-issueの文章は、要るときだけ、聞いてから直し、何を変えたかを言う。計画そのものを変えたほうがよいときは、Plannerがする変更 (Issueやblocked byを足す) を、変更ごとに理由を付けた英語のコメントとして下書きし、先に見せる。Issueを消す、分ける、blocked byを消す変更は、Maintainerが手で行うものとして推奨に書く。結果は、判断のための報告の形で示す |
+| `plan-review` | `/cumin-maintainer:plan-review` | レビューを待つ計画を、Maintainerが `cumin/status/ready` を付ける前に確かめる。要求Issueの決まり、Plannerの前提、Owner task、riskのラベル、順番 (blocked by)、要件の文書の行の6つを、sub-issueと比べる。riskのラベルは、既定のブランチの `.cumin/risk-criteria.md` があればそれと、なければpluginが持つcuminの組み込みのリスクの基準の写しと比べる。GitHubが「Not Found」以外の失敗を返したときと、ファイルが空白だけかテキストでないときは、riskのラベルを確かめず、そう言う。Agentの実行の制限時間は確かめない。報告の「What was checked」は、計画の進め方を1、2文で書き、所見のあるsub-issueとOwner taskだけを1つずつ挙げ、残りは番号とPlan for approvalのコメントへのリンクの1行にする。入りきらないときは、同じ種類の所見を1つにまとめる。「Concerns」は、挙げたsub-issueごとに、Maintainerが決めることを1行で書き、どのsub-issueも満たさない決まりも挙げる。報告の全体は30行までである。順番は、足りないblocked by、輪、要らないblocked byの3つを確かめる。sub-issueの文章は、要るときだけ、聞いてから直し、何を変えたかを言う。計画そのものを変えたほうがよいときは、Plannerがする変更 (Issueやblocked byを足す) を、変更ごとに理由を付けた英語のコメントとして下書きし、先に見せる。Issueを消す、分ける、blocked byを消す変更は、Maintainerが手で行うものとして推奨に書く。結果は、判断のための報告の形で示す |
 | `decision-request` | `/cumin-maintainer:decision-request` | `cumin/status/awaiting-decision` のIssueの判断依頼か、cuminが止めた理由のコメントを1つ読み、2種類に分ける。要件も方針も範囲も変えない、運用か技術の質問には、`templates/decision-request.md` が求める形 (止まったIssueへのコメント、そのあと `cumin/status/ready`) で答える。答えるのは、セッションが許された範囲の中か、Maintainerの言葉があるときだけである。それ以外の質問と、どちらか分からない質問は、GitHubに何も書かない。どちらの種類も、判断のための報告の形でMaintainerに報告する |
 | `session-start` | `/cumin-maintainer:session-start` | セッションの始めに、スクリプト `list-waiting.sh` で、自分が担当者である決定を待つIssueをGitHubから読み、要求Issue、sub-issue、Pull Requestの木で示す。それぞれに短い意味と状態を付け、待つIssueには待っている時間も付ける。そのあと、聞かずにしてよいことを1回だけ聞く。頼まれたときも、同じ木を示す。そのときは、質問をしない。cuminの健康、実行中のAgent、Hostのリポジトリは示さない |
 | `merge-decision` | `/cumin-maintainer:merge-decision` | mergeの判断を待つPull Requestを1つ確かめて、判断のための報告の形で報告する。スクリプト `check-pull-request.sh` が、先頭のコミットへの承認、必須のcheck、保護されたパスの変更を、GitHubから1回読んで確かめる。差分はテスト以外を全部読む。承認は、Pull Requestの番号を入れた決まった質問のあとか、セッションが許された範囲の中だけで、1つずつ行う |
@@ -240,8 +240,8 @@ Claude Codeは、shellのコマンドとファイルの書き込みの前に、�
 | `Bash(gh pr checks *)` | - | `merge-decision`、`decision-request` |
 | `Bash(gh api repos/*)` | - | `plan-review`、`acceptance-leftovers` |
 | `Bash(gh api --paginate repos/*)` | - | `decision-request` |
-| `Bash(grep -n -E *)` | - | `plan-review` |
 | `Bash(diff -u *)` | - | `plan-review` |
+| `Bash(cat <plugin directory>/skills/plan-review/risk-criteria.md)` | - | `plan-review` |
 | `Bash(<plugin directory>/skills/merge-decision/check-pull-request.sh *)` | - | `merge-decision` |
 | `Bash(<plugin directory>/skills/session-start/list-waiting.sh *)` | - | `session-start` |
 | `Bash(<plugin directory>/skills/watch/wait-for-waiting.sh *)` | - | `watch` |
@@ -269,12 +269,12 @@ Claude Codeは、shellのコマンドとファイルの書き込みの前に、�
 | 順序は、`deny`、`ask`、`allow` である。先に合ったものが決める | 下の `ask` のルールは、`allow` より先に効く |
 | 出力をファイルに向けるコマンド (`> file`) は、向けた先を `Edit` のルールでも確かめる | `plan-review` が本文を一時ファイルに書き出すとき、作業ディレクトリの外の先は、Claude Codeが聞く |
 | ファイルの道具のルールは `Edit(path)` と `Read(path)` だけである。`~/` は、ホームからのパスである | 今のskillは、ファイルの道具で書くファイルを `## Commands` に挙げないので、一覧は `Edit` のルールを持たない |
-| `cat`、`grep`、`diff`、読むだけの `git` などは、ルールがなくても聞かずに実行する | 一覧は、skillが挙げたコマンドを全て持つので、`grep` と `diff` のルールも持つ。入れなくても、Claude Codeは読むだけの形を聞かずに実行する |
+| `cat`、`grep`、`diff`、読むだけの `git` などは、ルールがなくても聞かずに実行する | 一覧は、skillが挙げたコマンドを全て持つので、`cat` と `diff` のルールも持つ。入れなくても、Claude Codeは読むだけの形を聞かずに実行する |
 
 ここからは、公式のページにない、このガイドの判断である。
 
 - `gh api` は、`-X`、`--method`、`-f`、`--raw-field`、`-F`、`--field`、`--input` があると、読み取りではなくなる (GitHub CLIの手引き `gh api`、2026-10-09に読んだ)。`Bash(gh api repos/*)` と `Bash(gh api --paginate repos/*)` は、パスのあとにこれらを書いたコマンドにも合う。skillは、その形を書かない。次を `permissions.ask` に入れると、普通の書き方 (`-X DELETE`、`-XDELETE`、`--method=POST` など) は、Claude Codeが聞く: `Bash(gh api * -X*)`、`Bash(gh api * --method*)`、`Bash(gh api * -f*)`、`Bash(gh api * --raw-field*)`、`Bash(gh api * -F*)`、`Bash(gh api * --field*)`、`Bash(gh api * --input*)`。これは、普通の書き方だけを止める。公式のページは、引数を縛るルールは壊れやすいと言う。書き込みを必ず聞かせたいOperatorは、`gh api` の2つのルールを入れない。
-- skillのスクリプト (`check-pull-request.sh`、`wait-for-waiting.sh`) は、pluginを入れた場所の絶対パスで呼ばれる。Claude Codeが、skillの文章の `${CLAUDE_SKILL_DIR}` をそのパスに置き換えるからである。一覧の `<plugin directory>` は、その場所の代わりである。Operatorが、Claude Codeが最初に聞いたときのコマンドのパスから、`/skills/` の前までを書き入れる。パスは更新のたびに変わるので、更新のあとで書き直す。書き入れなければ、Claude Codeが毎回聞く。`<plugin directory>` を `*` に置き換えない。`*` で始まるルールは、どのプログラムにも合う (`Bash(* --version)` の例)。パスを引数に持つだけの別のコマンドも許してしまう。
+- skillのスクリプト (`check-pull-request.sh`、`wait-for-waiting.sh`) と、`plan-review` が読むリスクの基準の写し (`risk-criteria.md`) は、pluginを入れた場所の絶対パスで呼ばれる。Claude Codeが、skillの文章の `${CLAUDE_SKILL_DIR}` をそのパスに置き換えるからである。一覧の `<plugin directory>` は、その場所の代わりである。Operatorが、Claude Codeが最初に聞いたときのコマンドのパスから、`/skills/` の前までを書き入れる。パスは更新のたびに変わるので、更新のあとで書き直す。書き入れなければ、Claude Codeが毎回聞く。`<plugin directory>` を `*` に置き換えない。`*` で始まるルールは、どのプログラムにも合う (`Bash(* --version)` の例)。パスを引数に持つだけの別のコマンドも許してしまう。
 - 一覧のルールが実機で合うことは、確かめていない。Operatorが、インストールのあとで1回確かめる。
 
 ## 確かめた公式の文書
@@ -300,5 +300,12 @@ Claude Codeの公式の文書 (https://code.claude.com/docs/) を、2026-10-09�
 | REST API: Issue events、List issue events | `labeled` のイベントは `label.name` と `created_at` を持つ。並びの順は書かれていないので、スクリプトは時刻を比べて最新を選ぶ |
 | REST API: Users、Get the authenticated user | `login` |
 | GraphQL API: Issues | `Issue.parent`、`Issue.subIssues`、`Issue.closedByPullRequestsReferences`。`includeClosedPrs` の初期値は `false` で、閉じたPull Requestを含めない。スクリプトも `OPEN` だけを出す |
+
+`plan-review` がリスクの基準を読む先は、次の公式の文書で確かめた (2026-12-05)。
+
+| ページ | 読んだこと |
+|---|---|
+| REST API: Repository contents、Get repository content | `ref` の初期値は、リポジトリの既定のブランチである。ないファイルには404 (Not Found) を返す。`application/vnd.github.raw+json` は、ファイルの中身をそのまま返す。skillの書く `application/vnd.github.raw` も中身をそのまま返すことは、このページになく、2026-12-05に実機で確かめた |
+| Plugins reference | pluginの部品のパスは、pluginのディレクトリの中になければならない。外を指すパスは読み込まれない。このため、skillはcuminの組み込みのリスクの基準の写しを、自分のディレクトリに持つ |
 
 実機では、`claude plugin validate .` と `claude plugin validate ./plugins/cumin-maintainer` が通ることを確かめた。`version` と `author` がないという警告が出る。`version` は上の理由で、`author` は1つのOrganizationの事実を持たないために、書いていない。対象のリポジトリへの実際のインストールは、Maintainerが1回行って確かめる。

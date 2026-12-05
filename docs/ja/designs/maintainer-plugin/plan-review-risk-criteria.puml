@@ -1,0 +1,22 @@
+@startuml plan-review-risk-criteria
+' cumin-works - the skill plan-review reads the risk criteria of the repository on GitHub, then the copy in the plugin.
+' Document: index.md in this directory.
+' Render: run scripts/render-diagrams.sh at the root of the repository.
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+
+rectangle "GitHub: default branch\n.cumin/risk-criteria.md" as repository #FFE0E0
+rectangle "cumin-works repository\ndisciplines/software-engineering/\nrisk-criteria.md" as source
+
+package "installed plugin cumin-maintainer" {
+  rectangle "skill plan-review" as skill
+  rectangle "skills/plan-review/\nrisk-criteria.md (copy)" as copy #FFE0E0
+}
+
+rectangle "Host settings file,\ncheckout of cumin" as host
+
+skill -[#red,bold]-> repository : 1. read
+skill -[#red,bold]-> copy : 2. read only after\nGitHub answers Not Found (404)
+source ..> copy : copied; a test compares the bytes
+skill .[#gray].> host : not read
+@enduml

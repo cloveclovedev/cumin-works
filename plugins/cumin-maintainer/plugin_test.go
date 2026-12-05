@@ -3,10 +3,12 @@
 package cuminmaintainer
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -319,6 +321,82 @@ func TestPlugin_EverySkillFollowsTheForm(t *testing.T) {
 	}
 	for _, p := range problems {
 		t.Error(p)
+	}
+}
+
+// pluginCopies maps a file of the plugin to the file of the repository that
+// it copies, both from the top of the repository. A skill reads the copy:
+// the installed plugin holds only its own directory.
+var pluginCopies = map[string]string{
+	filepath.Join("plugins", pluginName, "skills", "plan-review", "risk-criteria.md"): filepath.Join("disciplines", "software-engineering", "risk-criteria.md"),
+}
+
+// checkCopies returns one problem for each copy of pluginCopies under root
+// that differs from its source by one byte or more.
+func checkCopies(root string, copies map[string]string) ([]string, error) {
+	var problems []string
+	for _, copyPath := range slices.Sorted(maps.Keys(copies)) {
+		source := copies[copyPath]
+		want, err := os.ReadFile(filepath.Join(root, source))
+		if err != nil {
+			return nil, err
+		}
+		got, err := os.ReadFile(filepath.Join(root, copyPath))
+		if err != nil {
+			return nil, err
+		}
+		if !bytes.Equal(got, want) {
+			problems = append(problems, fmt.Sprintf("%s differs from %s: copy the file again", copyPath, source))
+		}
+	}
+	return problems, nil
+}
+
+// TestPlugin_CopiesAreTheSameAsTheirSources checks the committed copies.
+func TestPlugin_CopiesAreTheSameAsTheirSources(t *testing.T) {
+	problems, err := checkCopies(filepath.Join("..", ".."), pluginCopies)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range problems {
+		t.Error(p)
+	}
+}
+
+// TestCheckCopies_FindsADifferenceOfOneByte proves that the check fails when
+// a copy differs from its source by one byte, also by a line end only.
+func TestCheckCopies_FindsADifferenceOfOneByte(t *testing.T) {
+	const source = "# Risk criteria\n\n| Risk | Criteria |\n"
+	tests := []struct {
+		name, copy  string
+		wantProblem bool
+	}{
+		{"the same text", source, false},
+		{"one changed byte", strings.Replace(source, "Risk |", "Risk!|", 1), true},
+		{"one more byte", source + "\n", true},
+		{"one byte less", strings.TrimSuffix(source, "\n"), true},
+		{"a CRLF line end", strings.Replace(source, "\n", "\r\n", 1), true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root := t.TempDir()
+			for path, text := range map[string]string{"source.md": source, filepath.Join("plugin", "copy.md"): tt.copy} {
+				full := filepath.Join(root, path)
+				if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(full, []byte(text), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			problems, err := checkCopies(root, map[string]string{filepath.Join("plugin", "copy.md"): "source.md"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := len(problems) > 0; got != tt.wantProblem {
+				t.Errorf("problems = %q, want a problem: %v", problems, tt.wantProblem)
+			}
+		})
 	}
 }
 
