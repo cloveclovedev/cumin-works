@@ -58,11 +58,7 @@ curl -fsSL https://claude.ai/install.sh | bash
 - HTTPSを選ぶと、gitの認証にも`gh`のトークンを使う。SSHを選ぶと、このユーザアカウントでSSHの鍵を作って、GitHubアカウントに登録することになる。
 - `gh auth status`で、本人のアカウントで`(keyring)`に保存されたことを確かめる。
 
-### 5. ブラウザの同期をオンにしない
-
-このユーザアカウントでブラウザが要るのは、Claude Codeと`gh`のログインのときだけである。ブラウザのプロフィールにはログインせず、claude.aiとGitHubにだけログインする。同期をオンにすると、個人のパスワードやCookieが、Claude Codeのセッションから読める場所に入る。
-
-### 6. SSHの鍵を置く
+### 5. SSHの鍵を置く
 
 ノートPCの`~/.ssh/config`に、このユーザアカウントの項目を足す。`ForwardAgent`は付けない。チャットが動くユーザアカウントに、ノートPCの鍵を渡さないためである。
 
@@ -82,7 +78,7 @@ chmod 600 ~/.ssh/authorized_keys
 
 ノートPCから`ssh host-maintainer`で入れることを確かめる。
 
-### 7. 端末の定義を入れる
+### 6. 端末の定義を入れる
 
 ノートPCの端末がHostの知らない端末の種類（`TERM`）を名乗ると、`tmux`は`missing or unsuitable terminal`で起動しない。たとえばGhosttyは`xterm-ghostty`と名乗る。その端末で、`tmux`の外から1回実行し、定義をHostのユーザアカウントにコピーする。
 
@@ -92,7 +88,7 @@ infocmp -x "$TERM" | ssh host-maintainer -- tic -x -
 
 Ghosttyの定義では`older tic versions may treat the description field as an alias`という警告が出る。Ghosttyの文書によれば、無視してよい。管理者でないユーザアカウントでは、定義は`~/.terminfo/`に入る。
 
-### 8. リポジトリを取得してpluginを入れる
+### 7. リポジトリを取得してpluginを入れる
 
 ```sh
 gh repo clone <owner>/<repo> ~/<repo>
@@ -102,7 +98,7 @@ claude
 
 ディレクトリを信頼するかを聞かれたら、信頼する。pluginは[Maintainerのセッションにskillを入れる](maintainer-skills.md)の「インストールする」の手順で入れる。
 
-### 9. `tmux`を画面から起動する
+### 8. `tmux`を画面から起動する
 
 Hostの画面のターミナルで、`tmux`のセッションを起動する。
 
@@ -169,8 +165,8 @@ SSHだけでチャットを立て直す方法は、確かめていない。
 | 起きたこと | 原因 | 対処 |
 |---|---|---|
 | SSHが`Connection closed`で閉じる | 「リモートログイン」の「アクセスを許可」に、このユーザアカウントがない | 「1. ユーザアカウントを作る」の手順で加える |
-| `ssh-copy-id`が`Permission denied (publickey)`になる | HostのSSHが、パスワードでのログインを受け付けない | 「6. SSHの鍵を置く」の手順で、Hostの画面で公開鍵を置く |
-| `tmux`が`missing or unsuitable terminal`で起動しない | Hostが、ノートPCの端末の種類を知らない | 「7. 端末の定義を入れる」 |
+| `ssh-copy-id`が`Permission denied (publickey)`になる | HostのSSHが、パスワードでのログインを受け付けない | 「5. SSHの鍵を置く」の手順で、Hostの画面で公開鍵を置く |
+| `tmux`が`missing or unsuitable terminal`で起動しない | Hostが、ノートPCの端末の種類を知らない | 「6. 端末の定義を入れる」 |
 | `gh`が`Failed to log in`になる | SSHのセッションから、Keychainを読めない | 画面から起動した`tmux`の中で動かす |
 | `claude`が見つからない | 別のユーザアカウントで入れた、または`~/.local/bin`がPATHにない | 「3. Claude Codeを入れてログインする」 |
 | ノートPCで、マウスを動かすと文字が入る | SSHのエスケープで接続を切った | `Ctrl-c`のあとに`reset` |
