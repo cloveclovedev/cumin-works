@@ -31,7 +31,7 @@
 | 週の記録 | `~/.local/state/cumin/quota-weeks.json`。週間制限の週ごとの使用率 ([利用制限の設計](../designs/usage-limits/index.md) の「週ごとの使用率は週の記録のファイルに残す」) | `cumin run` だけ |
 | 止める予約 | `~/.local/state/cumin/stop-request.json` | `cumin stop --after-current-runs` が書き、`cumin run` が消す |
 | モニターファイル | `~/.local/state/cumin/monitor.json`。cuminを外から見る道具 (メニューバーのアプリ) と `cumin status` が読む。`cumin run` は読まない ([モニターファイルとメニューバーのアプリの設計](status-menu-bar.md)) | `cumin run` だけ |
-| 報告した待つIssue | `${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen-<owner>-<repository>`。Maintainerのアカウントにある。Maintainerのセッションのskill `watch` のスクリプトが、GitHubから読んで報告した待つIssueを持つ。cuminは読まない ([Maintainerのセッションにskillを入れる](../operations/maintainer-skills.md)) | Maintainerのセッションのskill `watch` のスクリプトだけ |
+| 報告した待つIssue | `${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen/<owner>/<repository>`。Maintainerのアカウントにある。Maintainerのセッションのskill `watch` のスクリプトが、GitHubから読んで報告した待つIssueを持つ。cuminは読まない ([Maintainerのセッションにskillを入れる](../operations/maintainer-skills.md)) | Maintainerのセッションのskill `watch` のスクリプトだけ |
 | ログ | `~/.local/state/cumin/cumin.log` (標準出力) と `cumin.err.log` (標準エラー出力) | launchd |
 | LaunchAgent | `~/Library/LaunchAgents/dev.cloveclove.cumin.plist` | `cumin setup launchd` |
 | Agentのskill | `~/.local/state/cumin/skills/.claude/skills/<名前>/SKILL.md`。起動時に毎回上書きする ([Agentの実行の設計](agent-run.md) の「Claude Codeの起動」) | `cumin run` だけ |

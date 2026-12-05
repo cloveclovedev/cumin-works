@@ -991,7 +991,7 @@ CUMIN_LIVE=1 CUMIN_LIVE_REPO=<owner>/<repo> go test -count=1 -timeout 4h -run Te
 6. sandbox を clone し、そのディレクトリで `claude` を起動する。[Maintainerのセッションにskillを入れる](../operations/maintainer-skills.md) の「インストールする」に従い、`cumin-maintainer` を local scope で入れる。
 7. 権限のルールは、「記録・変更」の列が `-` のものだけを入れてよい。`GitHub` と `Host` のルールは入れない。入れると、行4 (聞いてから書く) を確かめられない。
 8. `gh api user --jq .login` が人のアカウントを出すことを確かめる。続けて、待ち受けの報告したIssueのファイルを、W1 から W4 で埋める。
-   - 前の実行のファイル (`${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen-<owner>-<repository>`) が残っていれば、消す。
+   - 前の実行のファイル (`${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen/<owner>/<repository>`) が残っていれば、消す。
    - sandbox の clone のディレクトリの端末で、`<plugin directory>/skills/watch/wait-for-waiting.sh --timeout 180` を1回動かす。`<plugin directory>` は、plugin を入れた場所である ([Maintainerのセッションにskillを入れる](../operations/maintainer-skills.md) の「権限のルール」)。
    - W1 から W4 の4行が出て、終了コード0で終わればよい。W5 は、別のアカウントが担当者なので出ない。
 
@@ -1040,7 +1040,7 @@ CUMIN_LIVE=1 CUMIN_LIVE_REPO=<owner>/<repo> go test -count=1 -timeout 4h -run Te
 - 準備で使った場面 (Plan-1、Merge-1、Accept-1、Fail-1) の後片付けを、それぞれの節のとおりに行う。
 - W1 から W5 の担当者を外す。
 - 止めた launchd の cumin を戻す。
-- 待ち受けの報告したIssueのファイル (`${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen-<owner>-<repository>`) を消す。次の実行の手順8で、そのときの待つIssueから埋め直すためである。
+- 待ち受けの報告したIssueのファイル (`${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen/<owner>/<repository>`) を消す。次の実行の手順8で、そのときの待つIssueから埋め直すためである。
 - plugin を残さないなら、`claude plugin uninstall cumin-maintainer@cumin-works --scope local` で外す。
 
 ### 記録
