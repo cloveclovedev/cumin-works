@@ -38,7 +38,7 @@ func TestHostSkill_NamesEveryCommandAndLinksToTheGuide(t *testing.T) {
 	}
 
 	commands, _ := section(text, "Commands")
-	if !strings.Contains(commands, "`$CUMIN_SOURCE_DIR/docs/ja/guides/host-tools.md`") {
+	if !strings.Contains(commands, "`$CUMIN_SOURCE_DIR/docs/ja/operations/host-tools.md`") {
 		t.Error("the section \"## Commands\" does not link to host-tools.md for the options of the tools")
 	}
 	read, changes, ok := strings.Cut(commands, "Changes the Host, so ask first:")
@@ -76,7 +76,7 @@ func TestHostSkill_NamesEveryCommandAndLinksToTheGuide(t *testing.T) {
 // skill or the guide names for a script is an option of that script.
 func TestHostSkill_NamesOnlyOptionsThatTheScriptsHave(t *testing.T) {
 	root := filepath.Join("..", "..")
-	guide := readText(filepath.Join(root, "docs", "ja", "guides"), "host-tools.md")
+	guide := readText(filepath.Join(root, "docs", "ja", "operations"), "host-tools.md")
 	for _, want := range []string{
 		"| `scripts/install.sh --after-current-runs` |",
 		"| `scripts/cumin-health.sh` |",
@@ -90,7 +90,7 @@ func TestHostSkill_NamesOnlyOptionsThatTheScriptsHave(t *testing.T) {
 	}
 	// The diagram of the guide is rendered again after its source.
 	for _, name := range []string{"host-tools.puml", "host-tools.svg"} {
-		if !strings.Contains(readText(filepath.Join(root, "docs", "ja", "guides"), name), "install.sh --after-current-runs") {
+		if !strings.Contains(readText(filepath.Join(root, "docs", "ja", "operations"), name), "install.sh --after-current-runs") {
 			t.Errorf("%s lacks the tool install.sh --after-current-runs", name)
 		}
 	}

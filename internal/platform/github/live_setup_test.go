@@ -13,7 +13,7 @@ import (
 
 const protectedPathsCheck = "cumin-protected-paths"
 
-// TestLiveSetupChecks runs the checks of docs/ja/development/github-app-setup.md
+// TestLiveSetupChecks runs the checks of docs/ja/operations/github-app-setup.md
 // ("確認すること") on the sandbox repository. It needs the four registered Apps,
 // their installation on the sandbox, and the repository setup of
 // scripts/setup-repo.sh with --core-app.

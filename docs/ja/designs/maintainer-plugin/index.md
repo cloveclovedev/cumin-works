@@ -1,6 +1,6 @@
 # Maintainerのpluginの設計
 
-plugin `cumin-maintainer` のskill `session-start` が、判断を待つIssueをどこから読み、どの形で示すかを決める。skill `watch` が、新しく待つIssueをどこから読むかも決める。判断の4つのskillが、判断のための報告をどの形で書くかと、skill `plan-review` が計画を要求Issueとどう比べるかも決める。pluginの入れ方と権限のルールは、[Maintainerのセッションにskillを入れる](../../guides/maintainer-skills.md) にある。
+plugin `cumin-maintainer` のskill `session-start` が、判断を待つIssueをどこから読み、どの形で示すかを決める。skill `watch` が、新しく待つIssueをどこから読むかも決める。判断の4つのskillが、判断のための報告をどの形で書くかと、skill `plan-review` が計画を要求Issueとどう比べるかも決める。pluginの入れ方と権限のルールは、[Maintainerのセッションにskillを入れる](../../operations/maintainer-skills.md) にある。
 
 ## 要件
 
@@ -61,7 +61,7 @@ skill `watch` は、スクリプト `wait-for-waiting.sh` を裏で動かす。�
 - 採らなかった案: skillごとに自分の形を持つ。`merge-decision` の4つの見出し、`plan-review` の表、`decision-request` の3つの部分があり、Maintainerが形ごとに覚えることになった。
 - 採らなかった案: 報告の形を `rules.md` に入れる。判断を準備しないskill (`hand-over`、`host` など) にも、使わない形が入る。
 - 採らなかった案: GitHubに記録が残る操作の前の質問 (承認の決まった質問など) も、この形にする。質問は1つの操作の許しで、報告のあとに、元の形のまま聞く。
-- 細部: 5つの部分の中身は、[Maintainerのセッションにskillを入れる](../../guides/maintainer-skills.md) の「判断のための報告」にある。
+- 細部: 5つの部分の中身は、[Maintainerのセッションにskillを入れる](../../operations/maintainer-skills.md) の「判断のための報告」にある。
 
 ### 計画の確認は、sub-issueを要求Issueと比べ、Plannerへの指示を下書きする
 

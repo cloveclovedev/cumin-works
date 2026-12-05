@@ -22,7 +22,7 @@ var cleanupRoles = []config.Role{config.RoleImplementer, config.RoleReviewer, co
 // so once, and cumin does not check it again until it restarts. The
 // snapshot shows only the sub-issues of open requirement issues, so the
 // worktree of an issue that it does not show stays too (the manual
-// procedure in docs/ja/development/work-directory.md removes it).
+// procedure in docs/ja/operations/work-directory.md removes it).
 func (s *Service) cleanUp(ctx context.Context, log *slog.Logger, target Target, snapshot Snapshot) {
 	repository := target.Repository.String()
 	for _, number := range IssuesToCleanUp(snapshot) {

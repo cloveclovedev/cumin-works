@@ -16,7 +16,7 @@ const (
 
 // appPermissions is the one table of the repository permissions of each
 // GitHub App. It must match the table in
-// docs/ja/development/github-app-setup.md. The setup command builds the App
+// docs/ja/operations/github-app-setup.md. The setup command builds the App
 // manifests from this table, and every installation token is limited to it.
 //
 // GitHub adds "metadata: read" by itself, so the table does not list it. No
@@ -39,7 +39,7 @@ var appPermissions = map[string]map[string]string{
 		// scripts/setup-repo/ keep its branch writes on cumin/diagrams and
 		// stop tags. They do not stop releases, repository_dispatch, or
 		// commit comments; the Implementer has the same reach
-		// (docs/ja/development/github-app-setup.md).
+		// (docs/ja/operations/github-app-setup.md).
 		"contents": permissionWrite,
 	},
 	string(config.RoleImplementer): {

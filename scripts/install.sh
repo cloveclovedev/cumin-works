@@ -118,7 +118,7 @@ if [ "$after_runs" -eq 1 ]; then
   # stopped.
   echo "step 2 of 6: check the LaunchAgent $target"
   launchctl print "$target" >/dev/null 2>&1 ||
-    die "the LaunchAgent is not loaded, so there is nothing to replace. See docs/ja/development/setup-guide.md"
+    die "the LaunchAgent is not loaded, so there is nothing to replace. See docs/ja/operations/setup-guide.md"
   check_program
   echo "step 3 of 6: build"
 fi
@@ -192,7 +192,7 @@ target="gui/$(id -u)/$label"
 # A Host where cumin was never set up has nothing to restart. Say so and
 # finish: the binary is installed, which is what the caller asked for.
 if ! launchctl print "$target" >/dev/null 2>&1; then
-  echo "the LaunchAgent is not loaded, so there was nothing to restart. Load it with \"launchctl bootstrap gui/\$(id -u) $plist\". See docs/ja/development/setup-guide.md"
+  echo "the LaunchAgent is not loaded, so there was nothing to restart. Load it with \"launchctl bootstrap gui/\$(id -u) $plist\". See docs/ja/operations/setup-guide.md"
   exit 0
 fi
 

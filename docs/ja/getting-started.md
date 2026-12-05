@@ -44,11 +44,11 @@ go build -o cumin ./cmd/cumin
 ./cumin --help
 ```
 
-Hostに置いて使うときは、`scripts/install.sh` を使う。ビルドして `~/.local/bin/cumin` に置く (`--prefix` で場所を変えられる)。`--restart` を付けると、launchd で動いている cumin を新しいバイナリに入れ替える。`--restart` は実行中のAgentを取り消す。`--after-current-runs` を付けると、実行中のAgentが終わるのを待ってから入れ替える ([セットアップの手順](development/setup-guide.md) の手順4)。
+Hostに置いて使うときは、`scripts/install.sh` を使う。ビルドして `~/.local/bin/cumin` に置く (`--prefix` で場所を変えられる)。`--restart` を付けると、launchd で動いている cumin を新しいバイナリに入れ替える。`--restart` は実行中のAgentを取り消す。`--after-current-runs` を付けると、実行中のAgentが終わるのを待ってから入れ替える ([セットアップの手順](operations/setup-guide.md) の手順4)。
 
 ## 今できること
 
-`cumin run` は、常駐して定期確認を行う。今できるのは、着手 (「request the implementation」)、Implementerの実行、実行のあとのPull Requestの検証 (「wait for the checks」)、必須のcheckが通ったIssueのReviewerへの依頼 (「request the review」)、指摘の修正の依頼 (「request a review fix」)、承認されたPull Requestのmerge (「start the merge」) とMaintainerへの判断の依頼 (「ask for the merge decision」)、Maintainerの承認のあとのmerge (「start the merge」)、上限での原因の整理 (「request the cause」) までである。あわせて、IssueのラベルをPull Requestにコピーし (「copy the labels to the pull request」)、mergeのあとに残った作業をフォローアップノートとして要求Issueにコピーする (「write the follow-up note」)。設定ファイルの書き方は [設定の一覧](development/configuration.md) にある。
+`cumin run` は、常駐して定期確認を行う。今できるのは、着手 (「request the implementation」)、Implementerの実行、実行のあとのPull Requestの検証 (「wait for the checks」)、必須のcheckが通ったIssueのReviewerへの依頼 (「request the review」)、指摘の修正の依頼 (「request a review fix」)、承認されたPull Requestのmerge (「start the merge」) とMaintainerへの判断の依頼 (「ask for the merge decision」)、Maintainerの承認のあとのmerge (「start the merge」)、上限での原因の整理 (「request the cause」) までである。あわせて、IssueのラベルをPull Requestにコピーし (「copy the labels to the pull request」)、mergeのあとに残った作業をフォローアップノートとして要求Issueにコピーする (「write the follow-up note」)。設定ファイルの書き方は [設定の一覧](operations/configuration.md) にある。
 
 ```sh
 go run ./cmd/cumin run --config <設定ファイル>
@@ -67,7 +67,7 @@ go run ./cmd/cumin run --config <設定ファイル>
 9. 実行が異常終了したときは、同じ依頼を同じ作業場所で1回だけやり直す。新しいAgentの実行なので、利用枠を使う。cuminを止めたときの異常終了は、やり直さない。
 10. 先に進めないときは、Maintainerに戻す。Issueにコメントを付け、ラベルを `cumin/status/awaiting-decision` に替えて、通知する。コメントは、結果が `blocked` ならAgentが返した理由そのもの、それ以外なら cumin が書く (どの確認で落ちたか、または2回の異常終了の種類)。`blocked` はやり直さない。
 11. リポジトリの定期確認が、同じ理由で3回続けて失敗したら、1回だけ通知する。次に知らせるのは、そのリポジトリの定期確認が成功したあとである。
-12. 通知は Discord の webhook で届く。アドレスは Keychain にあり ([セットアップの手順](development/setup-guide.md))、出すかどうかは設定 `notify.discord.enabled` が決める。アドレスがなくても cumin は起動し、起動のログに警告が出る。
+12. 通知は Discord の webhook で届く。アドレスは Keychain にあり ([セットアップの手順](operations/setup-guide.md))、出すかどうかは設定 `notify.discord.enabled` が決める。アドレスがなくても cumin は起動し、起動のログに警告が出る。
 
 Implementer の実行は、本物の Claude Code を起動し、利用枠を使う。
 
@@ -79,7 +79,7 @@ Implementer の実行は、本物の Claude Code を起動し、利用枠を使�
 
 `--config` を省くと、`~/.config/cumin/config.toml` を読む。cumin を止めたときに `cumin/status/implementing` のまま残ったIssueは、自動では回収されない。Maintainerが `cumin/status/ready` を付け直すと、次の定期確認で着手し直す ([Issueのラベルと状態遷移](requirements/workflow/issue-states.md) の「v0.1では実装しないこと」)。
 
-常駐させるときは、ターミナルではなく launchd から起動する。`cumin setup launchd` が、今のユーザの LaunchAgent を書き出し、`launchctl` のコマンドを表示する。手順は [セットアップの手順](development/setup-guide.md) の手順4にある。launchd から動かすと、ログは標準出力ではなく `~/.local/state/cumin/cumin.log` に出る。
+常駐させるときは、ターミナルではなく launchd から起動する。`cumin setup launchd` が、今のユーザの LaunchAgent を書き出し、`launchctl` のコマンドを表示する。手順は [セットアップの手順](operations/setup-guide.md) の手順4にある。launchd から動かすと、ログは標準出力ではなく `~/.local/state/cumin/cumin.log` に出る。
 
 5h枠のしきい値で着手が止まったとき、その5h枠を使い切ってよければ、Hostで `cumin quota allow` を実行する (「resume agent starts」)。`cumin run` が最後に読んだ5h枠のリセット時刻を、`~/.local/state/cumin/quota-allowance.json` に書く。次の定期確認から、その時刻まで5h枠のしきい値が100%になる。weekly枠のペースの上限は変わらない。`cumin run` がまだ使用率を読んでいないとき、または最後に読んだ5h枠が既にリセットされたときは、何も書かずに0以外の終了コードで終わる。
 

@@ -94,7 +94,7 @@ scripts/render-diagrams.sh --check <base>
 ```
 
 - 対象は、`docs/` の下で `.puml` かSVGが `<base>` と違う図である。Gitがまだ管理していないファイルも含む。
-- [tools/plantuml/](../../../tools/plantuml/) の下のファイル (書き出す側) が `<base>` と違うときは、`docs/` の下の全ての図を対象にする。
+- [tools/plantuml/](../../../tools/plantuml) の下のファイル (書き出す側) が `<base>` と違うときは、`docs/` の下の全ての図を対象にする。
 - 対象の図がないときは、そう表示して終了コード0で終わる。Dockerは使わない。
 - 書き出し先は一時ディレクトリである。作業ツリーのファイルは変えない。
 

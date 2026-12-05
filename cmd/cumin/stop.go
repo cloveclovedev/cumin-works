@@ -46,7 +46,7 @@ func runStop(args []string, stdout, stderr io.Writer) int {
 	// The flag is required, so that the command says what it does. A stop
 	// at once is SIGTERM, which this command does not send.
 	if !*afterRuns {
-		fmt.Fprintf(stderr, "cumin stop: --after-current-runs is required. To stop at once, send SIGTERM to cumin run (docs/ja/development/setup-guide.md)\n%s\n", stopUsage)
+		fmt.Fprintf(stderr, "cumin stop: --after-current-runs is required. To stop at once, send SIGTERM to cumin run (docs/ja/operations/setup-guide.md)\n%s\n", stopUsage)
 		return exitBadUsage
 	}
 

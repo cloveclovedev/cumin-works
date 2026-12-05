@@ -212,7 +212,7 @@ func readNotifier(ctx context.Context, logger *slog.Logger) (*notify.Notifier, s
 type missingWebhook struct{}
 
 func (missingWebhook) Send(context.Context, string) error {
-	return fmt.Errorf("no Discord webhook URL: the Keychain item %s/%s is missing. Store it (docs/ja/development/setup-guide.md) or set notify.discord.enabled = false",
+	return fmt.Errorf("no Discord webhook URL: the Keychain item %s/%s is missing. Store it (docs/ja/operations/setup-guide.md) or set notify.discord.enabled = false",
 		keychain.Service, keychain.DiscordWebhookAccount)
 }
 

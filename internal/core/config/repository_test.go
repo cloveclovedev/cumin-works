@@ -252,7 +252,7 @@ func TestWithRepository_ProtectedPathsAreTheListOfTheFileOrTheDefaultList(t *tes
 	}
 }
 
-// The example of docs/ja/development/configuration.md, section on the
+// The example of docs/ja/operations/configuration.md, section on the
 // repository settings file. A key of the root that stands after a table
 // belongs to that table in TOML, so the example is checked here.
 func TestWithRepository_TheExampleOfTheDocumentation(t *testing.T) {
@@ -276,7 +276,7 @@ model = "sonnet"
 	}
 }
 
-// The example of docs/ja/development/configuration.md, topic on the tool
+// The example of docs/ja/operations/configuration.md, topic on the tool
 // checks.
 func TestWithRepository_TheExampleOfTheToolChecksOfTheDocumentation(t *testing.T) {
 	const example = `

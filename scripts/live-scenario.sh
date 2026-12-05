@@ -109,7 +109,7 @@ done
 
 [ -f "$sandbox_config" ] || die "the settings file for the sandbox $sandbox_config is missing"
 launchctl print "$target" >/dev/null 2>&1 ||
-  die "the LaunchAgent is not loaded, so there is no cumin to run the scenario. See docs/ja/development/setup-guide.md"
+  die "the LaunchAgent is not loaded, so there is no cumin to run the scenario. See docs/ja/operations/setup-guide.md"
 [ -f "$plist" ] || die "the job $label is loaded, but $plist is missing, so the Host settings file is unknown. Write the plist again with \"cumin setup launchd\", then reload the job"
 # The Host settings file is the argument after --config in the plist: the
 # file that the cumin of the LaunchAgent reads.

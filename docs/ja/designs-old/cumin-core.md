@@ -15,7 +15,7 @@
 扱わないこと:
 
 - 何をするか。要件文書にあり、ここでは繰り返さない。
-- 設定のキー。この文書では決めない。[設定の一覧](../development/configuration.md) にある。
+- 設定のキー。この文書では決めない。[設定の一覧](../operations/configuration.md) にある。
 - 定期確認の判定と、そのきっかけで動く動作。[定期確認の設計](poll.md) にある。
 
 ## 設計
@@ -31,8 +31,8 @@
 | 週の記録 | `~/.local/state/cumin/quota-weeks.json`。週間制限の週ごとの使用率 ([利用制限の設計](../designs/usage-limits/index.md) の「週ごとの使用率は週の記録のファイルに残す」) | `cumin run` だけ |
 | 止める予約 | `~/.local/state/cumin/stop-request.json` | `cumin stop --after-current-runs` が書き、`cumin run` が消す |
 | モニターファイル | `~/.local/state/cumin/monitor.json`。cuminを外から見る道具 (メニューバーのアプリ) と `cumin status` が読む。`cumin run` は読まない ([モニターファイルとメニューバーのアプリの設計](status-menu-bar.md)) | `cumin run` だけ |
-| 引き継ぎのメモ | `~/.local/state/cumin/hand-over.md`。Maintainerのセッションが、次のセッションのために書く。cuminは読まない ([Maintainerのセッションにskillを入れる](../guides/maintainer-skills.md)) | Maintainerのセッションのskill `hand-over` だけ |
-| 報告した待つIssue | `${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen-<owner>-<repository>`。Maintainerのアカウントにある。Maintainerのセッションのskill `watch` のスクリプトが、GitHubから読んで報告した待つIssueを持つ。cuminは読まない ([Maintainerのセッションにskillを入れる](../guides/maintainer-skills.md)) | Maintainerのセッションのskill `watch` のスクリプトだけ |
+| 引き継ぎのメモ | `~/.local/state/cumin/hand-over.md`。Maintainerのセッションが、次のセッションのために書く。cuminは読まない ([Maintainerのセッションにskillを入れる](../operations/maintainer-skills.md)) | Maintainerのセッションのskill `hand-over` だけ |
+| 報告した待つIssue | `${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen-<owner>-<repository>`。Maintainerのアカウントにある。Maintainerのセッションのskill `watch` のスクリプトが、GitHubから読んで報告した待つIssueを持つ。cuminは読まない ([Maintainerのセッションにskillを入れる](../operations/maintainer-skills.md)) | Maintainerのセッションのskill `watch` のスクリプトだけ |
 | ログ | `~/.local/state/cumin/cumin.log` (標準出力) と `cumin.err.log` (標準エラー出力) | launchd |
 | LaunchAgent | `~/Library/LaunchAgents/dev.cloveclove.cumin.plist` | `cumin setup launchd` |
 | Agentのskill | `~/.local/state/cumin/skills/.claude/skills/<名前>/SKILL.md`。起動時に毎回上書きする ([Agentの実行の設計](agent-run.md) の「Claude Codeの起動」) | `cumin run` だけ |
@@ -57,7 +57,7 @@
 
 - 秘密鍵の項目を Client ID で引くのは、設定ファイルにある値だけで項目が決まり、App の名前や Organization の名前をコードに埋め込まずに済むためである。
 - 秘密鍵の値は、PEMをbase64で1行にしたものにする。改行を含む値を `security` の `-w` で読むと、16進の文字列で返るためである。base64で1行にした値は、そのままの形で返る (2026-09-20に実機で確かめた)。
-- 読み書きと削除の全てで、keychainのファイルのパスを指定する。既定のkeychainのパスは、`security default-keychain` で求める。パスを指定しないと、読み取りと削除は検索リストの全体を探すので、別のkeychainにある同じ名前の項目に届くことがある (`man security`、実測 104)。手順書の、読み取りと削除の `security` のコマンドも、同じ理由でkeychainを指定する。項目を足すコマンドは、指定しない。指定したファイルがないと、エラーにならずに既定のkeychainに書くためである ([GitHub Appの登録手順](../development/github-app-setup.md) の注意)。
+- 読み書きと削除の全てで、keychainのファイルのパスを指定する。既定のkeychainのパスは、`security default-keychain` で求める。パスを指定しないと、読み取りと削除は検索リストの全体を探すので、別のkeychainにある同じ名前の項目に届くことがある (`man security`、実測 104)。手順書の、読み取りと削除の `security` のコマンドも、同じ理由でkeychainを指定する。項目を足すコマンドは、指定しない。指定したファイルがないと、エラーにならずに既定のkeychainに書くためである ([GitHub Appの登録手順](../operations/github-app-setup.md) の注意)。
 - 書くときは、値を `security -i` の標準入力で渡す。プロセスの引数は誰でも読めるので、値を引数に入れない。
 - keychainのファイルのパスを指定して書くときは、先にファイルがあることを確かめる。ファイルがないと、`security add-generic-password` はエラーにならずに、既定のkeychainに書き込む (2026-09-20に実機で確かめた)。
 - launchd が起動したプロセス (ログイン中のユーザの LaunchAgent) は、`security` で作った項目を、確認の画面なしで `security` から読める (2026-09-20に実機で確かめた)。login keychain が開いていることが前提である。ログインしていない状態や、他のアプリが作った項目では、確かめていない。
@@ -309,7 +309,7 @@ riskの基準は、PlannerとReviewerがそのまま受け取る文章である�
 - GitHub Appの権限の表は、公開と非公開で1つにする。非公開のリポジトリのために足す権限は、全てのインストールに足す。表が2つあると、準備の手順と `cumin setup` の権限の確認が、リポジトリの種類で分かれるためである。
 - 足す権限は、`cumin-core` の3つだけである。Checks: Read-only、Commit statuses: Read-only、Actions: Read-only (公式: Permissions required for GitHub Apps。実測 148、155)。checkを読むのは `cumin-core` だけで、読み方は [定期確認の設計](poll.md) の「定期確認で読む内容」にある。
   - Planner、Implementer、Reviewer のAppには、何も足さない。失敗したcheckの内容は、cuminが読んで依頼に入れる。cloneとfetchに要る Contents は、4つのAppがもう持っている (実測 149)。rulesetと必須のcheckの一覧は、今の権限で読める (実測 146)。
-  - 権限を変える道は、1つである。表を変え、Maintainerが `cumin setup` の案内に従ってAppの権限を変え、Organizationで新しい権限を承認する ([セットアップの手順](../development/setup-guide.md))。
+  - 権限を変える道は、1つである。表を変え、Maintainerが `cumin setup` の案内に従ってAppの権限を変え、Organizationで新しい権限を承認する ([セットアップの手順](../operations/setup-guide.md))。
   - 受け入れた不利益: 公開のリポジトリだけを使うOrganizationも、読むために要らない3つの権限を承認する。
   - 採らなかった案: 3つの権限を4つのAppの全てに足す。Agentは、checkをGitHubから読まなくても仕事ができる。使わない権限は持たせない。
   - 採らなかった案: 非公開のリポジトリのインストールにだけ足す。権限はAppごとに1つで、インストールごとには変えられない。別のAppを登録することになる。
