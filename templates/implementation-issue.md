@@ -90,5 +90,5 @@ Out of scope:
 `go test -race -run CheckFix ./internal/workflow/` passes; `gofmt -l .` prints nothing.
 
 ## Related documents
-- `issue-states.md` ("request a check fix", "stop for failed checks", sessions), `agents/implementer.md` (request kind "check fix"), `designs/poll.md`, `designs/agent-run.md` (`--resume`), `development/configuration.md` (`max_check_fix_requests`)
+- `issue-states.md` ("request a check fix", "stop for failed checks", sessions), `agents/implementer.md` (request kind "check fix"), `designs/poll.md`, `designs/agent-run.md` (`--resume`), `operations/configuration.md` (`max_check_fix_requests`)
 ````

@@ -93,7 +93,7 @@ rm ~/Library/LaunchAgents/dev.cloveclove.cumin-status-bar.plist
 
 | 行 | 意味 | すること |
 |---|---|---|
-| `cumin stopped: the monitor file is old` | 最後の定期確認から、上限 (初期値は180秒) を超えた。`cumin run` が止まっているか、定期確認の1回りが終わっていない | cuminが動いているか確かめる ([セットアップの手順](../development/setup-guide.md) の `launchctl print`)。`poll_interval` を長くしたHostでは、下の `stale_after_sec` も長くする |
+| `cumin stopped: the monitor file is old` | 最後の定期確認から、上限 (初期値は180秒) を超えた。`cumin run` が止まっているか、定期確認の1回りが終わっていない | cuminが動いているか確かめる ([セットアップの手順](setup-guide.md) の `launchctl print`)。`poll_interval` を長くしたHostでは、下の `stale_after_sec` も長くする |
 | `cumin stopped: no monitor file` | モニターファイルがない。`cumin run` が、このHostでまだ定期確認を終えていない | cuminを起動する |
 | `cumin stopped: the monitor file is unreadable` | ファイルを読めない、または形が違う | cuminを新しくして起動し直す。次の定期確認が上書きする |
 | `The monitor file has version <n>. Update this app.` | cuminが、アプリの知らない新しい形式で書いている | アプリをビルドし直して起動し直す |
@@ -128,4 +128,4 @@ rm ~/Library/LaunchAgents/dev.cloveclove.cumin-status-bar.plist
 
 - 音の名前は、`/System/Library/Sounds` にあるファイルの、拡張子を除いた名前である。
 - 型が違う値と、知らない値のキーは、初期値になる。ファイルが読めないときは、全て初期値になる。
-- この設定は、cuminの設定 ([設定の一覧](../development/configuration.md)) とは別である。cuminは読まない。
+- この設定は、cuminの設定 ([設定の一覧](configuration.md)) とは別である。cuminは読まない。

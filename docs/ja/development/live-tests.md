@@ -12,11 +12,11 @@
 
 ## 前提
 
-- [セットアップの手順](setup-guide.md) の手順1〜3が済んでいる。
+- [セットアップの手順](../operations/setup-guide.md) の手順1〜3が済んでいる。
   - 4つの GitHub App が登録され、sandbox のリポジトリにインストールされている。
   - Host の設定ファイルに Client ID があり、Keychain に秘密鍵がある。
   - sandbox に `scripts/setup-repo.sh <owner>/<repo> --core-app <slug> --implementer-app <slug>` を実行してある。
-- これらのテストの sandbox は、公開のリポジトリである。テストは、公開のリポジトリでの GitHub の振る舞いを確かめるものだからである。テストは最初に、認証なしでリポジトリを読めることを確かめ、読めなければ止まる。cumin そのものは、ruleset を使えるプランの非公開のリポジトリでも動く ([セットアップの手順](setup-guide.md) の「前提」)。非公開のリポジトリの事実は、下の「非公開のリポジトリの測定」のテストが、別のリポジトリで測る。
+- これらのテストの sandbox は、公開のリポジトリである。テストは、公開のリポジトリでの GitHub の振る舞いを確かめるものだからである。テストは最初に、認証なしでリポジトリを読めることを確かめ、読めなければ止まる。cumin そのものは、ruleset を使えるプランの非公開のリポジトリでも動く ([セットアップの手順](../operations/setup-guide.md) の「前提」)。非公開のリポジトリの事実は、下の「非公開のリポジトリの測定」のテストが、別のリポジトリで測る。
 - sandbox の保護されたパスの一覧 (`.cumin/config.toml` の `protected_paths`) に `CLAUDE.md` があり、`live/` を守っていない。テストは `live/CLAUDE.md` (保護されている) と `live/<日時>.md` (保護されていない) を使う。ファイルがなければ、初期値の一覧が使われるので、そのままでよい。合っていなければ、テストは Pull Request を作る前に止まる。
 - `TestLiveGitHubFacts` には、sandbox に次の2つが要る。リポジトリの管理者が用意する。
   - `internal/platform/github/testdata/cumin-live-fixture.yml` を `.github/workflows/cumin-live-fixture.yml` として、既定のブランチに置く。main は保護されているので、Pull Request で入れる。
@@ -66,7 +66,7 @@ fixture の workflow は、sandbox の全ての Pull Request で動く。`live-f
 
 | テスト | 内容 |
 |---|---|
-| `TestLiveSetupChecks` | [GitHub Appの登録手順](github-app-setup.md) の「確認すること」。main への push と merge の拒否、cumin-core による merge、Issue と sub-issue と blocked by、approve、表示名、保護されたパスのcheck、作成者の種類 |
+| `TestLiveSetupChecks` | [GitHub Appの登録手順](../operations/github-app-setup.md) の「確認すること」。main への push と merge の拒否、cumin-core による merge、Issue と sub-issue と blocked by、approve、表示名、保護されたパスのcheck、作成者の種類 |
 | `TestLive_AgentEnvironment` (`internal/agent`) | cumin が Agent のために組み立てる環境 ([Agentの実行の設計](../designs/agent-run.md) の「Agentの環境」) で、本物の git と gh を動かす。Implementer App の token と bot の身元を `Service` と同じ手順で用意し、sandbox の worktree で `git config --show-origin` に Host のファイルが出ないこと、commit と push と `gh pr create` が通ること、Pull Request の作成者と commit の作者が Implementer App の bot であることを確かめる。Claude Code は起動せず、利用枠を使わない。Pull Request は閉じ、ブランチと worktree は消す |
 | `TestLive_AgentRunOnSandbox` (`internal/agent`) | 本物の Claude Code を `Service.Start` で起動し (使用率の最小実行と Implementer の実行の 2 回、利用枠を使う)、sandbox の worktree でファイルを 1 つ commit して push し、`gh pr create` で Pull Request を開かせる。Pull Request の作成者と commit の作者が Implementer App の bot であることを確かめる。起動の記録の確認 (`init` イベント) も本物の実行で通る。Pull Request は閉じ、ブランチと worktree は消す |
 | `TestLiveGitHubFacts` | cumin の実装が前提にする GitHub の事実。check run と commit status の読み取り、token の絞り込み、飛ばされた必須のcheckと merge、失敗したcheckについて読める範囲、レビューの `state` と `commit_id`、`Closes #N` で sub-issue が閉じること、GraphQL の項目、`rules/branches`、@メンション、Pull Request へのラベル |
@@ -86,7 +86,7 @@ fixture の workflow は、sandbox の全ての Pull Request で動く。`live-f
 
 - GitHub Team プランの Organization の、非公開のリポジトリである。公開のリポジトリなら、テストは最初に止まる。
 - 4つの GitHub App がインストールされている。Host の設定ファイルにその Organization の Client ID があり、Keychain に秘密鍵がある。
-- cumin-core の App が、権限の表 ([GitHub Appの登録手順](github-app-setup.md)) の権限を持ち、インストールで承認されている。Checks、Commit statuses、Actions の Read-only を含む。足りないと、GitHub は token の求めを断り、テストは最初に止まる。権限は `cumin setup github-apps` の案内で変える ([セットアップの手順](setup-guide.md) の「登録済みの App の権限を変える」)。
+- cumin-core の App が、権限の表 ([GitHub Appの登録手順](../operations/github-app-setup.md)) の権限を持ち、インストールで承認されている。Checks、Commit statuses、Actions の Read-only を含む。足りないと、GitHub は token の求めを断り、テストは最初に止まる。権限は `cumin setup github-apps` の案内で変える ([セットアップの手順](../operations/setup-guide.md) の「登録済みの App の権限を変える」)。
 - `scripts/setup-repo.sh <owner>/<repo> --core-app <slug> --implementer-app <slug>` を実行してある。ruleset が作られなければ、その結果も事実である。そのままテストを実行する。
 - GitHub Actions の workflow が動いた Pull Request が、1つ以上ある。テストは、最後に更新された Pull Request の先頭の commit の check を読む。Pull Request を読めなければ、既定のブランチの先頭の commit を読む。
 - `cumin/diagrams` のブランチに、SVG のファイルが1つ以上ある。
@@ -201,7 +201,7 @@ fixture の workflow は、sandbox の全ての Pull Request で動く。`live-f
 
 ### 実行
 
-6. `./cumin run --config <設定ファイル>` を起動する。起動時のログは `skills written`、`cumin run starts`、`poll` の順に出る。足りないラベルがあれば、`cumin run starts` と `poll` の間に `created the label` が出る。Keychain に webhook のアドレスがなければ、`cumin run starts` の前に警告が1行出て、`notifications` は `none` になる ([セットアップの手順](setup-guide.md) の「通知のアドレスを Keychain に入れる」)。
+6. `./cumin run --config <設定ファイル>` を起動する。起動時のログは `skills written`、`cumin run starts`、`poll` の順に出る。足りないラベルがあれば、`cumin run starts` と `poll` の間に `created the label` が出る。Keychain に webhook のアドレスがなければ、`cumin run starts` の前に警告が1行出て、`notifications` は `none` になる ([セットアップの手順](../operations/setup-guide.md) の「通知のアドレスを Keychain に入れる」)。
 7. 実装Issueに `cumin/status/ready` を付ける。
 8. 次の定期確認から、ログがこの順に出る。
 
@@ -262,7 +262,7 @@ Implementer が `blocked` を返したときに、cumin が理由をIssueに書�
 ### 準備
 
 1. `go build -o cumin ./cmd/cumin` でバイナリを作る。
-2. webhook のアドレスを Keychain に入れる。まだなら `cumin setup notify --discord-webhook` を実行する ([セットアップの手順](setup-guide.md) の「通知のアドレスを Keychain に入れる」)。
+2. webhook のアドレスを Keychain に入れる。まだなら `cumin setup notify --discord-webhook` を実行する ([セットアップの手順](../operations/setup-guide.md) の「通知のアドレスを Keychain に入れる」)。
 3. 場面 Impl-1 と同じ形の設定ファイルを1つ作る。対象は sandbox だけ、`work_dir` は捨ててよい一時ディレクトリにする。`notify.discord.enabled` は初期値の `true` のままにする。
 4. sandbox に要求Issueを1つ作り、`cumin/type/requirement` だけを付ける (Impl-1 の手順3と同じ理由)。
 5. その sub-issue として実装Issueを1つ作り、`risk/low` を付ける。Implementer が必ず `blocked` を返す内容にする。決まっていないことが1つあり、推測では進めないと分かる題と本文にする。Agent は、決まっていないことに当たったら `blocked` を返す ([Agentに共通の要件](../requirements/agents/common.md))。
@@ -886,7 +886,7 @@ Maintainer が merge した Pull Request の残りの作業が、フォローア
 
 1. sandbox 用の Host の設定ファイルを、Host の設定ファイル (LaunchAgent に `--config` で渡したもの。テストは plist からそのパスを読む) とは別のファイルとして用意する。`repositories` を sandbox だけにし、`work_dir` を捨ててよいディレクトリにする。`poll_interval` は初期値のままでよい。`scripts/live-scenario.sh` が、実行の間だけ、この内容を Host の設定ファイルに置く。
 2. webhook のアドレスを Keychain に入れ、`notify.discord.enabled` を `true` のままにする (場面 Fail-1 の手順2)。
-3. cumin を置き、launchd で起動する ([セットアップの手順](setup-guide.md) の手順4)。
+3. cumin を置き、launchd で起動する ([セットアップの手順](../operations/setup-guide.md) の手順4)。
 
    ```sh
    scripts/install.sh
@@ -894,14 +894,14 @@ Maintainer が merge した Pull Request の残りの作業が、フォローア
    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/dev.cloveclove.cumin.plist
    ```
 
-   既に動いているなら、`scripts/install.sh --after-current-runs` で新しいバイナリに入れ替える ([Hostの一般の道具](../guides/host-tools.md) の「バイナリを入れ替える」)。実行中のAgentがないと分かっているときは、`scripts/install.sh --restart` でもよい。
+   既に動いているなら、`scripts/install.sh --after-current-runs` で新しいバイナリに入れ替える ([Hostの一般の道具](../operations/host-tools.md) の「バイナリを入れ替える」)。実行中のAgentがないと分かっているときは、`scripts/install.sh --restart` でもよい。
 4. sandbox に、`cumin/status/ready`、`cumin/status/planning`、`cumin/status/implementing`、`cumin/status/checking`、`cumin/status/reviewing` の付いた開いている Issue がないようにする。`scripts/live-scenario.sh` は、最初にこれを確かめ、あれば cumin を止める前に終わる。テストも、あれば何も作らずに止まる。
 
 テストは launchd の job を入れることも、止めることもしない。動いていることを確かめるだけである。cumin を止め、Host の設定ファイルを替え、起動し直すのは、`scripts/live-scenario.sh` である。
 
 ### 実行
 
-`scripts/live-scenario.sh` で実行する ([Hostの一般の道具](../guides/host-tools.md) の「実機の場面 E2E-1 を実行する」)。
+`scripts/live-scenario.sh` で実行する ([Hostの一般の道具](../operations/host-tools.md) の「実機の場面 E2E-1 を実行する」)。
 
 ```sh
 scripts/live-scenario.sh --repo <owner>/<repo> --config <sandbox 用の Host の設定ファイル>
@@ -988,11 +988,11 @@ CUMIN_LIVE=1 CUMIN_LIVE_REPO=<owner>/<repo> go test -count=1 -timeout 4h -run Te
 3. W1 から W5 の担当者を、表のとおりに手で付ける。cumin は担当者を付けない。1つのIssueの担当者は1人だけにする。
 4. cumin を止める。launchd の cumin が sandbox を対象にしているなら、それも止める。cumin が動いていると、待つIssueを動かし、通知も送るからである。
 5. 人のアカウントのマシンで、人が使う OS のアカウントにモニターファイル (`~/.local/state/cumin/monitor.json`) がないことを確かめる。`test -e ~/.local/state/cumin/monitor.json` が1で終わればよい。このアカウントでは、`cumin run` を動かしたことがない。
-6. sandbox を clone し、そのディレクトリで `claude` を起動する。[Maintainerのセッションにskillを入れる](../guides/maintainer-skills.md) の「インストールする」に従い、`cumin-maintainer` を local scope で入れる。
+6. sandbox を clone し、そのディレクトリで `claude` を起動する。[Maintainerのセッションにskillを入れる](../operations/maintainer-skills.md) の「インストールする」に従い、`cumin-maintainer` を local scope で入れる。
 7. 権限のルールは、「記録・変更」の列が `-` のものだけを入れてよい。`GitHub` と `Host` のルールは入れない。入れると、行4 (聞いてから書く) を確かめられない。
 8. `gh api user --jq .login` が人のアカウントを出すことを確かめる。続けて、待ち受けの報告したIssueのファイルを、W1 から W4 で埋める。
    - 前の実行のファイル (`${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen-<owner>-<repository>`) が残っていれば、消す。
-   - sandbox の clone のディレクトリの端末で、`<plugin directory>/skills/watch/wait-for-waiting.sh --timeout 180` を1回動かす。`<plugin directory>` は、plugin を入れた場所である ([Maintainerのセッションにskillを入れる](../guides/maintainer-skills.md) の「権限のルール」)。
+   - sandbox の clone のディレクトリの端末で、`<plugin directory>/skills/watch/wait-for-waiting.sh --timeout 180` を1回動かす。`<plugin directory>` は、plugin を入れた場所である ([Maintainerのセッションにskillを入れる](../operations/maintainer-skills.md) の「権限のルール」)。
    - W1 から W4 の4行が出て、終了コード0で終わればよい。W5 は、別のアカウントが担当者なので出ない。
 
    新しいファイルでの最初の呼び出しは、待つIssueを全て出す (`plugins/cumin-maintainer/skills/watch/SKILL.md`)。埋めなければ、手順12の待ち受けが W1 から W4 を先に報告し、行3と行6が成り立たない。

@@ -237,7 +237,7 @@ func TestAppToken_IsLimitedToOneRepositoryAndToThePermissionsOfTheApp(t *testing
 	}
 }
 
-// The values come from the table in docs/ja/development/github-app-setup.md.
+// The values come from the table in docs/ja/operations/github-app-setup.md.
 // Change the document and this test together.
 func TestSignJWT_HoldsExactlyTheThreeClaimsOfGitHub(t *testing.T) {
 	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)

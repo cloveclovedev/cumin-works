@@ -1,12 +1,12 @@
 # 既存のプロダクトにcuminを入れる
 
-すでに動いているプロダクトのリポジトリに、cuminを入れるときに決めることと、その順番。手順そのものは [セットアップの手順](../development/setup-guide.md) にある。この文書は、手順の前とあとで迷うところだけを書く。
+すでに動いているプロダクトのリポジトリに、cuminを入れるときに決めることと、その順番。手順そのものは [セットアップの手順](setup-guide.md) にある。この文書は、手順の前とあとで迷うところだけを書く。
 
 ## 前提
 
 - 対象のリポジトリの持ち主は、GitHubのOrganizationである。個人のアカウントのリポジトリは、まだ対象にしていない (#295)。
 - 対象のリポジトリは、公開 (public) か、rulesetを使えるプランの非公開 (private) である。Organization の非公開のリポジトリには、GitHub Team以上のプランが要る (公式: [About rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets)、[GitHub's plans](https://docs.github.com/en/get-started/learning-about-github/githubs-plans))。Freeプランの非公開のリポジトリでは、rulesetが使えないので、まだ動かさない (#296)。
-- 非公開のリポジトリでは、GitHub Actionsの時間が、プランに含まれる分から引かれる。公開のリポジトリでは、標準のrunnerは無料である (公式: [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions))。対象のリポジトリのCIと、cuminが入れる保護されたパスのcheckが、この時間を使う。詳しくは [セットアップの手順](../development/setup-guide.md) の「前提」にある。
+- 非公開のリポジトリでは、GitHub Actionsの時間が、プランに含まれる分から引かれる。公開のリポジトリでは、標準のrunnerは無料である (公式: [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions))。対象のリポジトリのCIと、cuminが入れる保護されたパスのcheckが、この時間を使う。詳しくは [セットアップの手順](setup-guide.md) の「前提」にある。
 - cumin本体を動かすHostは、macOSのマシンである。
 
 ## 1. どのリポジトリで動かすか
@@ -66,7 +66,7 @@ cuminは、必須のcheckが先頭のコミットで全て通るのを待って�
 - 最初の要求Issueは、Maintainerが書く。[要求Issueのテンプレート](../../../templates/requirement-issue.md) に従い、`cumin/type/requirement` と `cumin/status/ready` を付ける。
 - 最初は、小さく、結果を確かめやすいものにする。Plannerの分割、Implementerの実装、Reviewerのレビュー、mergeまでの流れを、1回通して見るためである。
 - 要求Issueどうしの順番は、blocked by で決める。先の要求Issueが閉じるまで、後の分割は始まらない。
-- 依存のないIssueのうち、先に進めたいものには、優先度のラベルを付ける。Organizationが既に優先度のラベルを使っているなら、その名前を `.cumin/config.toml` の `priority_labels` に書く ([設定の一覧](../development/configuration.md) の「優先度のラベル」)。
+- 依存のないIssueのうち、先に進めたいものには、優先度のラベルを付ける。Organizationが既に優先度のラベルを使っているなら、その名前を `.cumin/config.toml` の `priority_labels` に書く ([設定の一覧](configuration.md) の「優先度のラベル」)。
 
 ## 7. Maintainerのセッションにskillを入れる
 

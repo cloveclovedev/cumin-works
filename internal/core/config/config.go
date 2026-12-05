@@ -1,7 +1,7 @@
 // Package config loads the Host settings of cumin from a TOML file.
 //
 // The settings, defaults, and limits come from the settings table in
-// docs/ja/requirements/cumin-core.md. docs/ja/development/configuration.md
+// docs/ja/requirements/cumin-core.md. docs/ja/operations/configuration.md
 // lists the keys.
 package config
 

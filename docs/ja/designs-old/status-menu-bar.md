@@ -17,7 +17,7 @@
 扱わないこと:
 
 - ファイルに載せる事実をcuminがどう得るか。[定期確認の設計](poll.md) と [利用制限の設計](../designs/usage-limits/index.md) にある。
-- アプリのビルドと起動の手順、LaunchAgentのplist。[メニューバーのアプリを作って起動する](../guides/status-menu-bar.md) にある。
+- アプリのビルドと起動の手順、LaunchAgentのplist。[メニューバーのアプリを作って起動する](../operations/status-menu-bar.md) にある。
 - GitHubをアプリから読むこと、macOS以外のOS。#392 が範囲の外としている。
 
 ## 設計
@@ -181,7 +181,7 @@
 ### アプリの設定
 
 - 場所は `~/.config/cumin/status-bar.json` で、Operatorが編集する。全てのキーは任意で、ないキーは初期値になる。ファイルがない、または読めないときは、全て初期値にする。
-- TOMLにしない。標準ライブラリにTOMLの読み取りがなく、third-partyの依存を持たないためである。cuminの設定の一覧 ([設定の一覧](../development/configuration.md)) には載せず、ガイド (#507) に書く。
+- TOMLにしない。標準ライブラリにTOMLの読み取りがなく、third-partyの依存を持たないためである。cuminの設定の一覧 ([設定の一覧](../operations/configuration.md)) には載せず、ガイド (#507) に書く。
 
 | キー | 意味 | 初期値 |
 |---|---|---|

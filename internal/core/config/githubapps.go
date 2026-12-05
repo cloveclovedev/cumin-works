@@ -174,7 +174,7 @@ func followLinks(path string) (string, error) {
 }
 
 // setClientIDLine returns the text with the one line set. It knows only the
-// table form [github_apps.<organization>] from docs/ja/development/configuration.md.
+// table form [github_apps.<organization>] from docs/ja/operations/configuration.md.
 func setClientIDLine(text, org, app, clientID string) string {
 	// Keep the line endings of the file. With CRLF, every line ends in "\r"
 	// after the split on "\n".

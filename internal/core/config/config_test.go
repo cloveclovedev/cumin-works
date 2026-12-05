@@ -323,7 +323,7 @@ func TestLoadMissingFileNamesThePath(t *testing.T) {
 
 // The example in the settings reference must stay loadable.
 func TestLoadAcceptsTheDocumentedExample(t *testing.T) {
-	doc, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "ja", "development", "configuration.md"))
+	doc, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "ja", "operations", "configuration.md"))
 	if err != nil {
 		t.Fatal(err)
 	}

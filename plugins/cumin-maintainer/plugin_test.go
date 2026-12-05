@@ -15,7 +15,7 @@ import (
 )
 
 // The names of the plugin and of the marketplace are part of the install
-// command in docs/ja/guides/maintainer-skills.md.
+// command in docs/ja/operations/maintainer-skills.md.
 const (
 	pluginName      = "cumin-maintainer"
 	marketplaceName = "cumin-works"
@@ -623,7 +623,7 @@ func TestCheckPlugin_ComparesTheHeadingsOfTheHandOverNote(t *testing.T) {
 
 // guidePath is the guide that holds the table of the skills and the list of
 // the permission rules of Claude Code.
-var guidePath = filepath.Join("docs", "ja", "guides", "maintainer-skills.md")
+var guidePath = filepath.Join("docs", "ja", "operations", "maintainer-skills.md")
 
 // The marks of a rule in the list of the guide: GitHub records the command,
 // or the command changes the Host. The Operator may leave such a rule out.

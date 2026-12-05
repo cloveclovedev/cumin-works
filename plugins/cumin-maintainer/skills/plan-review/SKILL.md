@@ -50,7 +50,7 @@ cumin gives the Planner and the Reviewer one file of risk criteria. The session 
 
 - The limit is the key `roles.<role>.time_limit` of the Host settings file of cumin. Two roles run the checks of an implementation issue: `implementer` does the work, and `reviewer` runs the checks again. Read the limit of both roles, and compare each criterion with the lower one.
 - The Host settings file is `~/.config/cumin/config.toml`, or the file that the Maintainer gives to `cumin run --config <path>`.
-- When the file does not hold the key, the default of cumin applies. Read the default in the row of the key in `docs/ja/development/configuration.md` of the checkout of cumin.
+- When the file does not hold the key, the default of cumin applies. Read the default in the row of the key in `docs/ja/operations/configuration.md` of the checkout of cumin.
 - When the session can read neither the file nor the default, ask the Maintainer for the limit. This skill holds no value of the limit, and the session does not take one from memory.
 - Read only the lines of the key. The session does not print the other lines of the settings file.
 

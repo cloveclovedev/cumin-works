@@ -25,7 +25,7 @@ MaintainerやOperatorが、Claude Codeなしで端末から使う道具の使い
 
 - macOS。スクリプトは、macOSに入っている道具 (`sh`、`plutil`、`date`、`sed`、`awk`、`sleep`、`tr`) だけを使う。JSONも `plutil` で読むので、`jq` は要らない。
 - `cumin run` が1回以上定期確認を終えていること。モニターファイル (`~/.local/state/cumin/monitor.json`) は、そのときにできる。
-- 起動してからのエラーを見るには、LaunchAgentのplist (`~/Library/LaunchAgents/dev.cloveclove.cumin.plist`、[セットアップの手順](../development/setup-guide.md))。plistがなくても、ほかの行は出る。
+- 起動してからのエラーを見るには、LaunchAgentのplist (`~/Library/LaunchAgents/dev.cloveclove.cumin.plist`、[セットアップの手順](setup-guide.md))。plistがなくても、ほかの行は出る。
 
 ### 実行する
 
@@ -104,13 +104,13 @@ scripts/cumin-health.sh --wait-polls 2 --timeout 300
 
 ## バイナリを入れ替える
 
-コードを変えるPull Requestがmergeされても、Hostのcuminは古いバイナリのまま動く ([セットアップの手順](../development/setup-guide.md) の手順4)。`scripts/install.sh --after-current-runs` は、入れ替えの手順を1回で行う。実行中のAgentを取り消さず、どの待ちにも上限がある。
+コードを変えるPull Requestがmergeされても、Hostのcuminは古いバイナリのまま動く ([セットアップの手順](setup-guide.md) の手順4)。`scripts/install.sh --after-current-runs` は、入れ替えの手順を1回で行う。実行中のAgentを取り消さず、どの待ちにも上限がある。
 
 ### 必要なもの
 
 - macOS。スクリプトは、`git`、`go`、`cumin`、macOSに入っている道具 (`sh`、`launchctl`、`plutil`、`date`、`sed`、`sleep`、`dirname`、`id`、`mktemp`、`install`) だけを使う。手順6は `scripts/cumin-health.sh` を呼ぶ。
 - cuminのリポジトリのチェックアウト。スクリプトは、自分の置かれたチェックアウトからビルドする。
-- LaunchAgentが読み込まれていること ([セットアップの手順](../development/setup-guide.md) の手順4)。
+- LaunchAgentが読み込まれていること ([セットアップの手順](setup-guide.md) の手順4)。
 
 ### 実行する
 
@@ -145,7 +145,7 @@ scripts/install.sh --after-current-runs
 | `--prefix <dir>` | バイナリを置くディレクトリ | `~/.local/bin` |
 | `--stop-timeout <seconds>` | 手順4の待つ時間の上限 (秒) | `3600` |
 
-- `--after-current-runs` を付けない `scripts/install.sh` は、ビルドして置くだけである。`--restart` を付けると、置いたあとでjobを起動し直すが、実行中のAgentは途中で終わる ([セットアップの手順](../development/setup-guide.md) の手順4)。
+- `--after-current-runs` を付けない `scripts/install.sh` は、ビルドして置くだけである。`--restart` を付けると、置いたあとでjobを起動し直すが、実行中のAgentは途中で終わる ([セットアップの手順](setup-guide.md) の手順4)。
 - `--stop-timeout` の初期値の3600秒は、Agentの1回の実行が1時間近くかかることがあるからである。手順6の上限は、`cumin-health.sh` の `--timeout` の初期値 (300秒) である。
 
 ### 終了コード
@@ -164,7 +164,7 @@ scripts/install.sh --after-current-runs
 
 - macOS。スクリプトは、`gh`、`go`、`cumin`、macOSに入っている道具 (`sh`、`launchctl`、`plutil`、`date`、`sed`、`sleep`、`dirname`、`id`、`cp`、`mv`) だけを使う。手順5は `scripts/cumin-health.sh` を呼ぶ。
 - cuminのリポジトリのチェックアウト。テストは、スクリプトの置かれたチェックアウトから実行する。
-- LaunchAgentが読み込まれていて、plistの `ProgramArguments` に `--config <Hostの設定ファイル>` があること ([セットアップの手順](../development/setup-guide.md) の手順4)。スクリプトは、Hostの設定ファイルの場所をここから読む。
+- LaunchAgentが読み込まれていて、plistの `ProgramArguments` に `--config <Hostの設定ファイル>` があること ([セットアップの手順](setup-guide.md) の手順4)。スクリプトは、Hostの設定ファイルの場所をここから読む。
 - sandbox用のHostの設定ファイル。Hostの設定ファイルとは別のファイルで、`repositories` をsandboxだけにし、`work_dir` を捨ててよいディレクトリにしたもの ([実機テスト](../development/live-tests.md) の「Host の準備」)。
 - `gh` のログイン。sandboxにwrite以上の権限を持つ、人のアカウント。スクリプトはIssueを読むだけで、テストがMaintainerの操作に使う。
 

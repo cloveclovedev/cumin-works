@@ -39,6 +39,25 @@ GitHubのIssueとラベルを状態として、Agentに計画、実装、レビ�
 - [利用制限](designs/usage-limits/index.md)
 - [Assigneeを付ける](designs/assignee/index.md)
 
+## 運用ガイド
+
+- [既存のプロダクトにcuminを入れる](operations/adoption.md)
+- [セットアップの手順](operations/setup-guide.md)
+- [GitHub Appの登録手順](operations/github-app-setup.md)
+- [設定の一覧](operations/configuration.md)
+- [Hostの一般の道具](operations/host-tools.md)
+- [メニューバーのアプリを作って起動する](operations/status-menu-bar.md)
+- [作業場所の片付け](operations/work-directory.md)
+- [Maintainerのセッションにskillを入れる](operations/maintainer-skills.md)
+
+## 開発
+
+- [設計文書の書き方](development/design-documents.md)
+- [図の描き方](development/diagrams.md)
+- [実機の確認 (live test)](development/live-tests.md)
+- [Agentの実機の確認](development/agent-live-check.md)
+- [launchd での実機の確認](development/launchd-live-check.md)
+
 ## 要件の外の文書
 
 - [要求Issueの分割基準](reference/requirement-sizing.md)

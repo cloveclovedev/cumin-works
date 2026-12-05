@@ -113,7 +113,7 @@ func (s *Service) Run(ctx context.Context, org, prefix string) error {
 		usedBy[clientID] = app
 		cred, err := s.credentials(ctx, clientID)
 		if errors.Is(err, keychain.ErrNotFound) {
-			return fmt.Errorf("setup: app %q has the client ID %s in %s, but the Keychain has no private key for it. cumin does not guess. If the App still exists on GitHub, make a new private key by hand (docs/ja/development/github-app-setup.md, step 2). If not, remove the line from the settings file and run the command again", app, clientID, s.ConfigPath)
+			return fmt.Errorf("setup: app %q has the client ID %s in %s, but the Keychain has no private key for it. cumin does not guess. If the App still exists on GitHub, make a new private key by hand (docs/ja/operations/github-app-setup.md, step 2). If not, remove the line from the settings file and run the command again", app, clientID, s.ConfigPath)
 		}
 		if err != nil {
 			return fmt.Errorf("setup: app %q (client ID %s): %w", app, clientID, err)

@@ -5,7 +5,7 @@ description: Call the general tools of the Host of cumin. Use when the Maintaine
 
 # Call the general tools of the Host
 
-The checkout of cumin holds three general tools under `scripts/`. A person runs them from a terminal, and this skill runs the same tools. The skill adds no step of its own: when a tool fails, the session reports its message, and does not do the step by hand. The options and the steps of each tool are in `$CUMIN_SOURCE_DIR/docs/ja/guides/host-tools.md`.
+The checkout of cumin holds three general tools under `scripts/`. A person runs them from a terminal, and this skill runs the same tools. The skill adds no step of its own: when a tool fails, the session reports its message, and does not do the step by hand. The options and the steps of each tool are in `$CUMIN_SOURCE_DIR/docs/ja/operations/host-tools.md`.
 
 ## The checkout that holds the tools
 
@@ -87,4 +87,4 @@ Changes the Host, so ask first:
 - `"$CUMIN_SOURCE_DIR"/scripts/install.sh --after-current-runs`
 - `"$CUMIN_SOURCE_DIR"/scripts/live-scenario.sh --repo <owner>/<sandbox> --config <file>`
 
-This skill runs no command that GitHub records. The options of the three tools are in `$CUMIN_SOURCE_DIR/docs/ja/guides/host-tools.md`.
+This skill runs no command that GitHub records. The options of the three tools are in `$CUMIN_SOURCE_DIR/docs/ja/operations/host-tools.md`.
