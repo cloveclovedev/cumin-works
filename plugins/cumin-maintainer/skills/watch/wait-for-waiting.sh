@@ -17,7 +17,11 @@
 #
 # Exit code:
 #   0    at least one new entry is printed
-#   2    a wrong argument, or the seen file cannot be written
+#   2    a wrong argument, or the seen file cannot be written and no entry is
+#        new
+#   3    at least one new entry is printed, and the seen file cannot be
+#        written: the message says so, and the next call reports the same
+#        entries again
 #   124  the time limit ended with no new entry: the message holds "time
 #        limit", the number and the reason of the failed reads, and "nothing
 #        is known" when no read was good
@@ -30,9 +34,11 @@
 # waits", and it keeps the seen file.
 #
 # The default seen file is
-# ${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen-<owner>-<repository>,
+# ${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen/<owner>/<repository>,
 # for the repository that the first good read names. The script creates it
-# and its directory.
+# and its directories. A name of GitHub holds no "/", so two repositories
+# never share a seen file. The script passes the path to awk in the
+# environment, because awk -v changes a backslash.
 #
 # The script reads GitHub only through list-waiting.sh, which only reads. It
 # reads no file of the account that runs cumin. It needs gh for
@@ -52,7 +58,7 @@ list=$(dirname "$0")/../session-start/list-waiting.sh
 list_limit=${CUMIN_LIST_TIME_LIMIT:-120}
 
 fail() {
-	echo "error: $*" >&2
+	printf 'error: %s\n' "$*" >&2
 	exit 2
 }
 
@@ -195,14 +201,15 @@ while :; do
 				[ -n "${HOME:-}" ] || fail "neither XDG_STATE_HOME nor HOME is set, so the script has no place for the seen file"
 				state=$HOME/.local/state
 			fi
-			seen=$state/cumin-maintainer/watch-seen-${repo%%/*}-${repo#*/}
-			mkdir -p "$state/cumin-maintainer" 2>/dev/null || fail "the directory of the seen file '$seen' cannot be created"
-			check_seen
+			seen=$state/cumin-maintainer/watch-seen/${repo%%/*}/${repo#*/}
+			# A directory that cannot be created is a seen file that
+			# cannot be written: the write below fails.
+			mkdir -p "${seen%/*}" 2>/dev/null && check_seen
 		fi
 		awk 'NR > 1' "$work/read" >"$work/entries"
 		awk -F "$TAB" '{ print $1 FS $2 FS $3 }' "$work/entries" >"$work/keys"
-		awk -F "$TAB" -v seen="$seen" '
-			BEGIN { while ((getline line < seen) > 0) reported[line] = 1 }
+		SEEN=$seen awk -F "$TAB" '
+			BEGIN { while ((getline line < ENVIRON["SEEN"]) > 0) reported[line] = 1 }
 			!(($1 FS $2 FS $3) in reported)
 		' "$work/entries" >"$work/new"
 		[ ! -s "$work/new" ] || cat "$work/new"
@@ -211,7 +218,10 @@ while :; do
 			# the script leaves one of the two.
 			cp "$work/keys" "$seen.tmp.$$" 2>/dev/null && mv "$seen.tmp.$$" "$seen" 2>/dev/null || {
 				rm -f "$seen.tmp.$$"
-				fail "the seen file '$seen' cannot be written, so the next call reports the same entries again"
+				message="the seen file '$seen' cannot be written, so the next call reports the same entries again"
+				[ -s "$work/new" ] || fail "$message"
+				printf 'error: %s\n' "$message" >&2
+				exit 3
 			}
 		fi
 		[ ! -s "$work/new" ] || exit 0
@@ -236,5 +246,5 @@ message="the time limit of $timeout seconds ended with no new entry."
 # The first read has the whole time limit of one read, so a call with no
 # good read had at least one failed read.
 [ "$good_reads" -gt 0 ] || message="$message So nothing is known about the issues that wait."
-echo "$message" >&2
+printf '%s\n' "$message" >&2
 exit 124

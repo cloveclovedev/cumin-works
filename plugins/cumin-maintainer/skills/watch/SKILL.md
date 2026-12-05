@@ -10,8 +10,8 @@ An issue waits for a decision of the Maintainer when it holds one of the four la
 ## Steps
 
 1. Start `${CLAUDE_SKILL_DIR}/wait-for-waiting.sh` in the background, with the background option of the shell tool. Start one script at a time. Do not replace it with a loop or with a read of GitHub typed in the chat.
-2. Tell the Maintainer in one line that the watch runs, and go on with the other work of the session.
-3. When the script ends, read its exit code with the table under "What the script says". Only the exit code 0 means that a new entry waits. Empty output never means "nothing waits".
+2. Tell the Maintainer in one line only that the watch runs. Say nothing about entries that may be reported as new. Then go on with the other work of the session.
+3. When the script ends, read its exit code with the table under "What the script says". Only the exit codes 0 and 3 mean that a new entry waits. Empty output never means "nothing waits".
 4. After the exit code 0, start the script again as in step 1. Then report each printed entry, one at a time, in the order that the Maintainer names. Report each entry with the skill of its kind from "The skill of each kind", in the form of `report.md`: the five parts of "The report for a decision" of that skill.
 5. Stop the watch when the Maintainer says so, or at the end of the session: stop the background script, and start no new one.
 
@@ -22,7 +22,8 @@ The script prints one line for each new entry, with a tab between the fields: th
 | Exit code | Meaning | What the session does |
 |---|---|---|
 | 0 | At least one new entry is printed | Go on with step 4 |
-| 2 | A wrong argument, or the seen file cannot be written | Say so, with the message. Correct the argument, and start again once |
+| 2 | A wrong argument, or the seen file cannot be written and no entry is new | Say so, with the message. Correct the argument, and start again once |
+| 3 | At least one new entry is printed, and the seen file cannot be written | Say the message. Report each entry as step 4 says, but start no new script until the Maintainer says so: the next script reports the same entries again |
 | 124 | The time limit ended with no new entry. The message holds "time limit" | Read the message as the list below says, then start again as in step 1 |
 
 - The script reads GitHub every 60 seconds. `--interval <seconds>` changes it.
@@ -32,8 +33,8 @@ The script prints one line for each new entry, with a tab between the fields: th
 - A read that only the time limit of the script ends is no failed read. The script starts no read when less than one interval is left.
 - The script skips a read that fails. Such a read reports nothing as new, and it keeps the seen file.
 - The seen file holds the entries that wait and that the script reported. An entry that leaves the list and comes back is new again. An issue whose kind changes is a new entry.
-- The script keeps one seen file for each repository, in `${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/`, and creates it. `--seen <path>` names another file.
-- The first call with a new seen file prints every entry that waits. Do not remove the seen file to see the list again. To see the waiting decisions of your account in this repository again, use the skill `session-start`.
+- The script keeps one seen file for each repository, `${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen/<owner>/<repository>`, and creates it. `--seen <path>` names another file.
+- When the seen file does not exist, the call prints every entry that waits. Do not remove the seen file to see the list again. To see the waiting decisions of your account in this repository again, use the skill `session-start`.
 
 ## The skill of each kind
 
