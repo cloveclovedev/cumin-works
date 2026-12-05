@@ -32,7 +32,8 @@ func TestDecisionRequestSkill_HoldsTheTwoKindsAndTheFormOfTheTemplate(t *testing
 		}
 	}
 
-	templates := filepath.Join("..", "..", "templates")
+	// The skill reads the copies in its own directory.
+	templates := filepath.Join("skills", "decision-request", "templates")
 	lines := strings.Split(readText(templates, "decision-request.md")+"\n"+readText(templates, "stop-note.md"), "\n")
 	headings := quotedHeading.FindAllStringSubmatch(text, -1)
 	if len(headings) == 0 {
@@ -62,6 +63,45 @@ func TestDecisionRequestSkill_HoldsTheTwoKindsAndTheFormOfTheTemplate(t *testing
 	for _, command := range regexp.MustCompile("`((?:gh|cumin) [^`]+)`").FindAllStringSubmatch(text, -1) {
 		if !strings.Contains(commands, "- `"+command[1]+"`") {
 			t.Errorf("the section \"## Commands\" lacks %q", command[1])
+		}
+	}
+}
+
+// Every skill reads the copies of the templates in its own directory. Each
+// read stands under "Read, without asking", and no read of a copy stands
+// under the commands that GitHub records. The skills decision-request and
+// acceptance-leftovers hold copies.
+func TestTemplateSkills_ReadEachCopyWithoutAsking(t *testing.T) {
+	copies, err := templateCopies(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[string][]string{}
+	for path := range copies {
+		skill := filepath.Base(filepath.Dir(filepath.Dir(path)))
+		names[skill] = append(names[skill], filepath.Base(path))
+	}
+	for _, skill := range []string{"decision-request", "acceptance-leftovers"} {
+		if len(names[skill]) == 0 {
+			t.Errorf("%s: the skill holds no copy of a template", skill)
+		}
+	}
+	for skill, files := range names {
+		text := readText(filepath.Join("skills", skill), "SKILL.md")
+		commands, _ := section(text, "Commands")
+		read, recorded, ok := strings.Cut(commands, "Recorded by GitHub, so ask first:")
+		if !ok {
+			t.Errorf("%s: the section \"## Commands\" does not mark the commands that GitHub records", skill)
+			continue
+		}
+		for _, name := range files {
+			want := "- `cat ${CLAUDE_SKILL_DIR}/templates/" + name + "`"
+			if !strings.Contains(read, want) {
+				t.Errorf("%s: the commands under \"Read, without asking\" lack %q", skill, want)
+			}
+		}
+		if strings.Contains(recorded, "templates/") {
+			t.Errorf("%s: a read of a copy stands under the commands that GitHub records", skill)
 		}
 	}
 }

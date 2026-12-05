@@ -4,19 +4,23 @@ cuminと並んで働くMaintainerやOperatorのClaude Codeのセッションに�
 
 ## pluginとは何か
 
-![MaintainerのClaude Codeのセッションがpluginのskillを読み込み、skillが一般の道具を呼ぶ。pluginのrules.mdは全てのskillに、report.mdは判断の4つのskillに、同じ文章で写される。skill session-startとskill watchのスクリプトは、GitHubだけを読む。道具のcumin statusは、GitHubとモニターファイルを読む](maintainer-skills.svg)
+![MaintainerのClaude Codeのセッションがpluginのskillを読み込む。pluginのrules.mdは全てのskillに、report.mdは判断の4つのskillに、同じ文章で写される。skill decision-requestとskill acceptance-leftoversは、自分のディレクトリにあるテンプレートの写しを読む。写しは、cumin-worksのリポジトリのtemplates/と同じで、テストが比べる。skill session-startとskill watchのスクリプトは、GitHubだけを読む。skillは、道具のcumin statusを動かさず、モニターファイルを読まない](maintainer-skills.svg)
 
 図の元ファイル: [maintainer-skills.puml](maintainer-skills.puml)
+
+赤い箱と赤い矢印が、テンプレートの写しと、それを読むskillである。灰色の点線は、skillが動かさないものと読まないものを示す。
 
 | 部分 | 場所 | 役目 |
 |---|---|---|
 | セッション | 対象のリポジトリで起動したClaude Code | Maintainerと話し、skillの手順に従う |
 | plugin | cumin-worksのリポジトリの `plugins/cumin-maintainer/` | skillと、全てのskillが繰り返すセッションの決まり (`rules.md`) と、判断の4つのskillが繰り返す判断のための報告の形 (`report.md`) を持つ。skillは、自分のスクリプトを、自分のディレクトリに持てる |
-| 一般の道具 | `cumin status` | Claude Codeなしでも端末から使える。skillは道具を呼ぶだけで、自分の手順を足さない。`cumin status` は、Hostの設定とGitHubとモニターファイルを読み、最後の定期確認と失敗した道具の確認とcuminが持っている実行中のAgentも示す |
-| モニターファイル | `~/.local/state/cumin/monitor.json` | `cumin run` が書く。cuminを動かすアカウントのファイルなので、skill `session-start` は読まない。cuminのコードでは、`cumin status` だけが、表示のためにこのファイルを読む。skill `watch` も読まない ([モニターファイルとメニューバーのアプリの設計](../designs/status-menu-bar.md)) |
+| テンプレートの写し | `skills/decision-request/templates/` (`decision-request.md`、`stop-note.md`)、`skills/acceptance-leftovers/templates/` (`implementation-issue.md`、`requirement-issue.md`) | cumin-worksのリポジトリの `templates/` の同じ名前のファイルの写しである。skillは、`cat ${CLAUDE_SKILL_DIR}/templates/<name>.md` で読む。入れたpluginは、cuminのチェックアウトを持たないからである。テスト (`plugin_test.go`) が、skillの `templates/` の全てのファイルを元のファイルとバイトで比べ、skillが名前を挙げたテンプレートの写しがあることを確かめる |
+| 一般の道具 | `cumin status` | Operatorが、cuminを動かすアカウントの端末で使う。Hostの設定とGitHubとモニターファイルを読み、最後の定期確認と失敗した道具の確認とcuminが持っている実行中のAgentも示す。Maintainerは別のアカウントで働くので、skillは `cumin status` を動かさない |
+| モニターファイル | `~/.local/state/cumin/monitor.json` | `cumin run` が書く。cuminを動かすアカウントのファイルなので、どのskillも読まない。cuminのコードでは、`cumin status` だけが、表示のためにこのファイルを読む ([モニターファイルとメニューバーのアプリの設計](../designs/status-menu-bar.md)) |
 
 - cumin-worksのリポジトリが、そのままpluginのmarketplaceである。`.claude-plugin/marketplace.json` が、marketplaceの名前 `cumin-works` と、pluginの場所を相対パスで持つ。
-- pluginは、1つのOrganizationの事実 (Organization、リポジトリ、App、人の名前) を持たない。skillがGitHubに書く先のリポジトリは、セッションを起動した場所で決まる。skill `session-start` が待つ決定を読むリポジトリも、セッションを起動した場所で決まる (「`session-start` のスクリプト」)。
+- pluginは、cuminを動かすアカウントのコマンドとファイル (`cumin status`、`~/.config/cumin/`、`~/.local/state/cumin/`、cuminのチェックアウト) を名前で挙げない。テスト (`plugin_test.go`) が、テストのファイルのほかの、pluginの全てのファイルを確かめる。
+- pluginは、1つのOrganizationの事実 (Organization、リポジトリ、App、人の名前) を持たない。テンプレートの写しだけは、元のファイルと同じく、例のIssueの番号を持ってよい。skillがGitHubに書く先のリポジトリは、セッションを起動した場所で決まる。skill `session-start` が待つ決定を読むリポジトリも、セッションを起動した場所で決まる (「`session-start` のスクリプト」)。
 - 全てのskillは、同じ「セッションの決まり」と、自分が実行するコマンドの一覧を持つ。判断の4つのskillは、同じ「判断のための報告」も持つ。テスト (`plugins/cumin-maintainer/plugin_test.go`) が確かめる。
 
 ## セッションの決まり
@@ -230,7 +234,6 @@ Claude Codeは、shellのコマンドとファイルの書き込みの前に、�
 
 | ルール | 記録・変更 | 使うskill |
 |---|---|---|
-| `Bash(cumin status)` | - | `decision-request`、`acceptance-leftovers` |
 | `Bash(date -u)` | - | `session-start` |
 | `Bash(gh issue view *)` | - | `plan-review`、`merge-decision`、`decision-request`、`acceptance-leftovers` |
 | `Bash(gh issue list *)` | - | `decision-request`、`acceptance-leftovers` |
@@ -242,6 +245,10 @@ Claude Codeは、shellのコマンドとファイルの書き込みの前に、�
 | `Bash(gh api --paginate repos/*)` | - | `decision-request` |
 | `Bash(diff -u *)` | - | `plan-review` |
 | `Bash(cat <plugin directory>/skills/plan-review/risk-criteria.md)` | - | `plan-review` |
+| `Bash(cat <plugin directory>/skills/decision-request/templates/decision-request.md)` | - | `decision-request` |
+| `Bash(cat <plugin directory>/skills/decision-request/templates/stop-note.md)` | - | `decision-request` |
+| `Bash(cat <plugin directory>/skills/acceptance-leftovers/templates/implementation-issue.md)` | - | `acceptance-leftovers` |
+| `Bash(cat <plugin directory>/skills/acceptance-leftovers/templates/requirement-issue.md)` | - | `acceptance-leftovers` |
 | `Bash(<plugin directory>/skills/merge-decision/check-pull-request.sh *)` | - | `merge-decision` |
 | `Bash(<plugin directory>/skills/session-start/list-waiting.sh *)` | - | `session-start` |
 | `Bash(<plugin directory>/skills/watch/wait-for-waiting.sh *)` | - | `watch` |
@@ -262,7 +269,7 @@ Claude Codeは、shellのコマンドとファイルの書き込みの前に、�
 
 | 決まり | 一覧での意味 |
 |---|---|
-| ルールは `Tool` か `Tool(specifier)` の形である。`*` のないBashのルールは、その1つのコマンドだけに合う | `Bash(cumin status)` は、引数のない `cumin status` だけを許す |
+| ルールは `Tool` か `Tool(specifier)` の形である。`*` のないBashのルールは、その1つのコマンドだけに合う | `Bash(date -u)` は、引数が `-u` だけの `date -u` だけを許す |
 | `*` は、空白を含むどんな文字にも合う。最後の ` *` は、引数のないコマンドにも合う | `Bash(git commit *)` は、`git commit` にも合う |
 | Claude Codeは、`&&`、`\|\|`、`;`、`\|` でコマンドを分け、それぞれにルールを当てる | ルールにないコマンドをつないでも、許されない |
 | ルールは、Claudeが書いたコマンドの文字に当てる。同じプログラムの別の書き方には合わない。ルールは、プログラムを囲む安全の境界ではない | skillは、`## Commands` に書いた形でコマンドを書く。別の形は、Claude Codeが聞く |
@@ -274,7 +281,7 @@ Claude Codeは、shellのコマンドとファイルの書き込みの前に、�
 ここからは、公式のページにない、このガイドの判断である。
 
 - `gh api` は、`-X`、`--method`、`-f`、`--raw-field`、`-F`、`--field`、`--input` があると、読み取りではなくなる (GitHub CLIの手引き `gh api`、2026-10-09に読んだ)。`Bash(gh api repos/*)` と `Bash(gh api --paginate repos/*)` は、パスのあとにこれらを書いたコマンドにも合う。skillは、その形を書かない。次を `permissions.ask` に入れると、普通の書き方 (`-X DELETE`、`-XDELETE`、`--method=POST` など) は、Claude Codeが聞く: `Bash(gh api * -X*)`、`Bash(gh api * --method*)`、`Bash(gh api * -f*)`、`Bash(gh api * --raw-field*)`、`Bash(gh api * -F*)`、`Bash(gh api * --field*)`、`Bash(gh api * --input*)`。これは、普通の書き方だけを止める。公式のページは、引数を縛るルールは壊れやすいと言う。書き込みを必ず聞かせたいOperatorは、`gh api` の2つのルールを入れない。
-- skillのスクリプト (`check-pull-request.sh`、`wait-for-waiting.sh`) と、`plan-review` が読むリスクの基準の写し (`risk-criteria.md`) は、pluginを入れた場所の絶対パスで呼ばれる。Claude Codeが、skillの文章の `${CLAUDE_SKILL_DIR}` をそのパスに置き換えるからである。一覧の `<plugin directory>` は、その場所の代わりである。Operatorが、Claude Codeが最初に聞いたときのコマンドのパスから、`/skills/` の前までを書き入れる。パスは更新のたびに変わるので、更新のあとで書き直す。書き入れなければ、Claude Codeが毎回聞く。`<plugin directory>` を `*` に置き換えない。`*` で始まるルールは、どのプログラムにも合う (`Bash(* --version)` の例)。パスを引数に持つだけの別のコマンドも許してしまう。
+- skillのスクリプト (`check-pull-request.sh`、`wait-for-waiting.sh`) と、`plan-review` が読むリスクの基準の写し (`risk-criteria.md`) と、`decision-request` と `acceptance-leftovers` が読むテンプレートの写し (`templates/<name>.md`) は、pluginを入れた場所の絶対パスで呼ばれる。Claude Codeが、skillの文章の `${CLAUDE_SKILL_DIR}` をそのパスに置き換えるからである。一覧の `<plugin directory>` は、その場所の代わりである。Operatorが、Claude Codeが最初に聞いたときのコマンドのパスから、`/skills/` の前までを書き入れる。パスは更新のたびに変わるので、更新のあとで書き直す。書き入れなければ、Claude Codeが毎回聞く。`<plugin directory>` を `*` に置き換えない。`*` で始まるルールは、どのプログラムにも合う (`Bash(* --version)` の例)。パスを引数に持つだけの別のコマンドも許してしまう。
 - 一覧のルールが実機で合うことは、確かめていない。Operatorが、インストールのあとで1回確かめる。
 
 ## 確かめた公式の文書
@@ -306,6 +313,6 @@ Claude Codeの公式の文書 (https://code.claude.com/docs/) を、2026-10-09�
 | ページ | 読んだこと |
 |---|---|
 | REST API: Repository contents、Get repository content | `ref` の初期値は、リポジトリの既定のブランチである。ないファイルには404 (Not Found) を返す。`application/vnd.github.raw+json` は、ファイルの中身をそのまま返す。skillの書く `application/vnd.github.raw` も中身をそのまま返すことは、このページになく、2026-12-05に実機で確かめた |
-| Plugins reference | pluginの部品のパスは、pluginのディレクトリの中になければならない。外を指すパスは読み込まれない。このため、skillはcuminの組み込みのリスクの基準の写しを、自分のディレクトリに持つ |
+| Plugins reference | pluginの部品のパスは、pluginのディレクトリの中になければならない。外を指すパスは読み込まれない。このため、skillはcuminの組み込みのリスクの基準の写しと、テンプレートの写しを、自分のディレクトリに持つ |
 
 実機では、`claude plugin validate .` と `claude plugin validate ./plugins/cumin-maintainer` が通ることを確かめた。`version` と `author` がないという警告が出る。`version` は上の理由で、`author` は1つのOrganizationの事実を持たないために、書いていない。対象のリポジトリへの実際のインストールは、Maintainerが1回行って確かめる。
