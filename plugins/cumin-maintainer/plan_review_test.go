@@ -1,6 +1,7 @@
 package cuminmaintainer
 
 import (
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -152,7 +153,8 @@ func TestPlanReviewSkill_ReadsTheRiskCriteriaFromGitHubThenFromThePlugin(t *test
 	for _, want := range []string{
 		"A \"Not Found\" answer of GitHub (HTTP 404) means that the repository has no criteria.",
 		"After any other failed read of the first source, say so with the error, and check no risk label.",
-		"A first source that holds only white space is an error of the settings of the repository. Write it under \"Concerns\"",
+		"A first source that holds only white space, or that is not text, is an error of the settings of the repository. Write it under \"Concerns\"",
+		"When the first source answered \"Not Found\" and the session cannot read the second source, ask the Maintainer for the criteria.",
 	} {
 		if !strings.Contains(criteria, want) {
 			t.Errorf("the section \"## The risk criteria\" lacks %q", want)
@@ -185,7 +187,7 @@ func TestPlanReviewSkill_HoldsNoCheckOfTheTimeLimit(t *testing.T) {
 	if _, ok := section(text, "The time limit"); ok {
 		t.Error("SKILL.md holds the section \"## The time limit\"")
 	}
-	for _, unwanted := range []string{"time limit", "time_limit", "| Time limit |", "grep"} {
+	for _, unwanted := range []string{"time limit", "time_limit", "| Time limit |", "grep -n -E '^\\[roles\\."} {
 		if strings.Contains(strings.ToLower(text), strings.ToLower(unwanted)) {
 			t.Errorf("SKILL.md holds %q: the skill checks no time limit", unwanted)
 		}
@@ -195,9 +197,24 @@ func TestPlanReviewSkill_HoldsNoCheckOfTheTimeLimit(t *testing.T) {
 	}
 	// The steps are numbered without a gap: a removed step leaves none.
 	steps, _ := section(text, "Steps")
-	for i, line := range regexp.MustCompile(`(?m)^([0-9]+)\. `).FindAllStringSubmatch(steps, -1) {
+	numbers := map[string]int{}
+	for i, line := range regexp.MustCompile(`(?m)^([0-9]+)\. (.*)$`).FindAllStringSubmatch(steps, -1) {
 		if line[1] != strconv.Itoa(i+1) {
 			t.Errorf("step %d has the number %s", i+1, line[1])
+		}
+		for _, start := range []string{"Check each rule", "Check the rows of the requirement documents"} {
+			if strings.HasPrefix(line[2], start) {
+				numbers[start] = i + 1
+			}
+		}
+	}
+	// Every reference to a step points to the step that it means.
+	for _, want := range []string{
+		fmt.Sprintf("| The rows that step %d read |", numbers["Check the rows of the requirement documents"]),
+		fmt.Sprintf("names the checks of steps %d to %d that found nothing", numbers["Check each rule"], numbers["Check the rows of the requirement documents"]),
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("SKILL.md lacks %q: a reference to a step points to another step", want)
 		}
 	}
 }

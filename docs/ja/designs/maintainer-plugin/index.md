@@ -107,13 +107,14 @@ skill `plan-review` は、sub-issueごとに、満たす決まり、riskのラ�
 
 赤い箱と赤い矢印が、2つの読む先と、その順番である。灰色の点線は、読まないものを示す。
 
-skill `plan-review` は、既定のブランチの `.cumin/risk-criteria.md` (cuminが読むパス `CuminRiskCriteriaPath`) を、GitHubから読む。GitHubが「Not Found」と答えたときだけ、pluginの `skills/plan-review/risk-criteria.md` を読む。これは、cuminの組み込みのリスクの基準 `disciplines/software-engineering/risk-criteria.md` の写しである。ほかの失敗のときと、ファイルが空白だけのときは、riskのラベルを確かめず、そう言う。Agentの実行の制限時間は確かめない。
+skill `plan-review` は、既定のブランチの `.cumin/risk-criteria.md` (cuminが読むパス `CuminRiskCriteriaPath`) を、GitHubから読む。GitHubが「Not Found」と答えたときだけ、pluginの `skills/plan-review/risk-criteria.md` を読む。これは、cuminの組み込みのリスクの基準 `disciplines/software-engineering/risk-criteria.md` の写しである。ほかの失敗のときと、ファイルが空白だけかテキストでないときは、riskのラベルを確かめず、そう言う。Agentの実行の制限時間は確かめない。
 
 - 理由: Maintainerは、cuminを動かすアカウントとは別のアカウントで働く。Hostの設定ファイルとcuminのチェックアウトは、Maintainerのセッションにない。リポジトリの基準はGitHubにあるので、Maintainerも読める。
 - 理由: pluginは写しを持ち、テストが比べる。pluginの部品のパスは、pluginのディレクトリの中になければならない (公式の文書「Plugins reference」)。テスト (`plugin_test.go`) は、写しが元のファイルと1バイトでも違うと失敗する。同じリリースの写しは、cuminの組み込みの基準と同じになる (`CWK-PLUGIN-001`)。
 - 理由: 「Not Found」だけが、リポジトリに基準がないことを示す。権限やネットワークの失敗で組み込みの基準に移ると、リポジトリの基準と違う基準でラベルを確かめてしまう。
-- 理由: 空白だけのファイルは、リポジトリの設定の誤りである (`CWK-AGENT-009`)。cuminも、そのファイルを誤りとして扱う。
+- 理由: 空白だけのファイルは、リポジトリの設定の誤りである (`CWK-AGENT-009`)。cuminは、空白だけのファイルとテキストでないファイルを、誤りとして扱う。
 - 理由: 制限時間を確かめることは、`CWK-DECIDE-004` が求めていない。制限時間はHostの設定にあり、Maintainerは読めない。
-- 採らなかった案: Hostの設定ファイルと同じディレクトリの基準と、cuminのチェックアウトの組み込みの基準も読む。Maintainerのセッションにないファイルである。Hostのスコープのリスクの基準は、今はやらないことである。
+- 採らなかった案: Hostの設定ファイルと同じディレクトリの基準と、cuminのチェックアウトの組み込みの基準も読む。Maintainerのセッションにないファイルである。
+- 制限: cuminは、今もHostのスコープのリスクの基準を読む ([設定](../../operations/configuration.md))。OperatorがHostにそのファイルを置くと、Plannerと `plan-review` は違う基準を使う。`plan-review` は、そのファイルを読めない。Hostのスコープをなくすことは、バックログの「[Hostのスコープのリスクの基準をなくす](../../requirements/backlog.md#hostのスコープのリスクの基準をなくす)」にある。
 - 採らなかった案: 組み込みの基準を、GitHubのcumin-worksのリポジトリから読む。pluginの版と違う版の基準を読むことがあり、読む先のリポジトリをpluginに書くことになる。
 - 採らなかった案: 写しを作らず、skillの本文に基準を書く。元のファイルとの比べ方が、ファイルの比べ方より複雑になる。

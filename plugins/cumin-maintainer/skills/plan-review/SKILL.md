@@ -44,8 +44,8 @@ cumin gives the Planner and the Reviewer one file of risk criteria. The session 
 - Read the first source with `gh api repos/{owner}/{repo}/contents/.cumin/risk-criteria.md -H "Accept: application/vnd.github.raw"`. Without a `ref`, GitHub answers with the file on the default branch, not with the file of the checkout of the session: another branch can hold another text.
 - A "Not Found" answer of GitHub (HTTP 404) means that the repository has no criteria. Then read the second source with `cat ${CLAUDE_SKILL_DIR}/risk-criteria.md`.
 - After any other failed read of the first source, say so with the error, and check no risk label. The second source applies only when the repository has no criteria.
-- A first source that holds only white space is an error of the settings of the repository. Write it under "Concerns", and check no risk label.
-- When the session can read neither source, ask the Maintainer for the criteria. The session does not check a risk label from memory.
+- A first source that holds only white space, or that is not text, is an error of the settings of the repository. Write it under "Concerns", and check no risk label.
+- When the first source answered "Not Found" and the session cannot read the second source, ask the Maintainer for the criteria. The session does not check a risk label from memory.
 
 ## The report
 
@@ -76,7 +76,7 @@ Write these parts, in this order:
 | Owner task | What the Maintainer must do, and which issues wait | The labels of the sub-issue |
 | Risk | The label, and the row of the criteria that asks for another label | The risk criteria |
 | Blocked by | The case of the check of the order, and the other issues | The "blocked by" of the sub-issues |
-| Requirement rows | The row that the issue touches, and the difference | The rows that step 8 read |
+| Requirement rows | The row that the issue touches, and the difference | The rows that step 7 read |
 
 Every sub-issue with the label `cumin/type/owner-task` gets an item, also an Owner task that the plan names under "Please check": the Maintainer must learn which issues wait for a task by hand.
 
