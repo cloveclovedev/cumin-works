@@ -25,7 +25,7 @@ func TestTheFiveHourStopNotificationNamesNoTimeBand(t *testing.T) {
 // names the pace limit and no limit reset. No sentence holds a number.
 func TestTheWeeklyStopNotificationTellsToUseTheLimitReset(t *testing.T) {
 	withReset := limitReason(quota.Weekly, true)
-	for _, want := range []string{"limit reset is there", "Use the limit reset", "cumin quota reset remove"} {
+	for _, want := range []string{"limit reset is there", "Use the limit reset before it expires", "cumin quota reset remove"} {
 		if !strings.Contains(withReset, want) {
 			t.Errorf("the weekly reason with a limit reset does not say %q: %q", want, withReset)
 		}
