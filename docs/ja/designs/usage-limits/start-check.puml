@@ -10,7 +10,7 @@ start
 if (stored usage read within quota.read_interval?) then (yes)
   :no minimal run;\nthe stored usage decides;
 else (no)
-if (stopped, the next try time is still ahead\n(from the stored usage), and no new allowance (resume agent starts)) then (yes)
+if (stopped, the next try time is still ahead\n(from the stored usage), no new allowance (resume agent starts),\nand no new limit reset) then (yes)
   :the agent does not start, no minimal run;\nno label change, no count;
   stop
 else (no)
@@ -29,7 +29,7 @@ endif
 :store the usage, its reset times,\nand the time of the read;
 endif
 :5h limit = quota.five_hour.threshold\n(100% while the allowance of the Operator holds);
-:weekly limit = pace limit\ntarget x min(1, (elapsed + lead) / 7 days);
+:weekly limit = pace limit\ntarget x min(1, (elapsed + lead) / 7 days)\n(100% before the expiry of a limit reset);
 if (5h usage >= 5h limit\nor weekly usage >= weekly limit?) then (yes)
   :stop agent starts: no label change, no count;\nnotify once for each window;\ncompute the next try time (for resume agent starts);
   stop
