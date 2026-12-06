@@ -19,6 +19,10 @@ import (
 // with no new entry.
 const exitTimeLimit = 124
 
+// exitSeenOutOfDate is the exit code of the script when no entry is new and
+// the seen file cannot be written.
+const exitSeenOutOfDate = 4
+
 // The four waiting issues of waitingIssues, as the script prints them.
 const (
 	entry20 = "plan-review\tsome-owner/some-repo\t20\tAdd the report\thttps://github.com/some-owner/some-repo/issues/20\n"
@@ -217,6 +221,8 @@ func TestWaitForWaiting_SkipsAReadOfGitHubThatFailsAndKeepsTheSeenFile(t *testin
 		{"a failed read of the issues", "issues.fail", "HTTP 502: Bad Gateway\n", "gh could not read the open issues of the-maintainer: HTTP 502"},
 		{"an empty read of the issues", "issues", "-", "gh returned nothing for the open issues of the-maintainer"},
 		{"a failed read of the account", "login.fail", "HTTP 401: Bad credentials\n", "gh could not read the account of gh: HTTP 401"},
+		// echo would change "\t" to a tab.
+		{"a reason with a backslash", "issues.fail", `HTTP 502: back\tslash` + "\n", `HTTP 502: back\tslash`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -381,10 +387,10 @@ func TestWaitForWaiting_PrintsTheNewEntriesWhenTheSeenFileCannotBeWritten(t *tes
 			}
 
 			// With no waiting issue, no entry is new: the failed write ends
-			// with 2.
+			// with 4.
 			w.answer("issues", "page\n")
-			if entries, messages, code := w.run(args...); code != 2 || entries != "" || !strings.Contains(messages, want) {
-				t.Errorf("no waiting issue: exit code = %d, entries = %q, messages = %q, want 2, no entry, and %q", code, entries, messages, want)
+			if entries, messages, code := w.run(args...); code != exitSeenOutOfDate || entries != "" || !strings.Contains(messages, want) {
+				t.Errorf("no waiting issue: exit code = %d, entries = %q, messages = %q, want %d, no entry, and %q", code, entries, messages, exitSeenOutOfDate, want)
 			}
 			w.answer("issues", waitingIssues()["issues"])
 
@@ -399,6 +405,65 @@ func TestWaitForWaiting_PrintsTheNewEntriesWhenTheSeenFileCannotBeWritten(t *tes
 				t.Errorf("the next run: exit code = %d, entries = %q, want 0 and the same four entries\n%s", code, entries, messages)
 			}
 		})
+	}
+}
+
+// The four steps of the acceptance check of #972: an issue leaves the list
+// while the seen file cannot be written, and waits again.
+func TestWaitForWaiting_EndsWith4WhenTheSeenFileCannotBeWrittenAndNoEntryIsNew(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("root writes to a directory with no write permission")
+	}
+	w := newWatch(t)
+	dir := t.TempDir()
+	seen := filepath.Join(dir, "seen")
+	t.Cleanup(func() { os.Chmod(dir, 0o755) })
+	args := []string{"--seen", seen, "--timeout", "10"}
+	only30 := "page\n" + issue30
+	outOfDate := "the seen file '" + seen + "' cannot be written, so it is out of date"
+
+	// Step 1: issue 30 waits, and the directory can be written.
+	w.answer("issues", only30)
+	if entries, messages, code := w.run(args...); code != 0 || entries != entry30 {
+		t.Fatalf("step 1: exit code = %d, entries = %q, want 0 and %q\n%s", code, entries, entry30, messages)
+	}
+
+	// Step 2: issue 30 leaves the list, and the directory cannot be written.
+	if err := os.Chmod(dir, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	w.answer("issues", "page\n")
+	entries, messages, code := w.run(args...)
+	if code != exitSeenOutOfDate || entries != "" || !strings.Contains(messages, outOfDate) {
+		t.Errorf("step 2: exit code = %d, entries = %q, messages = %q, want %d, no entry, and %q", code, entries, messages, exitSeenOutOfDate, outOfDate)
+	}
+	if strings.Contains(messages, "reports the same entries again") {
+		t.Errorf("step 2: the message says that the next call reports the same entries again, but no entry is new:\n%s", messages)
+	}
+
+	// Step 3: issue 30 waits again, and the directory still cannot be
+	// written. The seen file still holds issue 30, so the script ends with
+	// 4 again, and the session shows the list of session-start.
+	w.answer("issues", only30)
+	if entries, messages, code := w.run(args...); code != exitSeenOutOfDate || entries != "" || !strings.Contains(messages, outOfDate) {
+		t.Errorf("step 3: exit code = %d, entries = %q, messages = %q, want %d, no entry, and %q", code, entries, messages, exitSeenOutOfDate, outOfDate)
+	}
+
+	// Step 4: the directory can be written again. The seen file holds the
+	// entries of the read, and the next change shows as new.
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if entries, messages, code := w.run("--seen", seen, "--timeout", "1"); code != exitTimeLimit || entries != "" {
+		t.Errorf("step 4: exit code = %d, entries = %q, want %d and no entry\n%s", code, entries, exitTimeLimit, messages)
+	}
+	if got, want := readFile(seen), "decision\tsome-owner/some-repo\t30\n"; got != want {
+		t.Errorf("step 4: the seen file holds %q, want %q", got, want)
+	}
+	w.answer("issues", waitingIssues()["issues"])
+	if entries, messages, code := w.run(args...); code != 0 || entries != entry20+entry21+entry40 {
+		t.Errorf("after step 4: exit code = %d, entries = %q, want 0 and the three other waiting issues\n%s", code, entries, messages)
 	}
 }
 
@@ -511,6 +576,7 @@ func TestWatchSkill_StartsTheScriptAndNamesTheSkillOfEachKind(t *testing.T) {
 		"| `acceptance` | A requirement issue waits for the acceptance | `acceptance-leftovers`",
 		"| 124 | The time limit ended with no new entry.",
 		"| 3 | At least one new entry is printed, and the seen file cannot be written | Say the message. Report each entry as step 4 says, but start no new script until the Maintainer says so",
+		"| 4 | No entry is new, and the seen file cannot be written, so it is out of date | Show the list of the skill `session-start` once. Say that the watch stopped because the seen file cannot be written, with the message. Start no new script until the Maintainer says so",
 		"When the seen file does not exist, the call prints every entry that waits.",
 	} {
 		if !strings.Contains(text, want) {
