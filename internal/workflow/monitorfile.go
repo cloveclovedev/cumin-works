@@ -183,8 +183,12 @@ func (s *Service) writeMonitorFile(stopRequested bool) {
 	}
 	if stored, ok := s.State.Quota(); ok {
 		facts.Usage, facts.UsageKept, facts.UsageReadAt = quota.StoredUsage(stored), true, stored.ReadAt
-		facts.Allowance = s.allowance(s.logger())
-		facts.RemovedAt = s.removedAt(s.logger())
+		// One read of the limit reset file gives both facts, so that they
+		// come from the same version of the file.
+		log := s.logger()
+		limitReset := s.limitReset(log)
+		facts.Allowance = s.allowanceWith(log, limitReset)
+		facts.RemovedAt = limitReset.RemovedAt
 	}
 	s.monitorMu.Lock()
 	defer s.monitorMu.Unlock()

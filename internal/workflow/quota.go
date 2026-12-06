@@ -589,6 +589,12 @@ func (s *Service) nextTry(removedAt time.Time) (time.Time, bool) {
 // next poll. A file that cannot be read is no registration, with one warning
 // that names the path, until the reason changes.
 func (s *Service) allowance(log *slog.Logger) quota.Allowance {
+	return s.allowanceWith(log, s.limitReset(log))
+}
+
+// allowanceWith is allowance with a limit reset file that the caller has
+// already read, so that one check reads the file once.
+func (s *Service) allowanceWith(log *slog.Logger, limitReset state.LimitReset) quota.Allowance {
 	var allowance quota.Allowance
 	if s.AllowancePath != "" {
 		read, err := state.ReadAllowance(s.AllowancePath)
@@ -597,7 +603,7 @@ func (s *Service) allowance(log *slog.Logger) quota.Allowance {
 		}
 		allowance.FiveHourUntil = read.FiveHourUntil
 	}
-	allowance.WeeklyUntil = s.limitReset(log).ExpiresAt
+	allowance.WeeklyUntil = limitReset.ExpiresAt
 	return allowance
 }
 
