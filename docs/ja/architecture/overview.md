@@ -42,7 +42,7 @@ cumin-worksのコードの全体構成である。機能ごとの設計文書の
 | `tools/status-bar` | モニターファイルを読むメニューバーのアプリ | なし |
 | `scripts` | Hostと対象のリポジトリの道具 | なし |
 
-文書のサイト（`site`）、図を描く道具（`tools/plantuml`）、リポジトリの設定（`.cumin`、`.claude`、`.claude-plugin`、`.github`）は、この表に載せない。
+図を描く道具（`tools/plantuml`）、リポジトリの設定（`.cumin`、`.claude`、`.claude-plugin`、`.github`）は、この表に載せない。
 
 ## ファイルの役割
 
