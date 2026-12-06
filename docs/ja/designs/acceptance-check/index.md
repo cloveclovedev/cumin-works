@@ -71,6 +71,8 @@ Plannerは、最後の実装Issueが閉じる前に`cumin-planner`が書いた�
 - 理由: 確認の途中でcuminが再起動しても、次の定期確認が同じ結果を出す。実行のあとの手順を何も持っておかない。
 - 理由: リスクのラベルを見るのは、開いている実装Issueだけである。開いている実装Issueがなければ「ask for the acceptance」だけが、あれば残りの3つのどれか1つだけが成り立つ。差し戻しで足され、ラベルの誤ったまま閉じた実装Issueは、受け入れを止めない。
 - 理由: 修正の実装Issueを「ask for the plan review」に回し、計画の実装Issueと同じ確認を通す。`cumin/status/ready`は、Maintainerがリスクと範囲を見てから付ける。Plannerは付けない。
+- 理由: 「ask for the plan review」は、分割のあとと同じ動作（`ReviewPlan`）で、同じラベルの付け替えを使う。Maintainerから見て、修正の実装Issueの確認と計画の確認は同じ操作である。通知の理由だけは、分割ではなく修正の実装Issueの確認と書く（`FixIssuesReviewReason`）。分割の全体像のコメントはないためである。
+- 理由: やり直しのあとに止めるときは、成り立った事実を理由に書く。確認のコメントがなければ、コメントがないこと（`NoAcceptanceCheckReason`）を書く。コメントがあれば、リスクのラベルが1つだけでない開いている実装Issueのうち、番号の一番小さいものを書く（`FixIssueReason`）。Maintainerが、直すIssueをすぐ見つけられる。
 - 理由: やり直しは、`cumin/status/accepting`の間に1回だけである。回数はHostの状態ファイルに持ち、実行が始まる直前に数える。始まらなかった依頼は、回数を使わない。
 - 理由: やり直しは、最初の実行のセッションが状態ファイルにあれば、その続きから始める。要求Issueが`cumin/status/accepting`に入るときと出るときに、状態ファイルのその要求Issueの分を消す。
 - 理由: 「ask for the acceptance」は、ラベルを替えるだけで、Agentを起動しない。そのため判定の一番先に決め、同時に進めるIssueの数の空きを使わない。
