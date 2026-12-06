@@ -336,10 +336,13 @@ func (s *Service) usageAllowsStart(ctx context.Context, log *slog.Logger, reques
 
 // freshUsage returns the stored usage and its read time when cumin read
 // it a short time ago (quota.Fresh), so that a start decides from it
-// without a minimal run.
+// without a minimal run. A usage from before the last removal of the
+// limit reset is never new enough (quota.ReadBeforeRemoval).
 func (s *Service) freshUsage() (quota.Usage, time.Time, bool) {
 	stored, ok := s.State.Quota()
-	if !ok || !quota.Fresh(stored.ReadAt, s.now(), s.quotaSettings().ReadInterval) {
+	now := s.now()
+	if !ok || !quota.Fresh(stored.ReadAt, now, s.quotaSettings().ReadInterval) ||
+		quota.ReadBeforeRemoval(stored.ReadAt, s.removedAt(s.logger()), now) {
 		return quota.Usage{}, time.Time{}, false
 	}
 	return quota.StoredUsage(stored), stored.ReadAt, true
@@ -369,6 +372,9 @@ func (s *Service) quotaAfterRun(ctx context.Context, log *slog.Logger, target Ta
 // that two runs that end together do not lose a reading: a later read that fails is a new failure. A state that
 // cannot be saved costs only a minimal run after a restart.
 func (s *Service) keepUsage(log *slog.Logger, read agent.QuotaUsage) (quota.Usage, time.Time) {
+	// The limit reset file is read before the lock: allowance takes quotaMu
+	// for its warning.
+	removedAt := s.removedAt(log)
 	s.quotaMu.Lock()
 	defer s.quotaMu.Unlock()
 	s.quota.unreadTold = false
@@ -377,10 +383,20 @@ func (s *Service) keepUsage(log *slog.Logger, read agent.QuotaUsage) (quota.Usag
 	// makes the next try time earlier.
 	usage := toUsage(read)
 	readAt := read.ReadAt
+	now := s.now()
 	if readAt.IsZero() {
-		readAt = s.now()
+		readAt = now
 	}
-	if stored, ok := s.State.Quota(); ok {
+	stored, ok := s.State.Quota()
+	// A reading from after the last removal of the limit reset replaces a
+	// stored usage from before it, also a higher one in the same window:
+	// the limit reset brought the weekly usage back to 0 (CWK-LIMIT-013).
+	if ok && quota.ReadBeforeRemoval(stored.ReadAt, removedAt, now) &&
+		!quota.ReadBeforeRemoval(readAt, removedAt, now) {
+		log.Debug("the quota usage from before the removal of the limit reset is replaced")
+		ok = false
+	}
+	if ok {
 		// A reading that came in late keeps the later time: the kept
 		// values are never older than the stored time says.
 		if stored.ReadAt.After(readAt) {
@@ -512,13 +528,18 @@ func (s *Service) loadWeeks(log *slog.Logger) {
 }
 
 // nextTry reports the next try time while the stored usage stops the
-// agent starts, and false when a start may read the usage now.
+// agent starts, and false when a start may read the usage now. A usage
+// from before the last removal of the limit reset sets no next try time
+// (quota.ReadBeforeRemoval): the start reads the usage now.
 func (s *Service) nextTry() (time.Time, bool) {
 	stored, ok := s.State.Quota()
 	if !ok {
 		return time.Time{}, false
 	}
 	now := s.now()
+	if quota.ReadBeforeRemoval(stored.ReadAt, s.removedAt(s.logger()), now) {
+		return time.Time{}, false
+	}
 	next, stopped := quota.NextTry(quota.StoredUsage(stored), s.quotaSettings(), s.allowance(s.logger()), now)
 	if !stopped || !now.Before(next) {
 		return time.Time{}, false
@@ -541,14 +562,30 @@ func (s *Service) allowance(log *slog.Logger) quota.Allowance {
 		}
 		allowance.FiveHourUntil = read.FiveHourUntil
 	}
-	if s.LimitResetPath != "" {
-		read, err := state.ReadLimitReset(s.LimitResetPath)
-		if s.warnOnce(&s.quota.limitResetWarning, err) {
-			log.Warn("the limit reset file was not read; cumin goes on without a limit reset", "path", s.LimitResetPath, "error", err.Error())
-		}
-		allowance.WeeklyUntil = read.ExpiresAt
-	}
+	allowance.WeeklyUntil = s.limitReset(log).ExpiresAt
 	return allowance
+}
+
+// removedAt is the time of the last removal of the limit reset that
+// `cumin quota reset remove` writes (CWK-LIMIT-013), and zero for no
+// removal. cumin reads the file at every check, as for allowance, so that
+// the rule holds after a restart.
+func (s *Service) removedAt(log *slog.Logger) time.Time {
+	return s.limitReset(log).RemovedAt
+}
+
+// limitReset reads the limit reset file. A file that cannot be read is no
+// registration and no removal, with one warning that names the path,
+// until the reason changes.
+func (s *Service) limitReset(log *slog.Logger) state.LimitReset {
+	if s.LimitResetPath == "" {
+		return state.LimitReset{}
+	}
+	read, err := state.ReadLimitReset(s.LimitResetPath)
+	if s.warnOnce(&s.quota.limitResetWarning, err) {
+		log.Warn("the limit reset file was not read; cumin goes on without a limit reset", "path", s.LimitResetPath, "error", err.Error())
+	}
+	return read
 }
 
 // warnOnce keeps the reason of err in last, and reports whether the reason
