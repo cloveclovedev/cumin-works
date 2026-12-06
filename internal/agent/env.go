@@ -48,7 +48,8 @@ func (c Credentials) validate() error {
 }
 
 // baseEnvironment is the environment of every CLI process of cumin: the
-// Host variables of the fixed list, and auto memory off.
+// Host variables of the fixed list, auto memory off, no claude.ai
+// connectors, and no background tasks.
 func baseEnvironment() []string {
 	var env []string
 	for _, name := range hostVariables {
@@ -66,6 +67,14 @@ func baseEnvironment() []string {
 		// They are user-level context (Claude Code "Environment
 		// variables"; seen in the init event of a live run on 2026-09-22).
 		"ENABLE_CLAUDEAI_MCP_SERVERS=false",
+		// No background tasks: the Bash and Agent tools lose
+		// run_in_background, so the agent waits for every command and
+		// subagent before it goes on. With --json-schema, a turn that ends
+		// to wait for a background subagent is pushed to give the result
+		// at once, and the work of that subagent is lost
+		// (measured-constraints.md rows 159, 160; Claude Code
+		// "Environment variables").
+		"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1",
 	)
 }
 
