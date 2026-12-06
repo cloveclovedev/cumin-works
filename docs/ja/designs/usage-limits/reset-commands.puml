@@ -1,0 +1,26 @@
+@startuml reset-commands
+' cumin works - the commands of the limit reset (CWK-LIMIT-013).
+' Documents: index.md.
+' Render: run scripts/render-diagrams.sh at the root of the repository.
+skinparam shadowing false
+skinparam defaultFontName sans-serif
+
+start
+if (command?) then (quota reset add --expires <time>)
+  if (--expires missing, or neither RFC 3339\nnor "YYYY-MM-DD HH:MM" in the zone of the Host?) then (yes)
+    :exit 2, write nothing;
+    stop
+  endif
+  if (expiry at or before now?) then (yes)
+    :exit 1, write nothing;
+    stop
+  endif
+  :read quota-reset.json\n(missing: no registration;\nbroken: exit 1 with the path);
+  :set the expiry,\nkeep the time of the last removal;
+else (quota reset remove)
+  :no read: no expiry,\nthe time of the removal is now;
+endif
+:write quota-reset.json through\na temporary file and a rename;
+:exit 0;
+stop
+@enduml
