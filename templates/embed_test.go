@@ -117,7 +117,9 @@ func TestAcceptanceCheck_HoldsTheRowIDsTheGroupsAndTheAcceptance(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, block, ok := strings.Cut(text, "```markdown\n")
-	if !ok || !strings.HasPrefix(block, "## Acceptance check\n") {
+	// The comment does not say that every sub-issue is closed: at a rerun,
+	// a fix issue of the first run may be open.
+	if !ok || !strings.HasPrefix(block, "## Acceptance check\n\nI checked each requirement and each constraint on `main` at <commit SHA>.\n") {
 		t.Fatalf("the template does not start with the heading `## Acceptance check`:\n%s", block)
 	}
 	for _, want := range []string{
@@ -149,7 +151,7 @@ func TestAcceptanceCheck_HoldsTheRowIDsTheGroupsAndTheAcceptance(t *testing.T) {
 			t.Errorf("the rules of the template do not say: %s", want)
 		}
 	}
-	for _, unwanted := range []string{"### Proposed fixes", "### Left after this requirement", "### Constraints", "Do not create or change issues"} {
+	for _, unwanted := range []string{"### Proposed fixes", "### Left after this requirement", "### Constraints", "Do not create or change issues", "sub-issues are closed"} {
 		if strings.Contains(text, unwanted) {
 			t.Errorf("the template still holds %q", unwanted)
 		}

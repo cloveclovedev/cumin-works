@@ -373,7 +373,7 @@ func TestInstruction_PlannerSortsTheRemainingItemsAndCreatesTheFixIssues(t *test
 		"CWK-ACCEPT-011":   "sorts every remaining item into one of three groups: \"Fix in this requirement\", \"Needs a decision\", or \"No action\"",
 		"CWK-ACCEPT-011.1": "Ask these three questions of every remaining item, in this order. Put the item in the group of the first question whose answer is yes. When you are unsure, choose \"Needs a decision\".",
 		// A fix issue is an implementation issue of a plan with the ID line.
-		"CWK-ACCEPT-012":           "Write the line `Remaining item: <ID>` under \"Context\", with the ID of the item.",
+		"CWK-ACCEPT-012":           "Write the line `Remaining item: <ID>` under \"Context\", with the ID of the item: always `R<n>`, `C<n>`, or `F<pull request>-<n>`, never the requirement ID.",
 		"CWK-ACCEPT-012 (labels)":  "Give each fix issue exactly one `risk/*` label, no status label, and the milestone of the requirement issue when it has one.",
 		"CWK-ACCEPT-012 (comment)": "Create every fix issue before the comment, and name the numbers of the fix issues in the comment.",
 		// Fix issues at the first check only.
@@ -383,6 +383,11 @@ func TestInstruction_PlannerSortsTheRemainingItemsAndCreatesTheFixIssues(t *test
 		// The Planner fixes nothing.
 		"CWK-ACCEPT-015":            "Do not fix code, and do not change the body or the labels of the requirement issue. The fix issues are the only issues that you create.",
 		"CWK-ACCEPT-015 (must not)": "Write nothing in a requirement issue or in the backlog",
+		// A protected path needs a Maintainer, and the Planner creates no
+		// owner-task at an acceptance check.
+		"CWK-ACCEPT-015 (protected)": "Put it under \"Needs a decision\", with the reason \"a protected path\".",
+		// A blocked run is not run again, so no fix issue may exist yet.
+		"blocked": "Settle every reason to return `blocked` before you create the first fix issue. Once the first fix issue exists, finish the check.",
 		// No duplicate on a rerun.
 		"CWK-ACCEPT-016": "create only the fix issues whose ID is missing, that is, no sub-issue holds the line `Remaining item: <ID>` yet. When a fix issue has not exactly one `risk/*` label, repair its risk label.",
 	} {

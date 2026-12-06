@@ -1,6 +1,6 @@
 # Template: acceptance check
 
-Written by: the Planner, as one comment on the requirement issue, after all sub-issues are closed.
+Written by: the Planner, as one comment on the requirement issue, after the implementation issues of the plan are closed.
 Read by: a Maintainer, to accept the requirement or to send work back.
 
 ## Rules
@@ -10,7 +10,7 @@ Read by: a Maintainer, to accept the requirement or to send work back.
 - Start each row with its ID. Line n of "Requirements" is `R<n>`. Line n of "Constraints" is `C<n>`. When the line names a requirement ID, such as `CWK-ACCEPT-009`, write that ID after `R<n>` too. Then shorten the rule to a few words.
 - Show evidence. Write the command that you ran and the result, or the file and line that you read. A Maintainer uses the evidence to tell a real failure from a mistake in the check.
 - Write `Fail` when a rule is not met. Do not fix anything.
-- Sort every remaining item into exactly one of the three groups: "Fix in this requirement", "Needs a decision", or "No action". A remaining item is a `Fail` row or an item of a follow-up note on the requirement issue. Name each item by its ID: `R<n>`, `C<n>`, or the ID `F<pull request>-<n>` of the follow-up note. Give a reason in one line. Your instruction gives the three questions and their order.
+- Sort every remaining item into exactly one of the three groups: "Fix in this requirement", "Needs a decision", or "No action". A remaining item is a `Fail` row or an item of a follow-up note on the requirement issue. Name each item by one ID: `R<n>`, `C<n>`, or the ID `F<pull request>-<n>` of the follow-up note. Use the same ID in the line `Remaining item: <ID>` of its fix issue. Give a reason in one line. Your instruction gives the three questions and their order.
 - A follow-up note in the form "Nothing is left" (its only text is `Nothing is left.`) gives no item. Put a duplicate, or an item that a later pull request already did, under "No action".
 - Under "Fix in this requirement", name the number of the fix issue of each item. Create every fix issue before you write the comment. At a later acceptance check of the same requirement issue, create no fix issue: put such an item under "Needs a decision", and say why.
 - Under "Needs a decision", name the recommended place of each item in a few words: a new requirement issue, or the backlog. Do not write either of them.
@@ -22,7 +22,7 @@ Read by: a Maintainer, to accept the requirement or to send work back.
 ```markdown
 ## Acceptance check
 
-All <N> sub-issues are closed. I checked each requirement and each constraint on `main` at <commit SHA>.
+I checked each requirement and each constraint on `main` at <commit SHA>.
 
 | ID | Result | Evidence | Pull requests |
 |---|---|---|---|

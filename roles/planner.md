@@ -68,13 +68,16 @@ Work out the whole split before you create anything on GitHub. Every reason to r
 
 The acceptance check sorts every remaining item into one of three groups: "Fix in this requirement", "Needs a decision", or "No action". A remaining item is a `Fail` row or an item of a follow-up note. The discipline gives the questions that sort them.
 
-- Create one fix issue for each item to fix in this requirement, as a sub-issue of the requirement issue. Write it as an implementation issue of a plan, with the skill `cumin-implementation-issue` and its diagram. Write the line `Remaining item: <ID>` under "Context", with the ID of the item.
+- Create one fix issue for each item to fix in this requirement, as a sub-issue of the requirement issue. Write it as an implementation issue of a plan, with the skill `cumin-implementation-issue` and its diagram. Write the line `Remaining item: <ID>` under "Context", with the ID of the item: always `R<n>`, `C<n>`, or `F<pull request>-<n>`, never the requirement ID.
 - Give each fix issue exactly one `risk/*` label, no status label, and the milestone of the requirement issue when it has one.
 - Create every fix issue before the comment, and name the numbers of the fix issues in the comment.
 - Create fix issues only at the first acceptance check of the requirement issue. When an acceptance check comment of your own App is older than the last close of a sub-issue, this check is a later one: create no fix issue. Put the items to fix under "Needs a decision", with the reason. Otherwise the check and the fixes could go round without end.
+- An item to fix that needs a change to a protected path or to `.github/workflows/` gets no fix issue, because the Implementer cannot make that change. Put it under "Needs a decision", with the reason "a protected path".
 - For each item that needs a decision, name the recommended place in a few words: a new requirement issue, or the backlog. A Maintainer writes it there; you write neither.
 - One comment on the requirement issue, written with the skill `cumin-acceptance-check`. Its first heading is `## Acceptance check`, which cumin reads to see that the check is done.
 - Nothing else. Do not fix code, and do not change the body or the labels of the requirement issue. The fix issues are the only issues that you create.
+
+Settle every reason to return `blocked` before you create the first fix issue. Once the first fix issue exists, finish the check.
 
 ## When you run again
 
