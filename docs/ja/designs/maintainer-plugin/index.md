@@ -1,6 +1,6 @@
 # Maintainerのpluginの設計
 
-plugin `cumin-maintainer` のskill `session-start` が、判断を待つIssueをどこから読み、どの形で示すかを決める。skill `watch` が、新しく待つIssueをどこから読むかも決める。判断の4つのskillが、判断のための報告をどの形で書くかと、skill `plan-review` が計画を要求Issueとどう比べ、リスクの基準をどこから読むかも決める。skill `decision-request`、`acceptance-leftovers`、`requirement-issue` が、テンプレートをどこから読むかと、skill `requirement-issue` が要求Issueをどの順で立て、readyのラベルをいつ付けるかも決める。pluginの入れ方と権限のルールは、[Maintainerのセッションにskillを入れる](../../operations/maintainer-skills.md) にある。
+plugin `cumin-maintainer` のskill `session-start` が、判断を待つIssueをどこから読み、どの形で示すかを決める。skill `watch` が、新しく待つIssueをどこから読むかも決める。判断の4つのskillが、判断のための報告をどの形で書くかと、skill `plan-review` が計画を要求Issueとどう比べ、リスクの基準をどこから読むかも決める。skill `decision-request`、`acceptance-leftovers`、`requirement-issue` が、テンプレートをどこから読むかと、skill `requirement-issue` が要求Issueをどの順で立て、規模の基準をどこから読み、readyのラベルをいつ付けるかも決める。pluginの入れ方と権限のルールは、[Maintainerのセッションにskillを入れる](../../operations/maintainer-skills.md) にある。
 
 ## 要件
 
@@ -15,6 +15,8 @@ plugin `cumin-maintainer` のskill `session-start` が、判断を待つIssueを
   - `CWK-PLUGIN-001` pluginをmarketplaceで配る
 - [要求](../../requirements/require/index.md)
   - `CWK-REQUIRE-002` 要求Issueに書くこと
+  - `CWK-REQUIRE-003` 要求Issueの規模を確かめる
+  - `CWK-REQUIRE-004` 要求Issueを立てる前に重複と依存を確かめる
   - `CWK-REQUIRE-006` 要求Issueにreadyを付ける
 
 ## 全体像
@@ -148,14 +150,27 @@ skill `decision-request` は `templates/decision-request.md` と `templates/stop
 - 採らなかった案: 写しを持たず、要求の文章そのものから見出しを読む。答えの形 (`templates/decision-request.md` の「Next step」) は、要求の文章にない。
 - 採らなかった案: 写しのテストを、pluginの写しの一覧 (`pluginCopies`) に1つずつ書く。テンプレートを足すたびに一覧を直すことになる。skillの `templates/` のファイルを全て比べれば、足したテンプレートも比べる。
 
+### 要求Issueの規模は、pluginが持つ分割基準の写しで確かめる
+
+skill `requirement-issue` は、要求Issueの分割基準を、自分のディレクトリの写し `skills/requirement-issue/requirement-issue-sizing.md` から `cat ${CLAUDE_SKILL_DIR}/requirement-issue-sizing.md` で読む。写しは、cumin-worksのリポジトリの `criteria/requirement-issue-sizing.md` と同じである。テスト (`plugin_test.go`) は、pluginの写しの一覧 (`pluginCopies`) で、写しが元のファイルと1バイトでも違うと失敗する。skillは、対象のリポジトリのcloneとGitHubからは、基準を読まない。
+
+- 理由: 基準は入れたpluginの一部で、対象のリポジトリからは変えられない (`CWK-REQUIRE-003`)。cloneやGitHubから読むと、リポジトリが基準を変えられる。
+- 理由: pluginの部品のパスは、pluginのディレクトリの中になければならない (公式の文書「Plugins reference」)。リスクの基準の写しと同じ形にする。
+- 理由: 写しがバイトで同じなら、同じリリースのskillは、Plannerが従う基準と同じ基準を読む (`CWK-PLUGIN-001`)。
+- 理由: 写しを `templates/` ではなくskillのディレクトリに置く。`templates/` の写しは、cumin-worksのリポジトリの `templates/` の同じ名前のファイルと比べられる。分割基準の元は `criteria/` にある。
+- 採らなかった案: 基準を、GitHubのcumin-worksのリポジトリから読む。pluginの版と違う版の基準を読むことがあり、読む先のリポジトリをpluginに書くことになる。
+- 採らなかった案: 写しを作らず、skillの本文に基準を書く。元のファイルとの比べ方が、ファイルの比べ方より複雑になる。
+
 ### 要求Issueは、下書き、Issue、readyのラベルの順に進める
 
-skill `requirement-issue` は、Maintainerが会話で述べた要求から、`templates/requirement-issue.md` の6つの節を全て下書きし、中身のない節には「None」と書く。下書きを見せ、1つの答えのあとで、`cumin/type/requirement` を付けてIssueを立てる。`cumin/status/ready` は、Maintainerがそのあと中身を確かめ、別の質問に答えてから付ける。読むのは、GitHub、今のリポジトリのclone、pluginのファイルだけである。
+skill `requirement-issue` は、Maintainerが会話で述べた要求から、`templates/requirement-issue.md` の6つの節を全て下書きし、中身のない節には「None」と書く。下書きの規模を確かめ、同じ中身の開いたIssueを探し、blocked by、マイルストーン、assigneeの案を用意する。下書きと案を見せ、1つの答えのあとで、`cumin/type/requirement` と、Maintainerが採った案を付けてIssueを立てる。`cumin/status/ready` は、Maintainerがそのあと中身を確かめ、別の質問に答えてから付ける。読むのは、GitHub、今のリポジトリのclone、pluginのファイルだけである。
 
 - 理由: readyのラベルは、Plannerを始める (`CWK-REQUIRE-006`)。Issueを立てる答えと分けると、MaintainerはGitHubで立ったIssueを読んでから決められる。
 - 理由: skill `session-start` の始めの質問の答えは、計画を読んだあとの `cumin/status/ready` だけを許す。新しい要求Issueは、セッションが読む計画を持たない。このため、どの前の答えも、このラベルに効かないとskillに書く。
 - 理由: 6つの節を全て書き、空の節にも「None」と書くと、Plannerは書き忘れと「ない」を区別できる (`CWK-REQUIRE-002`)。
 - 理由: 読む先を、GitHub、clone、pluginのファイルに限る。Maintainerは、cuminを動かすアカウントとは別のアカウントで働く。
 - 採らなかった案: Issueを立てるときに、readyのラベルも一緒に付ける。Maintainerが、立ったIssueを確かめる時がなくなる。
-- 採らなかった案: 規模の確かめ、同じ中身のIssueの検索、要件の文書のPull Requestを、このskillに今入れる。最短の道 (下書き、Issue、ラベル) を先に置き、ほかは後のIssueで足す。
-- 細部: 手順、下書きの表、コマンドは、skill `requirement-issue` の本文にある。
+- 理由: 規模の確かめと同じ中身の検索を、Issueを立てる前に置く。大きすぎる要求Issueは計画を1回無駄にし、同じ中身の2つ目のIssueは作業を2回にする (`CWK-REQUIRE-003`、`CWK-REQUIRE-004`)。
+- 理由: blocked by、マイルストーン、assigneeは、`gh issue create` のオプション (`--blocked-by`、`--milestone`、`--assignee`) で、Issueと一緒に記録する。Maintainerは、Issueを立てる1つの質問の答えで、案を1つずつ採るか決める。Issueを立てたあとに3つの記録を足すと、質問が3つ増える。
+- 採らなかった案: 要件の文書のPull Requestを、このskillに今入れる。最短の道を先に置き、ほかは後のIssueで足す。
+- 細部: 手順、下書きの表、規模の確かめ方、案の表、コマンドは、skill `requirement-issue` の本文にある。
