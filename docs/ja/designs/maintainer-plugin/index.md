@@ -1,6 +1,6 @@
 # Maintainerのpluginの設計
 
-plugin `cumin-maintainer` のskill `session-start` が、判断を待つIssueをどこから読み、どの形で示すかを決める。skill `watch` が、新しく待つIssueをどこから読むかも決める。判断の4つのskillが、判断のための報告をどの形で書くかと、skill `plan-review` が計画を要求Issueとどう比べ、リスクの基準をどこから読むかも決める。skill `decision-request`、`acceptance-leftovers`、`requirement-issue` が、テンプレートをどこから読むかと、skill `requirement-issue` が要求Issueをどの順で立て、規模の基準をどこから読み、readyのラベルをいつ付けるかも決める。pluginの入れ方と権限のルールは、[Maintainerのセッションにskillを入れる](../../operations/maintainer-skills.md) にある。
+plugin `cumin-maintainer` のskill `session-start` が、判断を待つIssueをどこから読み、どの形で示すかを決める。skill `watch` が、新しく待つIssueをどこから読むかも決める。判断の4つのskillが、判断のための報告をどの形で書くかと、skill `plan-review` が計画を要求Issueとどう比べ、リスクの基準をどこから読むかも決める。skill `decision-request`、`acceptance-leftovers`、`requirement-issue` が、テンプレートをどこから読むかと、skill `requirement-issue` が要件の文書をいつ直し、要求Issueをどの順で立て、規模の基準をどこから読み、readyのラベルをいつ付けるかも決める。pluginの入れ方と権限のルールは、[Maintainerのセッションにskillを入れる](../../operations/maintainer-skills.md) にある。
 
 ## 要件
 
@@ -14,6 +14,7 @@ plugin `cumin-maintainer` のskill `session-start` が、判断を待つIssueを
 - [plugin](../../requirements/plugin/index.md)
   - `CWK-PLUGIN-001` pluginをmarketplaceで配る
 - [要求](../../requirements/require/index.md)
+  - `CWK-REQUIRE-001` 要求Issueの前に要件の文書を直す
   - `CWK-REQUIRE-002` 要求Issueに書くこと
   - `CWK-REQUIRE-003` 要求Issueの規模を確かめる
   - `CWK-REQUIRE-004` 要求Issueを立てる前に重複と依存を確かめる
@@ -50,7 +51,8 @@ skill `session-start` は、スクリプト `list-waiting.sh` を1回動かし�
 
 pluginのskillは、`session-start`、`watch`、`plan-review`、`merge-decision`、`decision-request`、`acceptance-leftovers`、`requirement-issue` の7つである。テスト (`plugin_test.go`) が、ほかのskillと、消したskillの名前を持つpluginのファイルを見つける。
 
-- 理由: Maintainerは、cuminを動かすアカウントとは別のアカウントで働く。引き継ぎのメモを書くskill、Hostの道具を呼ぶskill、要件の文書を手で変えるskillは、どの要件にもたどれず、そのアカウントのコマンドとファイルを要るものもある。
+- 理由: Maintainerは、cuminを動かすアカウントとは別のアカウントで働く。引き継ぎのメモを書くskill、Hostの道具を呼ぶskill、要求Issueと別に要件の文書を手で変えるskillは、どの要件にもたどれず、そのアカウントのコマンドとファイルを要るものもある。
+- 理由: 要件の文書を直す手順は、要求Issueを書く前の1つの段として `requirement-issue` にある。この段は `CWK-REQUIRE-001` (要求Issueの前に要件の文書を直す) にたどれる。消した3つのskill (`removedSkills`) は、今もどの要件にもたどれない。
 - 採らなかった案: 3つのskillを、Operatorのためにpluginに残す。どの要件にもたどれない手順が、Maintainerのセッションに入る。
 
 ### watchは、一覧のスクリプトを間隔を空けて動かす
@@ -172,5 +174,17 @@ skill `requirement-issue` は、Maintainerが会話で述べた要求から、`t
 - 採らなかった案: Issueを立てるときに、readyのラベルも一緒に付ける。Maintainerが、立ったIssueを確かめる時がなくなる。
 - 理由: 規模の確かめと同じ中身の検索を、Issueを立てる前に置く。大きすぎる要求Issueは計画を1回無駄にし、同じ中身の2つ目のIssueは作業を2回にする (`CWK-REQUIRE-003`、`CWK-REQUIRE-004`)。
 - 理由: blocked by、マイルストーン、assigneeは、`gh issue create` のオプション (`--blocked-by`、`--milestone`、`--assignee`) で、Issueと一緒に記録する。Maintainerは、Issueを立てる1つの質問の答えで、案を1つずつ採るか決める。Issueを立てたあとに3つの記録を足すと、質問が3つ増える。
-- 採らなかった案: 要件の文書のPull Requestを、このskillに今入れる。最短の道を先に置き、ほかは後のIssueで足す。
 - 細部: 手順、下書きの表、規模の確かめ方、案の表、コマンドは、skill `requirement-issue` の本文にある。
+
+### 要件の文書は、要求Issueの下書きの前に、Pull Requestで直す
+
+skill `requirement-issue` は、リポジトリの指示と文書の目次から要件の文書を探す。要求が要件を変えるときは、Issueの下書きの前に、cloneに変更がないことを確かめ、更新した既定のブランチからブランチを作ってから、変更を書く。変更をMaintainerに見せ、中身に同意を得てからコミットする。1つの話題を1つのPull Requestにする。`git fetch origin`、ブランチ、コミット、push、Pull Requestは、1つずつ聞く。要求Issueは、Pull Requestごとのリンクと、変わった要件のIDを持つ。`cumin/status/ready` は、全てのPull Requestがmergeされたと読んでから聞く。要件の文書がないときと、要求が要件を変えないときは、そう言って下書きに進む。
+
+- 理由: 要件の文書は、Plannerにとっての正である。文書が先に変わらなければ、要求Issueは文書にない作業を頼む (`CWK-REQUIRE-001`)。
+- 理由: Issueが、Pull Requestへのリンクと変わった要件のIDを持てば、Plannerは読む要件を探さずに済む (`CWK-REQUIRE-002`)。
+- 理由: Plannerは、既定のブランチの要件の文書を読む。mergeの前にreadyを付けると、Plannerは古い要件で計画する。このため、開いている間は、Issueがmergeを待つと言い、何も聞かない (`CWK-REQUIRE-006`)。
+- 理由: 変更を書く前に、cloneと既定のブランチを確かめる。書いたあとに確かめると、Maintainerは違う元の文章に同意する。
+- 理由: 1つの話題が1つのPull Requestなので、要求Issueは2つ以上を持てる。1つだけを読むと、残りが開いたままreadyを付ける。
+- 理由: 要件の文書の書き方と、コミットとPull Requestの書き方は、リポジトリの決まりに従う。skillは、文書を探す場所だけを決め、書き方を決めない。
+- 採らなかった案: Issueを立てる前に、Pull Requestのmergeを待つ。Maintainerは、Issueの下書きを、mergeの前に進められる。
+- 細部: 手順とコマンドは、skill `requirement-issue` の本文の「The requirement documents」と「The ready label」にある。本文の節は、手順を番号でなく文で指す。新しい手順が番号をずらしても、指す先が変わらない。テストが番号の参照を見つける。

@@ -54,7 +54,7 @@ cuminと並んで働くMaintainerやOperatorのClaude Codeのセッションに�
 | skill | 呼び方 | すること |
 |---|---|---|
 | `acceptance-leftovers` | `/cumin-maintainer:acceptance-leftovers` | 受け入れを待つ要求Issueを、判断のための報告の形で報告する。確認のコメントに残った作業 (`Fail` の行、満たさない制約、提案された直し、要求のあとに残る作業) がないときも、同じ形で報告する。残った作業は、1つずつ、sub-issue、backlog、調査・実測で確定した制約の一覧、新しい要求Issueのどれかに振り分ける |
-| `requirement-issue` | `/cumin-maintainer:requirement-issue` | Maintainerが会話で述べた要求から、`templates/requirement-issue.md` の6つの節を全て下書きする。中身のない節には「None」と書く。下書きを、pluginが持つ要求Issueの分割基準の写しで確かめ、超えていれば分け方の案を出し、Maintainerが決めるまでIssueを立てない。同じ中身の開いたIssueを探し、見つけたIssueを意味と共に示す。blocked byにするIssue、マイルストーン、assigneeの案を示し、Maintainerが1つずつ決める。下書きと案を見せ、1つの答えのあとで、`cumin/type/requirement` と、Maintainerが採った案を付けて要求Issueを立てる。Maintainerが中身を確かめたあと、別の質問をしてから `cumin/status/ready` を付ける。読むのは、GitHub、今のリポジトリのclone、pluginのファイルだけである |
+| `requirement-issue` | `/cumin-maintainer:requirement-issue` | リポジトリの指示と文書の目次から要件の文書を探す。要求が要件を変えるときは、Issueの下書きの前に、cloneに変更がないことを確かめ、更新した既定のブランチからブランチを作り、要件の文書の変更を見せる。Maintainerが中身に同意してからコミットし、1つの話題を1つのPull Requestにする。Maintainerが断ったときは、聞いてから変えたファイルを元に戻す。要件の文書がないときや、要求が要件を変えないときは、そう言って下書きに進む。Maintainerが会話で述べた要求から、`templates/requirement-issue.md` の6つの節を全て下書きする。中身のない節には「None」と書く。下書きを、pluginが持つ要求Issueの分割基準の写しで確かめ、超えていれば分け方の案を出し、Maintainerが決めるまでIssueを立てない。同じ中身の開いたIssueを探し、見つけたIssueを意味と共に示す。blocked byにするIssue、マイルストーン、assigneeの案を示し、Maintainerが1つずつ決める。下書きと案を見せ、1つの答えのあとで、`cumin/type/requirement` と、Maintainerが採った案を付けて要求Issueを立てる。Issueは、要件の文書のPull Requestごとのリンクと、変わった要件のIDを持つ。要件にIDがなければ、IDは書かない。Maintainerが中身を確かめたあと、別の質問をしてから `cumin/status/ready` を付ける。要件の文書のPull Requestがあるときは、それぞれの状態を `gh pr view <number> --json state,mergedAt` で読み、全てがmergeされたあとにだけ聞く。1つでも開いている間は、Issueがmergeを待つと言い、何も聞かない。読むのは、GitHub、今のリポジトリのclone、pluginのファイルだけである |
 | `plan-review` | `/cumin-maintainer:plan-review` | レビューを待つ計画を、Maintainerが `cumin/status/ready` を付ける前に確かめる。要求Issueの決まり、Plannerの前提、Owner task、riskのラベル、順番 (blocked by)、要件の文書の行の6つを、sub-issueと比べる。riskのラベルは、既定のブランチの `.cumin/risk-criteria.md` があればそれと、なければpluginが持つcuminの組み込みのリスクの基準の写しと比べる。GitHubが「Not Found」以外の失敗を返したときと、ファイルが空白だけかテキストでないときは、riskのラベルを確かめず、そう言う。報告の「What was checked」は、計画の進め方を1、2文で書き、所見のあるsub-issueとOwner taskだけを1つずつ挙げ、残りは番号とPlan for approvalのコメントへのリンクの1行にする。入りきらないときは、同じ種類の所見を1つにまとめる。「Concerns」は、挙げたsub-issueごとに、Maintainerが決めることを1行で書き、どのsub-issueも満たさない決まりも挙げる。報告の全体は30行までである。順番は、足りないblocked by、輪、要らないblocked byの3つを確かめる。sub-issueの文章は、要るときだけ、聞いてから直し、何を変えたかを言う。計画そのものを変えたほうがよいときは、Plannerがする変更 (Issueやblocked byを足す) を、変更ごとに理由を付けた英語のコメントとして下書きし、先に見せる。Issueを消す、分ける、blocked byを消す変更は、Maintainerが手で行うものとして推奨に書く。結果は、判断のための報告の形で示す |
 | `decision-request` | `/cumin-maintainer:decision-request` | `cumin/status/awaiting-decision` のIssueの判断依頼か、cuminが止めた理由のコメントを1つ読み、2種類に分ける。要件も方針も範囲も変えない、運用か技術の質問には、`templates/decision-request.md` が求める形 (止まったIssueへのコメント、そのあと `cumin/status/ready`) で答える。答えるのは、セッションが許された範囲の中か、Maintainerの言葉があるときだけである。それ以外の質問と、どちらか分からない質問は、GitHubに何も書かない。どちらの種類も、判断のための報告の形でMaintainerに報告する |
 | `session-start` | `/cumin-maintainer:session-start` | セッションの始めに、スクリプト `list-waiting.sh` で、自分が担当者である決定を待つIssueをGitHubから読み、要求Issue、sub-issue、Pull Requestの木で示す。それぞれに短い意味と状態を付け、待つIssueには待っている時間も付ける。そのあと、聞かずにしてよいことを1回だけ聞く。頼まれたときも、同じ木を示す。そのときは、質問をしない。cuminの健康、実行中のAgent、Hostのリポジトリは示さない |
@@ -206,7 +206,7 @@ skillは、セッションの中で `/cumin-maintainer:<skill>` と打って呼�
 | `plan-review` | 要求Issueが計画のレビューを待つとき | sub-issueの本文の修正、`cumin/status/ready`、riskのラベルの付け替え、要求IssueへのPlannerへの指示のコメント、そのあとの要求Issueへの `cumin/status/ready` (2回目の質問)。セッションのアカウントがIssue Ownerでないときは、どちらも聞かずに下書きだけを見せる | 計画そのものの変更 (Issueを足す、消す、分け直す、順序を変える)。Plannerへの指示を下書きするか、Maintainerが手で行うものとして推奨に書くだけである。Plannerに頼むと決めたあとの、sub-issueの修正と `cumin/status/ready`。要求Issueの本文とPlannerのコメントの変更 |
 | `merge-decision` | Pull Requestがmergeの判断を待つとき | 承認 (番号を入れた決まった質問)、変更の依頼、checkのやり直し | `risk/high` の承認。2つ以上のまとめての承認。merge |
 | `decision-request` | Issueが判断の依頼で止まったとき | 止まったIssueへの答えのコメント、`cumin/status/ready`、checkのやり直し | 要件、方針、範囲を変える質問への答え。その質問は、推奨を付けてMaintainerに渡す |
-| `requirement-issue` | 新しい要求を、要求Issueにしてcuminに渡すとき | 要求Issueの作成 (Maintainerが採ったblocked by、マイルストーン、assigneeも一緒に記録する)、題名と本文の修正、`cumin/status/ready`。readyは、Maintainerが中身を確かめたあとの別の質問で聞く。`session-start` の答えも、Issueを立てた答えも、このラベルには効かない | 要件の文書の変更。規模の基準を、pluginの写しの外から読むこと。分け方をMaintainerが決める前に、Issueを立てること |
+| `requirement-issue` | 新しい要求を、要求Issueにしてcuminに渡すとき | 要件の文書のための `git fetch origin`、ブランチ、ファイルを元に戻すこと、コミット、push、Pull Requestの作成 (1つずつ聞く)。要求Issueの作成 (Maintainerが採ったblocked by、マイルストーン、assigneeも一緒に記録する)、題名と本文の修正、`cumin/status/ready`。readyは、Maintainerが中身を確かめ、要件の文書のPull Requestがmergeされたあとの別の質問で聞く。`session-start` の答えも、Issueを立てた答えも、このラベルには効かない | Maintainerが同意する前の、要件の文書のコミット。要件の文書のPull Requestのmerge。規模の基準を、pluginの写しの外から読むこと。分け方をMaintainerが決める前に、Issueを立てること |
 | `acceptance-leftovers` | 要求Issueが受け入れを待つとき。確認のコメントに残った作業 (`Fail` の行、満たさない制約、提案された直し、要求のあとに残る作業) がないときも使う | Issueの作成、sub-issueへの追加、ブランチのpush、Pull Requestの作成 | 要求Issueを閉じること。受け入れは、Maintainerが決める |
 
 - 全てのskillは、「セッションの決まり」に従う。Claude Codeの権限の確認が断ったら、セッションは止まり、別の方法を探さない。
@@ -249,6 +249,8 @@ Claude Codeは、shellのコマンドとファイルの書き込みの前に、�
 | `Bash(gh pr checks *)` | - | `merge-decision`、`decision-request` |
 | `Bash(gh api repos/*)` | - | `plan-review`、`acceptance-leftovers` |
 | `Bash(gh api --paginate repos/*)` | - | `decision-request`、`requirement-issue` |
+| `Bash(gh repo view *)` | - | `requirement-issue` |
+| `Bash(git status *)` | - | `requirement-issue` |
 | `Bash(diff -u *)` | - | `plan-review` |
 | `Bash(cat <plugin directory>/skills/plan-review/risk-criteria.md)` | - | `plan-review` |
 | `Bash(cat <plugin directory>/skills/decision-request/templates/decision-request.md)` | - | `decision-request` |
@@ -263,13 +265,16 @@ Claude Codeは、shellのコマンドとファイルの書き込みの前に、�
 | `Bash(gh issue create *)` | GitHub | `acceptance-leftovers`、`requirement-issue` |
 | `Bash(gh issue comment *)` | GitHub | `plan-review`、`decision-request` |
 | `Bash(gh issue edit *)` | GitHub | `plan-review`、`decision-request`、`requirement-issue` |
-| `Bash(gh pr create *)` | GitHub | `acceptance-leftovers` |
+| `Bash(gh pr create *)` | GitHub | `acceptance-leftovers`、`requirement-issue` |
 | `Bash(gh pr review *)` | GitHub | `merge-decision` |
 | `Bash(gh run rerun *)` | GitHub | `merge-decision`、`decision-request` |
 | `Bash(gh api --method POST repos/*)` | GitHub | `acceptance-leftovers` |
-| `Bash(git push -u origin *)` | GitHub | `acceptance-leftovers` |
-| `Bash(git switch -c *)` | Host | `acceptance-leftovers` |
-| `Bash(git commit *)` | Host | `acceptance-leftovers` |
+| `Bash(git push -u origin *)` | GitHub | `acceptance-leftovers`、`requirement-issue` |
+| `Bash(git fetch origin)` | Host | `requirement-issue` |
+| `Bash(git switch -c *)` | Host | `acceptance-leftovers`、`requirement-issue` |
+| `Bash(git restore *)` | Host | `requirement-issue` |
+| `Bash(git add *)` | Host | `requirement-issue` |
+| `Bash(git commit *)` | Host | `acceptance-leftovers`、`requirement-issue` |
 
 ### ルールの読み方
 
@@ -328,6 +333,8 @@ Claude Codeの公式の文書 (https://code.claude.com/docs/) を、2026-10-09�
 | ページ | 読んだこと |
 |---|---|
 | GitHub CLI manual: `gh issue create` | `--milestone <name>` は、名前でマイルストーンに入れる。`--assignee <login>` は、loginで担当者にし、`@me` は自分である。`--blocked-by <numbers>` は、新しいIssueを、番号かURLのIssueにblocked byとする |
+| GitHub CLI manual: `gh repo view` | `--json defaultBranchRef` は、既定のブランチを出す。項目の名前は、`gh` 2.104.0の `gh repo view --help` の「JSON FIELDS」でも確かめた |
+| GitHub CLI manual: `gh pr view` | `--json <fields>` は、選んだ項目をJSONで出す。`state` は `OPEN`、`CLOSED`、`MERGED` のどれかで、`mergedAt` はmergeの時刻である。項目の名前は、`gh` 2.104.0の `gh pr view --help` の「JSON FIELDS」でも確かめた。mergeされたPull Requestの `state` が `MERGED` であることは、2026-12-06に実機で確かめた |
 | GitHub CLI manual: `gh issue list` | `--search <query>` は、GitHubのIssueの検索の書き方で探す。`--state` は `open`、`closed`、`all` で、初期値は `open` である。`--label <name>` は、そのラベルのIssueだけを返す。`--limit` は、返すIssueの数の上限で、初期値は30である |
 | REST API: Milestones、List milestones | `GET /repos/{owner}/{repo}/milestones`。`state` の初期値は `open` である。`per_page` の初期値は30なので、skillは `--paginate` で全てのページを読む |
 | REST API: Assignees、List assignees | `GET /repos/{owner}/{repo}/assignees` は、そのリポジトリのIssueの担当者にできるアカウントを返す。ページの分け方は、`per_page` と `page` である |
