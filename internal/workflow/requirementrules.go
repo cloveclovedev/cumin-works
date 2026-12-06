@@ -152,7 +152,8 @@ func checked(requirement RequirementIssue) bool {
 // AcceptanceEnd decides the way out of cumin/status/accepting from the
 // facts on GitHub, for a requirement issue whose Planner does not run. The
 // poll and the end of a Planner run both decide with it, so a restart of
-// cumin during the check loses nothing.
+// cumin during the check loses nothing (docs/ja/designs/acceptance-check/index.md,
+// the topic on the four ways out of cumin/status/accepting).
 //
 //   - An acceptance check comment after the last close: ask for the
 //     acceptance (Accept).

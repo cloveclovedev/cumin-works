@@ -6,7 +6,9 @@ package workflow
 // split and the acceptance check share: the Planner request, the Planner
 // run, and the read of the requirement issue at the end of a run.
 // acceptance.go holds the acceptance check. docs/ja/designs-old/poll.md, the
-// topics on the request to the Planner and on the end of a run.
+// topics on the request to the Planner and on the end of a run, holds the
+// design of the split; docs/ja/designs/acceptance-check/index.md holds the
+// design of the acceptance check.
 
 import (
 	"context"

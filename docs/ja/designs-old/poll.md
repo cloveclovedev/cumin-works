@@ -262,11 +262,10 @@ checkの結果の読み方:
 
 ### 要求Issueのコメントの読み取り
 
-- 「request the acceptance check」と「ask for the acceptance」は、Plannerの受け入れの確認のコメントが、最後のsub-issueが閉じたあとに書かれたかを見る。問い合わせは `issueOrPullRequest` で、IssueにもPull Requestにも答える。「request the cause」も、Pull Requestのコメントを同じ問い合わせで読む。`issue(number:)` はPull Requestの番号を解決しない (2026-09-30にcumin-worksで確かめた。NOT_FOUNDになる)。sub-issueが閉じた時刻は、定期確認の問い合わせで `closedAt` として読む。スカラーの項目なので、コストは変わらない。
-- コメントは、「request the acceptance check」か「ask for the acceptance」が成り立ちうる要求Issueのときと、`cumin/status/planning` の出口を決めるときだけ、別の問い合わせで読む。成り立ちうるのは、要求Issueが `cumin/status/accepting` のときと、`cumin/status/implementing` または `cumin/status/awaiting-plan-review` で、sub-issueが1つ以上あり、全て閉じているときである (`NeedsComments`)。どちらでも、状態ラベルが数えないと読めたIssueでは読まない (「状態ラベルを付けたアカウントの確認」)。新しいほうから50件ずつ、最後のsub-issueが閉じた時刻に届くまで遡って読む (`comments(last: 50, before: ...)`)。ふつうは1ページで届き、コストは1ポイントだった (2026-09-30にcumin-worksで実測)。決まった件数だけを読むと、受け入れの確認のあとにコメントが多く付いたとき、確認のコメントが読む範囲から外れる。Plannerは同じ回の自分のコメントを書き直すだけで、書き直しても並び順と作成の時刻は変わらないので、「request the acceptance check」が依頼を繰り返してしまう。`cumin/status/planning` では、Plannerが動いていないときだけ読み (`SplitNeedsFacts`)、`cumin/status/planning` が付いた時刻まで遡る。その時刻を読めなかったときは、コメントを読まない。質問のコメントとして数えるのは、PlannerのAppか、cumin-coreのAppが書いた決定の依頼である。Plannerの `blocked_reason` は、cumin-coreがコメントに書くためである。
-- 数えるのは、作成者がPlannerのAppのbot (`<slug>[bot]`) で、1行目が `## Acceptance check` のコメントだけである。表の結果は読まない。同じ読み取りから、Plannerの質問のコメント (作成者が同じbotで、1行目が `## Decision needed` で始まる) の時刻も取る。botのloginは、AppのJWTで `GET /app` を1回読んで作り、覚えておく。
-- 読めなかったときは、ログに出して、その要求Issueでは「request the acceptance check」も「ask for the acceptance」も判定しない。次の定期確認で読み直す。
-- 「request the acceptance check」は、`cumin/status/implementing` からでも `cumin/status/awaiting-plan-review` からでも、閉じたsub-issueのフォローアップノート (write the follow-up note) を書き終えるまで待つ。「write the follow-up note」は判定の前に動き、要求Issueごとに「もう書くノートがない」ことを `FollowUpsDone` に残す。書くノートがないとは、閉じたsub-issueのそれぞれについて、ノートがあるか、mergeされずに閉じたことである。この定期確認で読めなかったり書けなかったりしたら、「request the acceptance check」は待ち、次の定期確認でやり直す。最後のsub-issueが閉じた回は、同じ定期確認の中で、ノートを書いてから受け入れの確認を依頼する。「ask for the acceptance」は待たない。受け入れの確認のコメントは、「request the acceptance check」が依頼したあとにしか書かれないので、ノートより先にならない。
+- 「request the cause」は、Pull Requestのコメントを `issueOrPullRequest` で読む。IssueにもPull Requestにも答える問い合わせである。`issue(number:)` はPull Requestの番号を解決しない (2026-09-30にcumin-worksで確かめた。NOT_FOUNDになる)。
+- `cumin/status/planning` の出口を決めるときは、コメントを別の問い合わせで読む。Plannerが動いていないときだけ読み (`SplitNeedsFacts`)、`cumin/status/planning` が付いた時刻まで遡る。その時刻を読めなかったときは、コメントを読まない。状態ラベルが数えないと読めたIssueでは読まない (「状態ラベルを付けたアカウントの確認」)。質問のコメントとして数えるのは、PlannerのAppか、cumin-coreのAppが書いた決定の依頼である。Plannerの `blocked_reason` は、cumin-coreがコメントに書くためである。
+- Plannerの質問のコメントは、作成者がPlannerのAppのbot (`<slug>[bot]`) で、1行目が `## Decision needed` で始まるものである。botのloginは、AppのJWTで `GET /app` を1回読んで作り、覚えておく。
+- 受け入れ確認のためのコメントの読み取りは、[受け入れ確認の設計](../designs/acceptance-check/index.md) の「受け入れ確認のコメントの読み取り」にある。
 
 ### 閉じたIssueの片付け
 
@@ -286,7 +285,7 @@ checkの結果の読み方:
 - スレッドの行は、今の行 (`line`) を使う。コードが動いて今の行がないときは、書かれたときの行 (`originalLine`) を使う。どちらもなければ、ファイルの名前だけを書く。
 - レビューのスレッドか、1つのスレッドのコメントが100件を超えたら、読み取りの誤りとして記録し、ノートを書かない。一部だけを全体として写さないためである。
 - 拾うものがなければ、ないことを1行で書いたノートを書く。目印も同じに残すので、そのPull Requestは次の定期確認で読み直さない。コストは、目印のない閉じたsub-issue1つにつき、一覧の1ポイントと、merge済みのPull Request1つにつき1ポイント (レビューの100件ごとに1ポイント)、それに要求Issueのコメントの1ポイントである。決めた理由は、[レビューの提案とフォローアップノートの項目の設計](../designs/review-follow-up/index.md) にある。
-- 読めなかったとき、書けなかったときは、ログに出して、次の定期確認でやり直す。その要求Issueの「request the acceptance check」は、それまで待つ (「要求Issueのコメントの読み取り」)。
+- 読めなかったとき、書けなかったときは、ログに出して、次の定期確認でやり直す。その要求Issueの「request the acceptance check」は、それまで待つ ([受け入れ確認の設計](../designs/acceptance-check/index.md) の「受け入れ確認のコメントの読み取り」)。
 - 判定の純粋関数は `FollowUpCandidates`、`FollowUpNote` などで、`internal/workflow/followup.go` にある。
 
 ### リポジトリの設定の読み取り
@@ -316,29 +315,22 @@ checkの結果の読み方:
 図の元ファイル: [poll-decide.puml](poll-decide.puml)
 
 - 判定は `internal/workflow` の純粋関数である。スナップショットと、設定 (リポジトリごとに同時に進めるIssueの数、優先度のラベルの一覧、checkの待ち時間)、定期確認の時刻だけから、着手リストを返す。時刻は値として受け取り、時計を読まない。I/Oをしない。同じスナップショットからは、Issueの並び順によらず、同じ着手リストを返す。着手可能なIssue数は、定期確認のたびにラベルから数え直す。ファイルにもメモリにも持ち越さない。
-- 進行中として数えるのは、`cumin/status/planning` と `cumin/status/accepting` の要求Issueと、`cumin/status/implementing`、`cumin/status/checking`、`cumin/status/reviewing`、`cumin/status/merging` の開いているsub-issueである。`cumin/status/implementing` の要求Issue (「mark the requirement as in work」) は、Agentが動いていないので数えない。数えると、初期値の上限 (1) では、どのsub-issueにも着手できなくなる。
+- 進行中として数えるのは、`cumin/status/planning` の要求Issueと、`cumin/status/implementing`、`cumin/status/checking`、`cumin/status/reviewing`、`cumin/status/merging` の開いているsub-issueである。`cumin/status/implementing` の要求Issue (「mark the requirement as in work」) は、Agentが動いていないので数えない。数えると、初期値の上限 (1) では、どのsub-issueにも着手できなくなる。`cumin/status/accepting` の要求Issueは、[受け入れ確認の設計](../designs/acceptance-check/index.md) にある。
 - 進行中の数は、作業中のラベルだけで数える (`inProgress`)。cuminのメモリ (動いているAgentの集合) と状態ファイルは、数に使わない。`cumin/status/ready` のIssueは、メモリか状態ファイルにそのIssueが残っていても、数えない。
 - 動作の適用は、判定とは別の部分が行う。着手では、ラベルを替えてから依頼する (Issueのラベルと状態遷移の原則3)。ラベルを替えられなければ依頼せず、次の定期確認でやり直す。
-- 今の判定は「request the split」、「ask for the plan review」、「request the acceptance check」、「mark the requirement as in work」、「ask about the remaining sub-issues」、「ask for the acceptance」、`cumin/status/planning` の出口 (「request the split again」と「stop the split」)、`cumin/status/accepting` の出口 (「request the acceptance check again」と「stop the acceptance check」)、「request the implementation」、「request the review」、「request a check fix」、「stop for failed checks」、「copy the labels to the pull request」、「start the merge」、「send back for changes」、「request a conflict resolution」、「stop for missing checks」である。「write the follow-up note」は判定の前の別の手順である (「フォローアップノート (write the follow-up note)」)。「wait for the checks」、「request a review fix」、「start the merge」、「ask for the merge decision」、「request the cause」、「stop at the round limit」、「stop the review」は、実行の終わりに判定する。`cumin/status/planning` の出口は、定期確認でも、Plannerの実行の終わりでも、同じ関数で判定する。
-- 「mark the requirement as in work」、「ask about the remaining sub-issues」、「ask for the acceptance」は、要求Issueのラベルを替えるだけで、Agentを起動しない。そのため一番先に決め、上限の空きを使わない。「request the acceptance check」は、「request the split」、「request the implementation」と同じく上限の空きを分け合い、同じ順番 (優先度、Issueの番号) で着手する。
-- 「request the acceptance check」は、要求Issueが `cumin/status/implementing` または `cumin/status/awaiting-plan-review` で、sub-issueが1つ以上あり、全て閉じているときに成り立つ。`cumin/status/awaiting-plan-review` で成り立つのは、最後に開いていたsub-issueが `cumin/type/owner-task` だったときなど、Maintainerがsub-issueを閉じたときである。どちらの状態でも、その状態ラベルを付けたのが `cumin-core` かMaintainerであると読めたときだけ依頼する (「状態ラベルを付けたアカウントの確認」)。最後のsub-issueが閉じたあとに書かれた受け入れの確認のコメントが既にあれば、どちらの状態でも依頼しない。要求Issueのラベルを `cumin/status/accepting` に替えてから依頼する。Maintainerの `cumin/status/ready` は要らない。`cumin/status/accepting` の要求Issueは、Plannerが動いていなくても、同時に進めるIssueの数に数える。
-- `cumin/status/accepting` の出口は、純粋関数 `AcceptanceEnd` が、要求Issueの事実と「Plannerが動いているか」(`Snapshot.Running`) から決める。定期確認も、Plannerの実行の終わりも、同じ関数で決める。そのため、確認の途中でcuminが再起動しても、次の定期確認が同じ結果を出す。
-  - Plannerが動いている間は、何もしない。
-  - 最後のsub-issueが閉じたあとに書かれた受け入れの確認のコメントがあれば、「ask for the acceptance」 である。
-  - Plannerの質問のコメントが、`cumin/status/accepting` が付いた時刻以降に書かれていれば、「stop the acceptance check」である。cuminはコメントを書かず、ラベルを `cumin/status/awaiting-decision` に替えて通知する。
-  - どちらのコメントもなければ、「request the acceptance check again」である。この `cumin/status/accepting` の間に1回だけ依頼し直す。依頼し直した回数は、Hostの状態ファイルに持つ。最初の依頼も依頼し直しも、Agentの起動の前の1つの確認が利用枠を確かめる ([利用制限の設計](../designs/usage-limits/start-check.md))。定期確認が決めたときも、実行の終わりが決めたときも同じである。上限に達していれば、何も依頼せず、回数も数えない。Issueは `cumin/status/accepting` のまま残り、あとの定期確認が同じ判定をやり直す。依頼し直したあとにもコメントがなければ、ラベルを `cumin/status/awaiting-decision` に替えてから、理由をコメントに書き、通知する。ラベルを替えられなければ、コメントも通知も出さず、状態ファイルの回数も消さない。次の定期確認が、依頼せずに同じ判定をやり直す。
-  - コメントかラベルの時刻を読めなかったときは、決めない。次の定期確認が決める。
+- 今の判定は「request the split」、「ask for the plan review」、「mark the requirement as in work」、「ask about the remaining sub-issues」、`cumin/status/planning` の出口 (「request the split again」と「stop the split」)、「request the implementation」、「request the review」、「request a check fix」、「stop for failed checks」、「copy the labels to the pull request」、「start the merge」、「send back for changes」、「request a conflict resolution」、「stop for missing checks」である。「write the follow-up note」は判定の前の別の手順である (「フォローアップノート (write the follow-up note)」)。「wait for the checks」、「request a review fix」、「start the merge」、「ask for the merge decision」、「request the cause」、「stop at the round limit」、「stop the review」は、実行の終わりに判定する。受け入れ確認の動作は、[受け入れ確認の設計](../designs/acceptance-check/index.md) にある。`cumin/status/planning` の出口は、定期確認でも、Plannerの実行の終わりでも、同じ関数で判定する。
+- 「mark the requirement as in work」と「ask about the remaining sub-issues」は、要求Issueのラベルを替えるだけで、Agentを起動しない。そのため一番先に決め、上限の空きを使わない。
+- 受け入れ確認の依頼と、`cumin/status/accepting` の出口 (`AcceptanceEnd`) は、[受け入れ確認の設計](../designs/acceptance-check/index.md) にある。
 - 動いているAgentの集合 (`Snapshot.Running`) は、定期確認の最初に、GitHubのどの読み取りよりも前に読む。スナップショットを読んだあとに終わった実行は、自分の終わりを既に決めて、Issueを動かしている。その実行は、この定期確認ではまだ「動いている」ので、定期確認は古いスナップショットから同じ終わりをもう一度決めない (ラベルの付け替え、通知、依頼を二重にしない)。次の定期確認が決める。実行を始めるのは定期確認だけなので、先に読んだ集合から漏れる実行はない。`cumin/status/planning` と `cumin/status/accepting` のどちらの出口も、この順番に頼る。
 - `cumin/status/planning` の出口は、純粋関数 `SplitEnd` が、要求Issueの事実と「Plannerが動いているか」(`Snapshot.Running`) から決める。定期確認も、Plannerの実行の終わりも、同じ関数で決める。そのため、分割の途中でcuminが再起動しても、実行のあとの読み取りが失敗しても、次の定期確認が同じ結果を出す。
   - Plannerが動いている間は、何もしない。ラベルの時刻もコメントも読まない (`SplitNeedsFacts`)。
   - Plannerの質問のコメントが、`cumin/status/planning` が付いた時刻以降に書かれていれば、「stop the split」である。cuminはコメントを書かず、ラベルを `cumin/status/awaiting-decision` に替えて通知する。質問は、分割の確認より先に見る。分割し直す要求Issueには、前の分割のsub-issueがあって確認を通ることがあり、そのときに質問を見落とさないためである。cumin-coreが書いた決定の依頼 (Plannerの `blocked` のあとのコメント) も、質問として数える。`blocked` のあとでラベルを替えられなかったときや、その前にcuminが再起動したときに、依頼もコメントも繰り返さないためである。
   - 分割が確認を通り (`VerifySplit`)、開いているsub-issueがあれば、「ask for the plan review」 である。ラベルを `cumin/status/awaiting-plan-review` に替えてから、1回だけ通知する。
-  - 分割が確認を通り、sub-issueが全て閉じていれば、「request the acceptance check」 である。ラベルを `cumin/status/accepting` に替えてから、受け入れの確認を依頼する。通知しない。要求Issueは既に進行中の数に入っているので、空きを待たない。
+  - 分割が確認を通り、sub-issueが全て閉じていれば、受け入れ確認に進む ([受け入れ確認の設計](../designs/acceptance-check/index.md))。
   - 分割が確認を通らなければ、「request the split again」である。この `cumin/status/planning` の間に1回だけ依頼し直す。依頼し直した回数は、Hostの状態ファイルに持つ (`split_requests`)。回数は、依頼し直す実行が始まる直前 (作業場所を用意できたあと) に数える。作業場所を用意できなかったときは数えず、Agentを起動できなかったときは数えた分を戻す。Plannerが動いていないのに、1回だけの依頼し直しを使い切らないためである。そのときは、次の定期確認がもう一度依頼し直す。`cumin/status/accepting` の依頼し直しも同じである。利用枠の判定 (「stop agent starts」、stop agent starts) は、Agentの起動の前の1つの確認が、回数を数える前に行う。定期確認が決めたときも、分割の実行の終わりが決めたときも同じである。上限に達していれば、何も依頼せず、回数も数えない。Issueは `cumin/status/planning` のまま残り、あとの定期確認が同じ判定をやり直す。依頼し直したあとにも確認を通らなければ、ラベルを `cumin/status/awaiting-decision` に替えてから、落ちた確認の文をコメントに書き、通知する。ラベルを替えられなければ、コメントも通知も出さず、状態ファイルの回数も消さない。次の定期確認が、依頼せずに同じ判定をやり直す。
   - コメントかラベルの時刻を読めなかったときは、決めない。次の定期確認が決める。
   - コメントは、`cumin/status/planning` が付いた時刻以降のものだけを読む。その時刻を読めなかったときは、コメントを読まない。
 - 状態ファイルを失うと、回数は0に戻る。そのときは、もう1回だけ余分に依頼する。Plannerは、同じ回の自分のコメントを書き直すので、コメントは増えない (Plannerの要件の「やり直しに備えること」)。
-- 要求Issueが `cumin/status/implementing` のままで、受け入れの確認のコメントが既にあるとき (ラベルを移す前のcuminが依頼した確認) は、今までどおり、依頼せずに「ask for the acceptance」で `cumin/status/awaiting-acceptance` に替える。
 - 「mark the requirement as in work」は、要求Issueに状態ラベルがないときは `cumin/status/ready` の付いた開いているsub-issueがあれば成り立ち、`cumin/status/awaiting-plan-review` または `cumin/status/awaiting-acceptance` のときは、そのラベルよりあとに `cumin/status/ready` が付いたsub-issueがあれば成り立つ。「ask about the remaining sub-issues」は、`cumin/status/implementing` の要求Issueに開いているsub-issueがあり、その全てに状態ラベルがないときに成り立つ。`cumin/type/owner-task` のsub-issueも、状態ラベルがないので数える。
 - 「ask about the remaining sub-issues」の通知は、ラベルを替えたあとに1回だけ出す。次の定期確認では要求Issueがもう `cumin/status/implementing` ではないので、同じ通知を繰り返さない。ラベルを替えられなければ通知せず、次の定期確認でやり直す。
 - 「request a conflict resolution」、「request the review」、「request a check fix」、「stop for failed checks」、「stop for missing checks」は、着手 (「request the split」、「request the implementation」) より先に決める。`cumin/status/checking` のIssueは、同時に進めるIssueの数に既に数えられているので、先に決めても着手の枠を奪わない。
@@ -357,7 +349,7 @@ checkの結果の読み方:
 - 「copy the labels to the pull request」がコピーするのは、その定期確認で読んだIssueのラベルである。同じ定期確認や実行の終わりで替えたラベルは、次の定期確認でPull Requestに届く。ラベルは、MaintainerがPull Requestの一覧で見るためのもので、判定には使わないので、この遅れは困らない。
 - 「request the implementation」は、`cumin/type/owner-task` の付いたsub-issueに着手しない。`cumin/status/ready` が付いていても同じである。同時に進めるIssueの数は、ほかのIssueと同じく状態ラベルで数える。Maintainerの作業のIssueはふつう状態ラベルを持たないので、数に入らない。作業の途中で `cumin/type/owner-task` が付いたIssueは、そのラベルのあいだAgentが動きうるので、数に入れたままにする。
 - 「request the split」と「request the implementation」は、どちらもAgentを起動するので、同じ上限の空きを分け合う。候補を合わせて、優先度の高い順、同じ優先度ならIssueの番号の昇順に並べ、先頭から空きの数だけ着手する。どちらかの行を先にする決まりは置かない。優先度が同じなら、Maintainerが先に書いたものが先に進み、表形式のテストで結果が1つに決まる。
-- 優先度は、純粋関数 `PriorityRank` が、Issueのラベルと設定の一覧から順位 (0が最も高い) にする。「request the split」と「request the acceptance check」は要求Issueのラベルで、「request the implementation」はsub-issueのラベルで決め、sub-issueに優先度のラベルがなければ要求Issueのラベルで決める。どちらにもなければ、一覧の長さを順位にするので、どのラベルよりもあとになる。ラベルの名前は、GitHubと同じく大文字と小文字を区別せずに比べる。
+- 優先度は、純粋関数 `PriorityRank` が、Issueのラベルと設定の一覧から順位 (0が最も高い) にする。「request the split」は要求Issueのラベルで、「request the implementation」はsub-issueのラベルで決め、sub-issueに優先度のラベルがなければ要求Issueのラベルで決める。どちらにもなければ、一覧の長さを順位にするので、どのラベルよりもあとになる。ラベルの名前は、GitHubと同じく大文字と小文字を区別せずに比べる。 受け入れ確認の優先度は、[受け入れ確認の設計](../designs/acceptance-check/index.md) にある。
 - 「request the split」と「request the implementation」の候補は、最新の `cumin/status/ready` を付けたのがMaintainerであると、判定の前に読めたものだけである (「Maintainerのreadyの確認 (request the split、request the implementation)」)。Maintainerでない候補と、読んでいない候補は、着手リストに入れず、空きも使わない。
 - 並べ替えるのは、着手できる候補だけである。blocked by のIssueが開いている候補は先に落ちていて、空きの数は並べ替えのあとで当てるので、優先度はどちらも越えない。利用枠は、着手を適用するときに確かめる (次の項目)。
 - 優先度のラベルの一覧は、リポジトリの設定を重ねたあとの値を渡す。`priority_labels` はリポジトリの設定ファイルにだけ書ける。Hostの設定に書けるようにすると、cuminは初期値のラベルを作らず、`scripts/setup-repo.sh` もHostの設定を読まないので、ラベルを用意する人がいなくなる。書かれていないリポジトリでは、初期値のラベルを使い、足りないものをcuminが作る。作るのは、起動時ではなく定期確認の中である。設定に書かれているかどうかは、リポジトリの `.cumin/config.toml` を読むまで分からないためである。設定を読み直すたびに1回だけ確かめ、失敗したら次の定期確認でやり直す。設定に書かれたラベルはOrganizationのものなので、cuminは作らず、変えない。
@@ -374,16 +366,16 @@ checkの結果の読み方:
 - 起動の依頼には、依頼文とは別に、扱うIssueの事実を入れる。Implementerでは、どの種類の依頼 (実装、続き、checkの修正、指摘の修正、衝突の解消) でも、実装Issueの番号と、種類「implementation issue」と、Issue Ownerのログイン名 (「Issue Ownerのログイン名の読み取り」) である。`internal/agent` が、依頼文の先頭の事実のかたまりに書く ([Agentの実行の設計](agent-run.md) の「Claude Codeの起動」)。
 - 採らなかった案: 短い説明をAgentに決めさせる。名前がGitHubの事実になる前にcuminが知っている必要があり、続きの依頼でも同じ名前を渡すためである。
 
-### Plannerへの依頼 (request the split、request the acceptance check)
+### Plannerへの依頼 (request the split)
 
 - 要求Issueのラベルを `cumin/status/planning` に替えてから、Plannerに依頼する。替えられなければ依頼せず、次の定期確認でやり直す。「request the implementation」と同じ形である。「request the split」で `cumin/status/planning` に入るときに、状態ファイルのその要求Issueの分を消す。「request the split again」は、ラベルを替えずに同じ依頼を出し、実行が始まる直前に回数を数える。Issue Ownerのログイン名は、依頼の前に読む。
-- 作業場所は、要求Issueの番号とPlannerの組のworktreeで、既定のブランチの先頭をdetachedで開く ([Agentの実行の設計](agent-run.md) の「作業場所」)。ブランチは作らない。依頼のたびに、前の依頼のworktreeを消してから作り直す。受け入れの確認は、mergeされた全てのsub-issueを含むmainを読む必要があり、分割のときのworktreeは古いためである。Plannerは何も書かないので、消して失うものはない。異常終了のあとのやり直しは、同じworktreeで続ける。
-- 「request the acceptance check」では、要求Issueのラベル (`cumin/status/implementing` または `cumin/status/awaiting-plan-review`) を `cumin/status/accepting` に替えてから依頼する。替えられなければ依頼せず、次の定期確認でやり直す。「受け入れの確認」の依頼文には、依頼の種類、リポジトリ、要求Issueの番号、作業場所と、mergeされた作業の上でRequirementsを1項目ずつ確かめてコメントする短い指示を入れる。
-- 依頼は、新しいセッションで始める。分割 (「request the split」) も受け入れの確認 (「request the acceptance check」) も、新しいセッションで始まるためである (Plannerの要件の「いつ起動されるか」)。例外は、受け入れの確認の依頼し直しである。受け入れの確認の実行のセッションを状態ファイルに持ち、依頼し直しは、そのセッションがあれば続きから始める。要求Issueが `cumin/status/accepting` を出るときと、次に「request the acceptance check」で入るときに、状態ファイルのその要求Issueの分を消す。
+- 作業場所は、要求Issueの番号とPlannerの組のworktreeで、既定のブランチの先頭をdetachedで開く ([Agentの実行の設計](agent-run.md) の「作業場所」)。ブランチは作らない。依頼のたびに、前の依頼のworktreeを消してから作り直す。Plannerは何も書かないので、消して失うものはない。異常終了のあとのやり直しは、同じworktreeで続ける。
+- 受け入れ確認の依頼と、その実行の終わりは、[受け入れ確認の設計](../designs/acceptance-check/index.md) にある。
+- 依頼は、新しいセッションで始める。分割 (「request the split」) は新しいセッションで始まるためである (Plannerの要件の「いつ起動されるか」)。
 - 「分割」の依頼文に入れるのは、依頼の種類、リポジトリ、要求Issueの番号、作業場所と、分割して計画をコメントする短い指示である。skillの名前、GitHubに残すもの、やり直しへの備えは、roleの指示にある。
 - riskの基準は、「request the implementation」と同じく、リポジトリの3段を解決した本文を起動の依頼で渡す。
-- 扱うIssueの事実は、分割 (「request the split」) でも受け入れの確認 (「request the acceptance check」) でも、要求Issueの番号と、種類「requirement issue」と、Issue Ownerのログイン名である。「request the implementation」と同じく、起動の依頼で渡す。Issue Ownerのログイン名は、「request the split」では判定の前の読み取り (「Maintainerのreadyの確認 (request the split、request the implementation)」) の名前を使い、「request the acceptance check」では依頼の前に読む。「request the acceptance check」で読めなければ依頼せず、次の定期確認でやり直す (「Issue Ownerのログイン名の読み取り」)。
-- 分割の実行の終わりは、`done` でも異常終了でも、要求Issueと、そのラベルの時刻とコメントを読み直して、定期確認と同じ `SplitEnd` で決める (「実行終了の判定」)。確認を通らなければ、利用枠を確かめてから、同じ実行の中で、同じworktreeで1回だけ依頼し直し、それでも通らなければMaintainerに戻す。利用枠の上限に達していれば、依頼し直さず、回数も数えず、あとの定期確認が決める。sub-issueが全て閉じていれば、ラベルを `cumin/status/accepting` に替えて、同じ実行の中で受け入れの確認を始める。読み直しが失敗したら何もせず、次の定期確認が決める。cuminが止まる途中なら、依頼し直さず、受け入れの確認も始めない。受け入れの確認の実行の終わりは、`done` でも異常終了でも、要求Issueと、そのラベルの時刻とコメントを読み直して、定期確認と同じ `AcceptanceEnd` で決める。コメントがあれば「ask for the acceptance」、なければ同じ実行の中で1回だけ依頼し直し、それでもなければMaintainerに戻す。異常終了のたびに同じ依頼をやり直すことはしない。読み直しが失敗したら何もせず、次の定期確認が決める。`blocked` だけは、GitHubから読まずに、動作の名前を `stop the acceptance check` にして、「stop the split」と同じ手順でMaintainerに戻す (`blocked_reason` をcuminがコメントに書く)。cuminが止まる途中なら、依頼し直さず、ラベルも替えない。
+- 扱うIssueの事実は、分割 (「request the split」) では、要求Issueの番号と、種類「requirement issue」と、Issue Ownerのログイン名である。「request the implementation」と同じく、起動の依頼で渡す。Issue Ownerのログイン名は、判定の前の読み取り (「Maintainerのreadyの確認 (request the split、request the implementation)」) の名前を使う。
+- 分割の実行の終わりは、`done` でも異常終了でも、要求Issueと、そのラベルの時刻とコメントを読み直して、定期確認と同じ `SplitEnd` で決める (「実行終了の判定」)。確認を通らなければ、利用枠を確かめてから、同じ実行の中で、同じworktreeで1回だけ依頼し直し、それでも通らなければMaintainerに戻す。利用枠の上限に達していれば、依頼し直さず、回数も数えず、あとの定期確認が決める。sub-issueが全て閉じていれば、同じ実行の中で受け入れ確認に進む ([受け入れ確認の設計](../designs/acceptance-check/index.md))。読み直しが失敗したら何もせず、次の定期確認が決める。cuminが止まる途中なら、依頼し直さず、受け入れ確認にも進まない。
 
 ### Agentの実行の並行化
 
@@ -646,7 +638,7 @@ Maintainerが直す要件の行 (この設計を実装する前に、`cumin/type
   - そうでないIssueは、理由を入れたエラーにして、読めなかったときと同じに扱う: ラベルを替えず、mergeもせず、ログに出す。実行中に要求Issueが閉じられたときも、定期確認が動かないIssueを、実行終了の判定が動かさない。どの行も、定期確認と同じ事実から同じ動作を決める。
 - `blocked` の結果は、この判定に入らない。次の話題の手順でMaintainerに戻す。Implementerの異常終了は、`done` と同じく、この判定 (`ImplementationEnd`) で決める。異常終了のたびに同じ依頼をやり直すことはしない。Plannerの異常終了も、下のとおり、GitHubの事実から決める。Reviewerの異常終了も、同じように `ReviewEnd` で決める (「Reviewerへの依頼 (request the review、stop the review)」)。
 - Plannerの分割の実行が `done` か異常終了で終わったら、同じようにその要求Issueだけを、sub-issueと一緒に読み直し、続けてラベルの時刻とコメントを読む。そして、定期確認と同じ純粋関数 `SplitEnd` で決める (「定期確認の判定」の `cumin/status/planning` の出口)。分割の確認 (`VerifySplit`) は2つである。sub-issueが1つ以上あること。全てのsub-issueに `risk/*` のラベルがちょうど1つ付いていること。閉じたsub-issueも数える。sub-issueは番号の小さい順に確かめ、最初に落ちたものの番号を結果に入れる。分割の中身は判定しない。見るのはMaintainerである。
-- 確認が通れば、開いているsub-issueがあるときは、要求Issueのラベルを `cumin/status/awaiting-plan-review` に替え、「分割結果の確認が必要」と通知する。sub-issueが全て閉じているとき (受け入れの確認が `blocked` で止まったあとに、Maintainerが `cumin/status/ready` で再開し、Plannerが何も作らなかったとき) は、`cumin/status/accepting` に替え、通知せずに、受け入れの確認を依頼する。行き先を決めるのは純粋関数 (`SplitStatus`) である。通知のリンクは要求Issueのアドレスである。通知は止まったことの知らせではないので、戻す道の手順を通らず、同じ通知の部分を直接呼ぶ。
+- 確認が通れば、開いているsub-issueがあるときは、要求Issueのラベルを `cumin/status/awaiting-plan-review` に替え、「分割結果の確認が必要」と通知する。sub-issueが全て閉じているときは、受け入れ確認に進む ([受け入れ確認の設計](../designs/acceptance-check/index.md))。行き先を決めるのは純粋関数 (`SplitStatus`) である。通知のリンクは要求Issueのアドレスである。通知は止まったことの知らせではないので、戻す道の手順を通らず、同じ通知の部分を直接呼ぶ。
 - Plannerの `blocked` は、「stop the implementation」と同じ扱いで、動作の名前を `stop the split` にしてMaintainerに戻す (`blocked_reason` をcuminがコメントに書く)。異常終了は、`done` と同じく事実から決める。異常終了のたびに同じ依頼をやり直すことはしない。分割のPlannerのセッションは手元に残さない。
 - Plannerの実行のあとの手順: 分割の実行が `blocked` で終わったあとの、Maintainerに戻す前の要求Issueの読み直しが、一時的な失敗 (`github.IsTemporary`) で終わったときは、GitHubには何も書かない。`blocked_reason` の全文をログに出し、1回通知する (要件: [cumin本体の要件](../requirements/cumin-core.md) の「GitHubの呼び出しの失敗」)。`done` と異常終了のあとも、何も持っておかない。要求Issueは `cumin/status/planning` のまま残り、次の定期確認が事実から決める。次の図は、定期確認と実行の終わりに共通の判定である。
 
@@ -657,7 +649,6 @@ Maintainerが直す要件の行 (この設計を実装する前に、`cumin/type
 
   - `blocked` のあとの読み直しは、Maintainerに戻す手順のどの書き込みよりも前にある。そのため、読み直しが一時的な失敗で終わったときは、コメントもラベルの付け替えも出ていない。Maintainerに戻す手順の中の失敗は、今までどおり、ログに出して次に進む。
   - そのとき、Plannerの `blocked_reason` はGitHubに残らない。cuminは、実行のあとの手順のために何も持っておかないので、次の定期確認は質問を書けない。そこで、その場で `blocked_reason` の全文をエラーのログに出し、1回通知する。通知は、Plannerが質問したことと、Hostのログに全文があることを伝える。リンクは要求Issueのアドレスである。次の定期確認は、`SplitEnd` で、ほかの終わり方と同じ事実 (sub-issue、Plannerの質問のコメント、依頼し直した回数) から決める。
-  - 受け入れの確認 (「request the acceptance check」) の実行のあとの手順も、何も持っておかない。要求Issueは `cumin/status/accepting` のまま残り、次の定期確認が事実から決める。
 
 ### うまくいかなかったときに、Maintainerに戻す道
 

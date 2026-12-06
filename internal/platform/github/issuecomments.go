@@ -19,8 +19,9 @@ const issueCommentsLast = 50
 // only for a requirement issue whose sub-issues are all closed
 // ("request the acceptance check", "ask for the acceptance"), and after a
 // Reviewer run that explained the cause ("request the cause"), so the poll
-// query keeps its cost (docs/ja/designs-old/poll.md, the topic on the comments
-// of a requirement issue). issueOrPullRequest answers for both; issue(number:)
+// query keeps its cost (docs/ja/designs/acceptance-check/index.md, the topic
+// on the read of the acceptance check comments; docs/ja/designs-old/poll.md,
+// the topic on the comments of a requirement issue). issueOrPullRequest answers for both; issue(number:)
 // does not resolve the number of a pull request (checked on 2026-09-30 on
 // cumin-works: NOT_FOUND). The cost stays 1 point.
 const issueCommentsQuery = `query($owner: String!, $name: String!, $number: Int!, $last: Int!, $before: String) {
