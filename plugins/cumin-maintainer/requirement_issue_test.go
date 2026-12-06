@@ -74,11 +74,13 @@ func TestRequirementIssueSkill_DraftsTheTemplateAndAsksForTheReadyLabel(t *testi
 			continue
 		}
 		reads := false
-		for _, prefix := range []string{"cat ", "gh issue view ", "gh issue list ", "gh pr view ", "gh api repos/", "gh api --paginate repos/"} {
+		// The skill also reads the default branch and the state of the
+		// clone before it writes a change of the requirement documents.
+		for _, prefix := range []string{"cat ", "gh issue view ", "gh issue list ", "gh pr view ", "gh repo view ", "gh api repos/", "gh api --paginate repos/", "git status "} {
 			reads = reads || strings.HasPrefix(c.text, prefix)
 		}
 		if !reads || regexp.MustCompile(` (-X|-f|-F)| (--method|--raw-field|--field|--input)\b`).MatchString(c.text) {
-			t.Errorf("the command `%s` reads more than GitHub and the files of the plugin", c.text)
+			t.Errorf("the command `%s` reads more than GitHub, the clone, and the files of the plugin", c.text)
 		}
 	}
 }
@@ -192,7 +194,7 @@ func TestRequirementIssueSkill_ChangesTheRequirementDocumentsBeforeTheIssue(t *t
 	text := readText(filepath.Join("skills", "requirement-issue"), "SKILL.md")
 
 	steps, _ := section(text, "Steps")
-	order := []string{"Find the requirement documents", "open the pull request of the documents before the draft of the issue", "Draft the title and every section", "Open the issue with `gh issue create`"}
+	order := []string{"Find the requirement documents", "open the pull request of the documents before the draft of the issue, one for each topic", "Draft the title and every section", "Open the issue with `gh issue create`"}
 	last := -1
 	for _, want := range order {
 		at := strings.Index(steps, want)
@@ -209,23 +211,37 @@ func TestRequirementIssueSkill_ChangesTheRequirementDocumentsBeforeTheIssue(t *t
 	for _, want := range []string{
 		"When the repository has no requirement documents, say so, and go to the draft.",
 		"When the need changes no requirement, say so",
-		"Show the changed text to the Maintainer.",
 		"Commit nothing before the Maintainer agrees to the content.",
+		"When the Maintainer rejects the change, ask before you restore the changed files with `git restore <files>`",
 		"Keep one topic in one pull request.",
-		"the branch, the commit, the push, the pull request",
+		"propose one pull request for each topic, and repeat these steps for each one",
 		"One answer allows one action.",
-		"the link to the pull request, and the IDs of the changed requirements",
-		"When the requirements have no ID, write only the link, and name no ID.",
+		"as the instructions of the repository and its pull request template say",
+		"write one line for each pull request: the link to the pull request, and the IDs of the changed requirements",
+		"When the requirements have no ID, write only the links, and name no ID.",
 	} {
 		if !strings.Contains(documents, want) {
 			t.Errorf("the section \"## The requirement documents\" lacks %q", want)
 		}
 	}
 
+	// The session checks the clone and starts the branch from the updated
+	// default branch before it writes the change, and asks before each
+	// action that GitHub records, in this order.
+	order = []string{"`git status --short`", "`git fetch origin`", "`git switch -c <branch> origin/<default branch>`", "Write the change on that branch", "Show the changed text to the Maintainer.", "the commit, the push, the pull request"}
+	last = -1
+	for _, want := range order {
+		at := strings.Index(documents, want)
+		if at <= last {
+			t.Errorf("the section \"## The requirement documents\" lacks %q, or it stands out of the order %q", want, order)
+		}
+		last = max(last, at)
+	}
+
 	// The skill reads the state of the pull request before the question of
 	// the ready label, and asks only after the merge.
 	ready, _ := section(text, "The ready label")
-	order = []string{"`gh pr view <number> --json state,mergedAt`", "Ask the question only when the state is `MERGED`.", "say that the issue waits for the merge of the pull request, and ask nothing", "Ask this question on its own"}
+	order = []string{"read the state of each one with `gh pr view <number> --json state,mergedAt`", "Ask the question only when the state of every linked pull request is `MERGED`.", "say that the issue waits for the merge of that pull request, and ask nothing", "Ask this question on its own"}
 	last = -1
 	for _, want := range order {
 		at := strings.Index(ready, want)
@@ -240,7 +256,7 @@ func TestRequirementIssueSkill_ChangesTheRequirementDocumentsBeforeTheIssue(t *t
 	commands, _ := section(text, "Commands")
 	read, recorded, _ := strings.Cut(commands, "Recorded by GitHub, so ask first:")
 	lines := map[int]string{}
-	for _, command := range []string{"`git switch -c <branch>`", "`git commit -m <message>`", "`git push -u origin <branch>`", "`gh pr create --title <title> --body-file <file>`"} {
+	for _, command := range []string{"`git fetch origin`", "`git switch -c <branch> origin/<default branch>`", "`git restore <files>`", "`git commit -m <message>`", "`git push -u origin <branch>`", "`gh pr create --title <title> --body-file <file>`"} {
 		if strings.Contains(read, command) || !strings.Contains(recorded, command) {
 			t.Errorf("%s must stand only under the commands that GitHub records", command)
 			continue
@@ -254,21 +270,34 @@ func TestRequirementIssueSkill_ChangesTheRequirementDocumentsBeforeTheIssue(t *t
 			}
 		}
 	}
-	if !strings.Contains(read, "- `gh pr view <number> --json state,mergedAt`") {
-		t.Error("the commands under \"Read, without asking\" lack the read of the state of the pull request")
+	for _, command := range []string{"- `gh pr view <number> --json state,mergedAt`", "- `gh repo view --json defaultBranchRef`", "- `git status --short`"} {
+		if !strings.Contains(read, command) {
+			t.Errorf("the commands under \"Read, without asking\" lack %q", command)
+		}
 	}
 
 	// The guide lists the skill for the rule of each of these commands.
 	guide := readText(filepath.Join("..", ".."), guidePath)
-	for _, rule := range []string{"`Bash(git switch -c *)`", "`Bash(git add *)`", "`Bash(git commit *)`", "`Bash(git push -u origin *)`", "`Bash(gh pr create *)`"} {
-		found := false
+	for _, rule := range []string{"`Bash(gh repo view *)`", "`Bash(git status *)`", "`Bash(git fetch origin)`", "`Bash(git switch -c *)`", "`Bash(git restore *)`", "`Bash(git add *)`", "`Bash(git commit *)`", "`Bash(git push -u origin *)`", "`Bash(gh pr create *)`"} {
+		var rows []string
 		for _, line := range strings.Split(guide, "\n") {
 			if strings.HasPrefix(line, "| "+rule+" | ") {
-				found = strings.Contains(line, "`requirement-issue`")
+				rows = append(rows, line)
 			}
 		}
-		if !found {
-			t.Errorf("the row of the rule %s in the guide does not name `requirement-issue`", rule)
+		if len(rows) != 1 || !strings.Contains(rows[0], "`requirement-issue`") {
+			t.Errorf("the guide holds %d rows for the rule %s, want one row that names `requirement-issue`", len(rows), rule)
 		}
+	}
+}
+
+// A section outside "## Steps" names a step by its text, never by its
+// number: a new step changes the numbers of the steps after it.
+func TestRequirementIssueSkill_NamesNoStepByItsNumber(t *testing.T) {
+	text := readText(filepath.Join("skills", "requirement-issue"), "SKILL.md")
+	steps, _ := section(text, "Steps")
+	rest := strings.Replace(text, steps, "", 1)
+	if found := regexp.MustCompile(`(?i)\bsteps? [0-9]+`).FindAllString(rest, -1); len(found) > 0 {
+		t.Errorf("SKILL.md names steps by their numbers outside \"## Steps\": %q", found)
 	}
 }

@@ -178,11 +178,13 @@ skill `requirement-issue` は、Maintainerが会話で述べた要求から、`t
 
 ### 要件の文書は、要求Issueの下書きの前に、Pull Requestで直す
 
-skill `requirement-issue` は、リポジトリの指示と文書の目次から要件の文書を探す。要求が要件を変えるときは、Issueの下書きの前に、変更をMaintainerに見せ、中身に同意を得てからコミットする。1つの話題を1つのPull Requestにする。ブランチ、コミット、push、Pull Requestは、1つずつ聞く。要求Issueは、そのPull Requestへのリンクと、変わった要件のIDを持つ。`cumin/status/ready` は、そのPull Requestがmergeされたと読んでから聞く。要件の文書がないときと、要求が要件を変えないときは、そう言って下書きに進む。
+skill `requirement-issue` は、リポジトリの指示と文書の目次から要件の文書を探す。要求が要件を変えるときは、Issueの下書きの前に、cloneに変更がないことを確かめ、更新した既定のブランチからブランチを作ってから、変更を書く。変更をMaintainerに見せ、中身に同意を得てからコミットする。1つの話題を1つのPull Requestにする。`git fetch origin`、ブランチ、コミット、push、Pull Requestは、1つずつ聞く。要求Issueは、Pull Requestごとのリンクと、変わった要件のIDを持つ。`cumin/status/ready` は、全てのPull Requestがmergeされたと読んでから聞く。要件の文書がないときと、要求が要件を変えないときは、そう言って下書きに進む。
 
 - 理由: 要件の文書は、Plannerにとっての正である。文書が先に変わらなければ、要求Issueは文書にない作業を頼む (`CWK-REQUIRE-001`)。
 - 理由: Issueが、Pull Requestへのリンクと変わった要件のIDを持てば、Plannerは読む要件を探さずに済む (`CWK-REQUIRE-002`)。
 - 理由: Plannerは、既定のブランチの要件の文書を読む。mergeの前にreadyを付けると、Plannerは古い要件で計画する。このため、開いている間は、Issueがmergeを待つと言い、何も聞かない (`CWK-REQUIRE-006`)。
-- 理由: 要件の文書の書き方は、リポジトリの決まりに従う。skillは、文書を探す場所だけを決め、書き方を決めない。
+- 理由: 変更を書く前に、cloneと既定のブランチを確かめる。書いたあとに確かめると、Maintainerは違う元の文章に同意する。
+- 理由: 1つの話題が1つのPull Requestなので、要求Issueは2つ以上を持てる。1つだけを読むと、残りが開いたままreadyを付ける。
+- 理由: 要件の文書の書き方と、コミットとPull Requestの書き方は、リポジトリの決まりに従う。skillは、文書を探す場所だけを決め、書き方を決めない。
 - 採らなかった案: Issueを立てる前に、Pull Requestのmergeを待つ。Maintainerは、Issueの下書きを、mergeの前に進められる。
-- 細部: 手順とコマンドは、skill `requirement-issue` の本文の「The requirement documents」と「The ready label」にある。
+- 細部: 手順とコマンドは、skill `requirement-issue` の本文の「The requirement documents」と「The ready label」にある。本文の節は、手順を番号でなく文で指す。新しい手順が番号をずらしても、指す先が変わらない。テストが番号の参照を見つける。
