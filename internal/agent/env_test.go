@@ -54,7 +54,7 @@ func TestEnv_OnlyTheFixedListAndTheCredentials(t *testing.T) {
 		}
 	}
 	want = append(want,
-		"CLAUDE_CODE_DISABLE_AUTO_MEMORY", "ENABLE_CLAUDEAI_MCP_SERVERS",
+		"CLAUDE_CODE_DISABLE_AUTO_MEMORY", "ENABLE_CLAUDEAI_MCP_SERVERS", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS",
 		"GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM", "GIT_TERMINAL_PROMPT", "GIT_SSH_COMMAND",
 		"GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0",
 		"GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL",
@@ -87,21 +87,22 @@ func TestEnv_OnlyTheFixedListAndTheCredentials(t *testing.T) {
 		t.Errorf("GIT_CONFIG_VALUE_0 = %q, want the basic header with the token", env["GIT_CONFIG_VALUE_0"])
 	}
 	for name, want := range map[string]string{
-		"GIT_CONFIG_COUNT":                "1",
-		"GIT_CONFIG_KEY_0":                "http.https://github.com/.extraheader",
-		"GIT_CONFIG_GLOBAL":               "/dev/null",
-		"GIT_CONFIG_NOSYSTEM":             "1",
-		"GIT_TERMINAL_PROMPT":             "0",
-		"GIT_SSH_COMMAND":                 "false",
-		"GIT_AUTHOR_NAME":                 cred.AuthorName,
-		"GIT_AUTHOR_EMAIL":                cred.AuthorEmail,
-		"GIT_COMMITTER_NAME":              cred.AuthorName,
-		"GIT_COMMITTER_EMAIL":             cred.AuthorEmail,
-		"GH_PROMPT_DISABLED":              "1",
-		"GH_NO_UPDATE_NOTIFIER":           "1",
-		"CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
-		"ENABLE_CLAUDEAI_MCP_SERVERS":     "false",
-		"LANG":                            "en_US.UTF-8",
+		"GIT_CONFIG_COUNT":                     "1",
+		"GIT_CONFIG_KEY_0":                     "http.https://github.com/.extraheader",
+		"GIT_CONFIG_GLOBAL":                    "/dev/null",
+		"GIT_CONFIG_NOSYSTEM":                  "1",
+		"GIT_TERMINAL_PROMPT":                  "0",
+		"GIT_SSH_COMMAND":                      "false",
+		"GIT_AUTHOR_NAME":                      cred.AuthorName,
+		"GIT_AUTHOR_EMAIL":                     cred.AuthorEmail,
+		"GIT_COMMITTER_NAME":                   cred.AuthorName,
+		"GIT_COMMITTER_EMAIL":                  cred.AuthorEmail,
+		"GH_PROMPT_DISABLED":                   "1",
+		"GH_NO_UPDATE_NOTIFIER":                "1",
+		"CLAUDE_CODE_DISABLE_AUTO_MEMORY":      "1",
+		"ENABLE_CLAUDEAI_MCP_SERVERS":          "false",
+		"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1",
+		"LANG":                                 "en_US.UTF-8",
 	} {
 		if env[name] != want {
 			t.Errorf("%s = %q, want %q", name, env[name], want)
