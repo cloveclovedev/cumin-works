@@ -186,6 +186,36 @@ func TestMonitorFile_AnUnreadUsageIsItsOwnQuotaState(t *testing.T) {
 	}
 }
 
+// CWK-LIMIT-013, "read after the removal": after cumin quota reset remove,
+// the poll writes no stopped state and no next try time from the usage
+// read before the removal. The issue waits for a Maintainer, so the poll
+// starts nothing and reads no usage.
+func TestMonitorFile_AUsageReadBeforeTheRemovalStopsNothing(t *testing.T) {
+	sc := newScene(t)
+	sc.addPullRequest(21, sc.remoteHead, implementerSlug, true)
+	service := sc.service()
+	withState(t, service)
+	path := withMonitorFile(t, service)
+	sc.stoppedByTheWeeklyWindow(t, service)
+	if read, raw := readMonitorFile(t, path); read.Quota.State != "stopped" {
+		t.Fatalf("quota is not stopped before the removal:\n%s", raw)
+	}
+
+	if err := sc.fake.SetLabels(sc.repo, 10, []string{workflow.LabelAwaitingDecision, "risk/low"}); err != nil {
+		t.Fatal(err)
+	}
+	sc.clock.Set(sceneNow.Add(time.Minute))
+	removeLimitReset(t, service, sceneNow.Add(time.Minute))
+	sc.pollAndWait(t, service)
+	if n := sc.quotaRuns(t); n != 1 {
+		t.Fatalf("%d minimal runs, want 1: the poll after the removal starts nothing", n)
+	}
+	read, raw := readMonitorFile(t, path)
+	if read.Quota.State != "open" || len(*read.Quota.StoppedWindows) != 0 || read.Quota.NextTryAt != nil {
+		t.Errorf("quota is not open with no window and no next try after the removal:\n%s", raw)
+	}
+}
+
 // A stop after the current runs is in the file from the poll that read the
 // request.
 func TestMonitorFile_SaysThatCuminStopsAfterTheCurrentRuns(t *testing.T) {
@@ -298,6 +328,13 @@ func TestMonitorFile_TheQuotaStateFollowsTheFactsOfThePoll(t *testing.T) {
 		{"a window at its limit", workflow.MonitorFacts{UsageKept: true, Usage: usage(at.Add(time.Hour))}, "stopped"},
 		{"a window whose reset has passed", workflow.MonitorFacts{UsageKept: true, Usage: usage(at.Add(-time.Hour))}, "open"},
 		{"an allowance for the window", workflow.MonitorFacts{UsageKept: true, Usage: usage(at.Add(time.Hour)), Allowance: quota.Allowance{FiveHourUntil: at.Add(time.Hour)}}, "open"},
+		// CWK-LIMIT-013, "read after the removal": cumin reads the usage
+		// again before the next start, so a usage read before the removal
+		// stops nothing. A removal after now is no removal.
+		{"a usage read before the removal", workflow.MonitorFacts{UsageKept: true, Usage: usage(at.Add(time.Hour)), UsageReadAt: at.Add(-2 * time.Minute), RemovedAt: at.Add(-time.Minute)}, "open"},
+		{"a usage read at the removal", workflow.MonitorFacts{UsageKept: true, Usage: usage(at.Add(time.Hour)), UsageReadAt: at.Add(-time.Minute), RemovedAt: at.Add(-time.Minute)}, "stopped"},
+		{"a usage read after the removal", workflow.MonitorFacts{UsageKept: true, Usage: usage(at.Add(time.Hour)), UsageReadAt: at.Add(-time.Minute), RemovedAt: at.Add(-2 * time.Minute)}, "stopped"},
+		{"a removal after now", workflow.MonitorFacts{UsageKept: true, Usage: usage(at.Add(time.Hour)), UsageReadAt: at.Add(-time.Minute), RemovedAt: at.Add(time.Minute)}, "stopped"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

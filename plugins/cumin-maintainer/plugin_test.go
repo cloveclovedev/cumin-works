@@ -549,8 +549,8 @@ func TestTemplateCopies_FindsADifferenceOfOneByte(t *testing.T) {
 }
 
 // pluginSkills are the skills of the plugin. Each of them traces to a
-// requirement of the areas DECIDE and PLUGIN.
-var pluginSkills = []string{"acceptance-leftovers", "decision-request", "merge-decision", "plan-review", "session-start", "watch"}
+// requirement of the areas DECIDE, PLUGIN, and REQUIRE.
+var pluginSkills = []string{"acceptance-leftovers", "decision-request", "merge-decision", "plan-review", "requirement-issue", "session-start", "watch"}
 
 // removedSkills trace to no requirement. No file of the plugin names them.
 var removedSkills = []string{"hand-over", "host", "requirement-change"}
@@ -651,7 +651,7 @@ func TestCheckSkillNames_FindsEachProblem(t *testing.T) {
 		changed map[string]string
 		want    []string
 	}{
-		{"the plugin holds the six skills", nil, nil},
+		{"the plugin holds the seven skills", nil, nil},
 		{"another skill", map[string]string{skill("host"): testSkill("host", "Run the tools.\n")},
 			[]string{"skills/host: the plugin holds a skill that traces to no requirement"}},
 		{"a skill names a removed skill", map[string]string{skill("watch"): testSkill("watch", "Then run the skill `hand-over`.\n")},

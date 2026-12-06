@@ -69,8 +69,8 @@ func TestDecisionRequestSkill_HoldsTheTwoKindsAndTheFormOfTheTemplate(t *testing
 
 // Every skill reads the copies of the templates in its own directory. Each
 // read stands under "Read, without asking", and no read of a copy stands
-// under the commands that GitHub records. The skills decision-request and
-// acceptance-leftovers hold copies.
+// under the commands that GitHub records. The skills decision-request,
+// acceptance-leftovers, and requirement-issue hold copies.
 func TestTemplateSkills_ReadEachCopyWithoutAsking(t *testing.T) {
 	copies, err := templateCopies(filepath.Join("..", ".."))
 	if err != nil {
@@ -81,7 +81,7 @@ func TestTemplateSkills_ReadEachCopyWithoutAsking(t *testing.T) {
 		skill := filepath.Base(filepath.Dir(filepath.Dir(path)))
 		names[skill] = append(names[skill], filepath.Base(path))
 	}
-	for _, skill := range []string{"decision-request", "acceptance-leftovers"} {
+	for _, skill := range []string{"decision-request", "acceptance-leftovers", "requirement-issue"} {
 		if len(names[skill]) == 0 {
 			t.Errorf("%s: the skill holds no copy of a template", skill)
 		}

@@ -9,7 +9,11 @@ start
 :Quota:;
 if (the state file holds a usage?) then (yes)
   :read at <time>\n5h window and weekly window: used, limit that applies now, reset time\nallowance, only while it holds\nlimit reset: none, or 100% until <expiry>, or expired at <expiry>;
-  :agent starts: go on\nor\nagent starts: stopped by the <window> window, next try at <time>;
+  if (the usage was read before the last removal of the limit reset?) then (yes)
+    :agent starts: cumin reads the usage again before the next start\n(no stopped window, no next try time);
+  else (no)
+    :agent starts: go on\nor\nagent starts: stopped by the <window> window, next try at <time>;
+  endif
 else (no)
   :not read yet\nlimit reset: the same line as above\n(no line of a window, no line "agent starts");
 endif

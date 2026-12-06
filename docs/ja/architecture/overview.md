@@ -37,6 +37,7 @@ cumin-worksのコードの全体構成である。機能ごとの設計文書の
 | `roles` | roleごとの契約の文章と、その読み出し | [レビューの提案とフォローアップノートの項目](../designs/review-follow-up/index.md) |
 | `disciplines` | 専門知識ごとの基準と、リスクの基準の初期値 | [レビューの提案とフォローアップノートの項目](../designs/review-follow-up/index.md) |
 | `templates` | GitHubに残す文章のテンプレート | [レビューの提案とフォローアップノートの項目](../designs/review-follow-up/index.md) |
+| `criteria` | roleにも専門知識にもよらない、cuminの基準。原本は英語。今は[要求Issueの分割基準](../reference/requirement-sizing.md)の原本`criteria/requirement-issue-sizing.md`だけ | なし |
 | `plugins/cumin-maintainer` | 人が使うClaude Codeのplugin | なし |
 | `tools/status-bar` | モニターファイルを読むメニューバーのアプリ | なし |
 | `scripts` | Hostと対象のリポジトリの道具 | なし |

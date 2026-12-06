@@ -34,6 +34,11 @@ type MonitorFacts struct {
 	// there is one.
 	Usage     quota.Usage
 	UsageKept bool
+	// UsageReadAt is when cumin read Usage, and RemovedAt is the time of
+	// the last removal of the limit reset, zero for no removal. A usage
+	// read before the removal decides nothing ("read after the removal").
+	UsageReadAt time.Time
+	RemovedAt   time.Time
 	// QuotaSettings and Allowance decide the limits at PollEnded, as the
 	// check before a start does.
 	QuotaSettings config.QuotaSettings
@@ -135,12 +140,14 @@ func monitorAgents(agents []state.MonitorAgent) []state.MonitorAgent {
 // monitorQuota is the quota state of the monitor file. A read that failed
 // in this poll is "unread". Without it, the kept usage decides against the
 // limits of now; no kept usage stops nothing, because cumin reads the usage
-// before its first start.
+// before its first start. A kept usage read before the last removal of the
+// limit reset stops nothing for the same reason: cumin reads the usage
+// again before the next start (quota.ReadBeforeRemoval).
 func monitorQuota(facts MonitorFacts) state.MonitorQuota {
 	if facts.QuotaUnread {
 		return state.MonitorQuota{State: state.MonitorQuotaUnread}
 	}
-	if !facts.UsageKept {
+	if !facts.UsageKept || quota.ReadBeforeRemoval(facts.UsageReadAt, facts.RemovedAt, facts.PollEnded) {
 		return state.MonitorQuota{State: state.MonitorQuotaOpen}
 	}
 	decision := quota.Decide(facts.Usage, facts.QuotaSettings, facts.Allowance, facts.PollEnded)
@@ -175,8 +182,13 @@ func (s *Service) writeMonitorFile(stopRequested bool) {
 		FailedToolChecks: s.repositoriesWithAFailedToolCheck(),
 	}
 	if stored, ok := s.State.Quota(); ok {
-		facts.Usage, facts.UsageKept = quota.StoredUsage(stored), true
-		facts.Allowance = s.allowance(s.logger())
+		facts.Usage, facts.UsageKept, facts.UsageReadAt = quota.StoredUsage(stored), true, stored.ReadAt
+		// One read of the limit reset file gives both facts, so that they
+		// come from the same version of the file.
+		log := s.logger()
+		limitReset := s.limitReset(log)
+		facts.Allowance = s.allowanceWith(log, limitReset)
+		facts.RemovedAt = limitReset.RemovedAt
 	}
 	s.monitorMu.Lock()
 	defer s.monitorMu.Unlock()
