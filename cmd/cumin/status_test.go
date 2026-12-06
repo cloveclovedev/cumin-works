@@ -224,6 +224,55 @@ func TestStatusShowsTheLimitReset(t *testing.T) {
 	}
 }
 
+// CWK-LIMIT-013, "read after the removal": a stored usage read before the
+// last removal of the limit reset shows no stop and no next try time. The
+// line "agent starts" says that cumin reads the usage again. A usage read
+// at or after the removal, and a removal after the report, show the stop.
+// The lines of the windows show the stored usage in every case.
+func TestStatusShowsNoStopFromAUsageReadBeforeTheRemoval(t *testing.T) {
+	at := time.Date(2026, 10, 1, 10, 0, 0, 0, statusZone)
+	readAt := at.Add(-2 * time.Minute)
+	stopped := "agent starts: stopped by the weekly window, next try at " + stamp(at.Add(time.Hour), statusZone)
+	for _, tt := range []struct {
+		name      string
+		removedAt time.Time
+		want      string
+	}{
+		{"a usage read before the removal", readAt.Add(time.Minute), "  " + readAgainLine + "\n"},
+		{"a usage read at the removal", readAt, stopped},
+		{"a usage read after the removal", readAt.Add(-time.Minute), stopped},
+		{"a removal after the report", at.Add(time.Minute), stopped},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			store := state.Open(filepath.Join(dir, stateFileName), nil)
+			if err := store.SetQuota(state.Quota{
+				FiveHour: state.QuotaWindow{Utilization: 0.1, ResetsAt: at.Add(2 * time.Hour)},
+				Weekly:   state.QuotaWindow{Utilization: 0.9, ResetsAt: at.Add(time.Hour)},
+				ReadAt:   readAt,
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if err := state.WriteLimitReset(filepath.Join(dir, state.LimitResetFileName), state.LimitReset{RemovedAt: tt.removedAt}); err != nil {
+				t.Fatal(err)
+			}
+			var out bytes.Buffer
+			if err := writeStatus(t.Context(), &out, statusSettings(), dir, at, statusZone, readFake(t)); err != nil {
+				t.Fatal(err)
+			}
+			text := out.String()
+			for _, want := range []string{"weekly window: 90.0% used, limit 85.0%", "limit reset: none\n", tt.want} {
+				if !strings.Contains(text, want) {
+					t.Errorf("the report has no %q:\n%s", want, text)
+				}
+			}
+			if tt.want != stopped && (strings.Contains(text, "stopped by") || strings.Contains(text, "next try")) {
+				t.Errorf("the report shows a stop from a usage read before the removal:\n%s", text)
+			}
+		})
+	}
+}
+
 // A requirement issue over a read limit is listed with the limit and in no
 // other list. The other issues of the repository are listed as without it,
 // and the report is complete.

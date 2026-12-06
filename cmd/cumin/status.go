@@ -298,9 +298,16 @@ func writeList(w io.Writer, heading string, lines []string) {
 	}
 }
 
+// readAgainLine is the line on the agent starts when the stored usage was
+// read before the last removal of the limit reset (CWK-LIMIT-013, "read
+// after the removal").
+const readAgainLine = "agent starts: cumin reads the usage again before the next start (the limit reset was removed after this read)"
+
 // writeQuota writes the latest usage that cumin run kept, the limits at
 // the time of the report, the allowance, and the limit reset
-// (CWK-HOST-004).
+// (CWK-HOST-004). A usage read before the last removal of the limit reset
+// decides no line "agent starts" and no next try time: cumin run reads the
+// usage again before the next start.
 func writeQuota(w io.Writer, settings *config.Settings, stateDir string, at time.Time, loc *time.Location) {
 	fmt.Fprintln(w, "Quota:")
 	// The limit reset file does not depend on the usage, so its line is
@@ -333,6 +340,12 @@ func writeQuota(w io.Writer, settings *config.Settings, stateDir string, at time
 		fmt.Fprintf(w, "  allowance: the 5h limit is 100%% until %s\n", stamp(allowance.FiveHourUntil, loc))
 	}
 	writeLimitReset(w, allowance.WeeklyUntil, at, loc)
+	if quota.ReadBeforeRemoval(stored.ReadAt, limitReset.RemovedAt, at) {
+		// cumin run decides no start from this usage ("read after the
+		// removal"), so the report shows no decision from it either.
+		fmt.Fprintln(w, "  "+readAgainLine)
+		return
+	}
 	if decision.Allows() {
 		fmt.Fprintln(w, "  agent starts: go on")
 		return
