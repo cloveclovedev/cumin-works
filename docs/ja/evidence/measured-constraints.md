@@ -35,7 +35,7 @@ Claude Code、GitHub、git、macOS、Discord について、公式文書と実�
 | 111 | `init` のイベントの `skills` は、skillの名前の文字列の配列である (86で項目の名前だけを記録した) | #166 の記録 (2026-09-25、Claude Code 2.1.273) | 実測 | 2026-09-25、2026-09-29、Claude Code 2.1.273、2.1.284 |
 | 158 | ログインのない `claude -p` の実行は、終了コード1で終わる。`result` のイベントの `is_error` は真で、文字列 `result` は `Not logged in · Please run /login` である | #917 の記録 | 実測 | 2026-12-01、Claude Code 2.1.332 |
 | 159 | 環境変数 `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` を付けると、Bash、PowerShell、subagentのツールから `run_in_background` がなくなり、subagentや時間のかかるコマンドを自動でバックグラウンドに移すこともなくなる。Claudeはsubagentが終わるのを待ってから次に進む。Monitorのツールと、MCPのタスクは対象外である。1つの応答で出した2つのsubagentは、この変数があっても同時に動いた | https://code.claude.com/docs/en/env-vars.md、https://code.claude.com/docs/en/sub-agents.md。並行の動きは #993 で実測 | 実測 + 公式文書 | 2026-12-06、Claude Code 2.1.337 |
-| 160 | `--json-schema` を付けた `claude -p` で、Agentがバックグラウンドのsubagentを待つためにターンを終えると、CLIは `[structured-output-enforce]` の入力で、すぐに結果を返すよう求める。Agentはsubagentの結果を待たずに結果を返し、subagentが終わったあとで2つめの `result` のイベントを出す。`--json-schema` がなければ、この入力はなく、Agentはsubagentが終わったあとのターンで実行を終える。Claude Code 2.1.332のAgentのツールの説明は、subagentを既定でバックグラウンドで動かすと書く | #993 で実測。ツールの説明は、HostのReviewerのセッションの記録 (Claude Code 2.1.332) | 実測 | 2026-12-06、Claude Code 2.1.332、2.1.337 |
+| 160 | `--json-schema` を付けた `claude -p` で、Agentがバックグラウンドのsubagentを待つためにターンを終えると、CLIは `[structured-output-enforce]` で始まる入力を差し込み、すぐに結果を返すよう求める。Agentはsubagentの結果を待たずに結果を返し、subagentが終わったあとで2つめの `result` のイベントを出す。`--json-schema` がなければ、この入力はなく、Agentはsubagentが終わったあとのターンで実行を終える。Claude Code 2.1.332の `Agent` のツールの説明には、subagentを既定でバックグラウンドで動かすと書いてある | #993 で実測。ツールの説明は、HostのReviewerのセッションの記録 (Claude Code 2.1.332) | 実測 | 2026-12-06、Claude Code 2.1.332、2.1.337 |
 
 ## GitHub Appとtoken
 
