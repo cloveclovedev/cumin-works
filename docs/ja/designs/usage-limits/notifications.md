@@ -41,6 +41,6 @@
 | `cumin/status/checking` の開いているsub-issue | blocked byのIssueが開いている `cumin/status/ready` のIssue |
 | 作業中のラベル (`planning`、`implementing`、`reviewing`、`accepting`、`merging`) のIssue。Agentが動いていなくても数える | Maintainerを待つIssue |
 | 同時に進めるIssueの数の上限だけで待っている `cumin/status/ready` のIssue | 最新の `cumin/status/ready` をMaintainerでない人が付けたと読めたIssue ([定期確認の設計](../../designs-old/poll.md) の「Maintainerのreadyの確認 (request the split、request the implementation)」) |
-| sub-issueが1つ以上あり全て閉じている `cumin/status/awaiting-plan-review` の要求Issue | `cumin-core` でもMaintainerでもないアカウントがラベルを付けたと読めたIssue |
+| sub-issueが1つ以上あり全て閉じていて、`cumin/status/ready` のない `cumin/status/awaiting-plan-review` の要求Issue | `cumin-core` でもMaintainerでもないアカウントがラベルを付けたと読めたIssue |
 
 - 作業中のラベルのIssueを数えるのは、次の定期確認が事実から次のアクションを決めるためである。

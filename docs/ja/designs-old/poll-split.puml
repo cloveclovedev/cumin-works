@@ -47,6 +47,8 @@ partition "Decision (pure function SplitEnd, no I/O)" {
   risk label on every sub-issue?) then (yes)
     if (An open sub-issue?) then (yes)
       :ask for the plan review;
+    elseif (cumin/status/ready?) then (yes)
+      :nothing (request the split starts again);
     else (no)
       :request the acceptance check;
     endif

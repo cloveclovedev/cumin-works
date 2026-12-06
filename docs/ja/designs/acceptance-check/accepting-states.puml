@@ -24,7 +24,7 @@ Acceptance : do / the Assignee decides the acceptance
 state "awaiting-decision" as Decision
 Decision : do / the Assignee answers
 
-Planning --> Accepting : request the acceptance check\n[the split is complete,\nevery implementation issue is closed]
+Planning --> Accepting : request the acceptance check\n[the split is complete,\nevery implementation issue is closed,\nno cumin/status/ready]
 Implementing --> Accepting : request the acceptance check\n[every implementation issue is closed,\nno cumin/status/ready]
 PlanReview --> Accepting : request the acceptance check\n[every implementation issue is closed,\nno cumin/status/ready]
 PlanReview --> Implementing : mark the requirement as in work\n[ready on a fix issue]
