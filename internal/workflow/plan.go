@@ -391,7 +391,9 @@ func (s *Service) stopAfterPlannerBlocked(ctx context.Context, log *slog.Logger,
 // passes the check and a sub-issue is open, so the requirement issue moves
 // from cumin/status/planning to cumin/status/awaiting-plan-review and a
 // notification goes out. The next poll no longer sees
-// cumin/status/planning, so one split sends one notification.
+// cumin/status/planning, so one split sends one notification. From
+// cumin/status/accepting, the fix issues of the acceptance check wait for
+// the review in the same way (CWK-ACCEPT-004).
 func (s *Service) reviewPlan(ctx context.Context, token string, target Target, snapshot Snapshot, settings *RepositorySettings, a ReviewPlan) error {
 	labels, err := s.moveRequirement(ctx, token, target, snapshot, a.Number, LabelAwaitingPlanReview)
 	if err != nil {

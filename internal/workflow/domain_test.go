@@ -1203,7 +1203,49 @@ func TestAcceptanceEnd(t *testing.T) {
 		{
 			name:        "no comment after the second request stops for the Maintainer",
 			requirement: accepting(func(r *RequirementIssue) { r.AcceptanceRequestedAgain = true }),
-			want:        StopAcceptance{Number: 6},
+			want:        StopAcceptance{Number: 6, Reason: NoAcceptanceCheckReason},
+		},
+		{
+			name: "open fix issues with one risk label each ask for the plan review",
+			requirement: accepting(func(r *RequirementIssue) {
+				r.AcceptanceCheckAt = closedAt.Add(time.Hour)
+				r.SubIssues = append(r.SubIssues, SubIssue{Number: 11, Labels: []string{"risk/low"}}, SubIssue{Number: 12, Labels: []string{"risk/medium"}})
+			}),
+			want: ReviewPlan{Number: 6},
+		},
+		{
+			name: "an open fix issue without a risk label requests the acceptance check again",
+			requirement: accepting(func(r *RequirementIssue) {
+				r.AcceptanceCheckAt = closedAt.Add(time.Hour)
+				r.SubIssues = append(r.SubIssues, SubIssue{Number: 12, Labels: []string{"risk/low"}}, SubIssue{Number: 11})
+			}),
+			want: CheckAcceptance{Number: 6, Again: true},
+		},
+		{
+			name: "an open fix issue with two risk labels after the second request stops with its number",
+			requirement: accepting(func(r *RequirementIssue) {
+				r.AcceptanceCheckAt = closedAt.Add(time.Hour)
+				r.AcceptanceRequestedAgain = true
+				r.SubIssues = append(r.SubIssues, SubIssue{Number: 11, Labels: []string{"risk/low", "risk/high"}})
+			}),
+			want: StopAcceptance{Number: 6, Reason: FixIssueReason(SplitVerification{Failure: SplitTwoRiskLabels, SubIssue: 11})},
+		},
+		{
+			name: "a question stops before the request again for an open fix issue without a risk label",
+			requirement: accepting(func(r *RequirementIssue) {
+				r.AcceptanceCheckAt = closedAt.Add(time.Hour)
+				r.QuestionAt = labeledAt.Add(time.Minute)
+				r.SubIssues = append(r.SubIssues, SubIssue{Number: 11})
+			}),
+			want: StopAcceptance{Number: 6, Question: true},
+		},
+		{
+			name: "a closed sub-issue with a wrong risk label changes nothing",
+			requirement: accepting(func(r *RequirementIssue) {
+				r.AcceptanceCheckAt = closedAt.Add(time.Hour)
+				r.SubIssues = []SubIssue{{Number: 10, Closed: true, ClosedAt: closedAt}, {Number: 11, Closed: true, ClosedAt: closedAt, Labels: []string{"risk/low", "risk/high"}}}
+			}),
+			want: Accept{Number: 6},
 		},
 		{
 			name:        "the comment after the last close asks the Maintainer to accept",

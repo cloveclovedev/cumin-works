@@ -138,6 +138,17 @@ func SplitReason(v SplitVerification) string {
 	return "After the Planner run, " + failed + ". cumin requested the split again, and the check of the split failed again."
 }
 
+// FixIssueReason is the sentence of "stop the acceptance check" when an
+// open sub-issue has not exactly one risk label after the second request,
+// for the comment and the notification alike.
+func FixIssueReason(v SplitVerification) string {
+	failed := fmt.Sprintf("the open sub-issue #%d has more than one risk label", v.SubIssue)
+	if v.Failure == SplitNoRiskLabel {
+		failed = fmt.Sprintf("the open sub-issue #%d has no risk label", v.SubIssue)
+	}
+	return "The acceptance check is done, but " + failed + ". cumin requested the acceptance check again, and the open sub-issues still fail the check of the risk labels."
+}
+
 // WorkDirectoryReason is the sentence of a work directory that cumin did
 // not prepare for the first request and for the second request of one stay
 // in cumin/status/implementing. The error stays in the log of the Host,
