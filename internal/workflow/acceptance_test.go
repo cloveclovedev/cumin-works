@@ -645,3 +645,68 @@ func TestAwaitingPlanReview_AnAcceptanceCommentAfterTheLastCloseRequestsNothing(
 		t.Errorf("labels of #6 = %v, want %v", got, want)
 	}
 }
+
+// readyStatusOrders is the labels of the requirement issue #6 with the
+// status label and cumin/status/ready, in both orders.
+func readyStatusOrders(status string) map[string][]string {
+	return map[string][]string{
+		"status first": {githubtest.RequirementLabel, status, "cumin/status/ready"},
+		"ready first":  {githubtest.RequirementLabel, "cumin/status/ready", status},
+	}
+}
+
+// assertNoAcceptanceCheck checks that two polls left the labels of #6 as
+// they were: no agent run, and no label change to cumin/status/accepting.
+func assertNoAcceptanceCheck(t *testing.T, sc *scene, labels []string) {
+	t.Helper()
+	service := sc.service()
+	sc.pollAndWait(t, service)
+	sc.pollAndWait(t, service)
+
+	if n := sc.agentRuns(t); n != 0 {
+		t.Errorf("%d agent runs, want none", n)
+	}
+	for _, r := range sc.fake.Requests() {
+		if r.Method == http.MethodPut && strings.Contains(string(r.Body), "cumin/status/accepting") {
+			t.Errorf("%s %s set cumin/status/accepting: %s", r.Method, r.Path, r.Body)
+		}
+	}
+	if got := requirementLabels(t, sc); !slices.Equal(got, labels) {
+		t.Errorf("labels of #6 = %v, want %v", got, labels)
+	}
+}
+
+// "request the acceptance check" holds only without cumin/status/ready
+// (CWK-ACCEPT-001): a requirement issue in cumin/status/implementing or in
+// cumin/status/awaiting-plan-review with every sub-issue closed and
+// cumin/status/ready gets no cumin/status/accepting and no request, for
+// both orders of the labels. An open blocked-by issue keeps "request the
+// split" from starting, so only the acceptance check could start.
+func TestReadyOnTheRequirementIssue_NoAcceptanceCheckWhenEverySubIssueIsClosed(t *testing.T) {
+	for _, status := range []string{"cumin/status/implementing", "cumin/status/awaiting-plan-review"} {
+		for order, labels := range readyStatusOrders(status) {
+			t.Run(status+"/"+order, func(t *testing.T) {
+				sc, _ := newAcceptanceScene(t, cliOptions{fixture: "planner-done.jsonl"})
+				sc.fake.AddIssue(sc.repo, &githubtest.Issue{Number: 3, Title: "Another requirement"})
+				sc.fake.AddIssue(sc.repo, &githubtest.Issue{Number: 6, Labels: slices.Clone(labels), BlockedBy: []int{3}})
+				assertNoAcceptanceCheck(t, sc, labels)
+			})
+		}
+	}
+}
+
+// The same holds from cumin/status/planning with a complete split and
+// every sub-issue closed: with cumin/status/ready, the end of the split
+// requests no acceptance check, for both orders of the labels.
+func TestReadyOnTheRequirementIssue_NoAcceptanceCheckAfterACompleteSplit(t *testing.T) {
+	for order, labels := range readyStatusOrders("cumin/status/planning") {
+		t.Run(order, func(t *testing.T) {
+			sc, labeledAt := planningScene(t, cliOptions{fixture: "planner-done.jsonl"})
+			sc.fake.AddIssue(sc.repo, &githubtest.Issue{Number: 3, Title: "Another requirement"})
+			sc.fake.AddIssue(sc.repo, &githubtest.Issue{Number: 6, Labels: slices.Clone(labels), BlockedBy: []int{3},
+				LabelEvents: []githubtest.LabelEvent{{Label: "cumin/status/planning", At: labeledAt, Actor: cuminSlug, ActorType: "Bot"}}})
+			sc.fake.AddIssue(sc.repo, &githubtest.Issue{Number: 10, Parent: 6, Title: subIssueTitle, Closed: true, ClosedAt: sceneNow.Add(-2 * time.Hour), Labels: []string{"risk/low"}})
+			assertNoAcceptanceCheck(t, sc, labels)
+		})
+	}
+}

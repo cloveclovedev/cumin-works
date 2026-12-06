@@ -88,7 +88,7 @@ func remainingNeedReview(requirement RequirementIssue) bool {
 // the acceptance" needs the comments of the requirement issue: it is in
 // cumin/status/accepting, or it is in cumin/status/implementing or in
 // cumin/status/awaiting-plan-review and has one or more sub-issues, all
-// closed. A status label that another account than cumin-core or a
+// closed, and no cumin/status/ready. A status label that another account than cumin-core or a
 // Maintainer added needs no comments.
 func NeedsComments(requirement RequirementIssue) bool {
 	if statusLabel(requirement.Labels) == LabelAccepting || everySubIssueClosed(requirement) {
@@ -100,12 +100,15 @@ func NeedsComments(requirement RequirementIssue) bool {
 // everySubIssueClosed reports whether the requirement issue is in a
 // starting state of "request the acceptance check"
 // (cumin/status/implementing or cumin/status/awaiting-plan-review) with one
-// or more sub-issues, all closed. In cumin/status/awaiting-plan-review, the
-// last open sub-issue was a sub-issue for a Maintainer
-// (cumin/type/owner-task), or a Maintainer closed it by hand.
+// or more sub-issues, all closed, and no cumin/status/ready. In
+// cumin/status/awaiting-plan-review, the last open sub-issue was a
+// sub-issue for a Maintainer (cumin/type/owner-task), or a Maintainer closed
+// it by hand. A requirement issue with cumin/status/ready waits for "request
+// the split", whatever the order of its labels (CWK-ACCEPT-001).
 func everySubIssueClosed(requirement RequirementIssue) bool {
 	status := statusLabel(requirement.Labels)
-	if status != LabelImplementing && status != LabelAwaitingPlanReview || len(requirement.SubIssues) == 0 {
+	if status != LabelImplementing && status != LabelAwaitingPlanReview || len(requirement.SubIssues) == 0 ||
+		slices.Contains(requirement.Labels, LabelReady) {
 		return false
 	}
 	for _, sub := range requirement.SubIssues {
@@ -118,7 +121,7 @@ func everySubIssueClosed(requirement RequirementIssue) bool {
 
 // planReviewMovesOn reports whether the requirement issue is in
 // cumin/status/awaiting-plan-review with one or more sub-issues, all
-// closed. cumin moves such an issue on with "request the acceptance check",
+// closed, and no cumin/status/ready. cumin moves such an issue on with "request the acceptance check",
 // so it does not wait for a Maintainer (issue-states.md, the table under
 // "tell that cumin waits").
 func planReviewMovesOn(requirement RequirementIssue) bool {
@@ -197,7 +200,8 @@ func AcceptanceEnd(requirement RequirementIssue, running bool) Action {
 //   - The split passes the check (VerifySplit) and a sub-issue is open: ask
 //     for the plan review.
 //   - The split passes the check and every sub-issue is closed: request the
-//     acceptance check.
+//     acceptance check. With cumin/status/ready, nothing: the issue waits
+//     for "request the split" (CWK-ACCEPT-001).
 //   - The split fails the check: request the split again, once for each
 //     stay in cumin/status/planning. The second time, stop the split.
 //
@@ -212,6 +216,8 @@ func SplitEnd(requirement RequirementIssue, running bool) Action {
 	switch {
 	case !requirement.QuestionAt.IsZero() && !requirement.QuestionAt.Before(requirement.ReviewAt):
 		return StopSplit{Number: requirement.Number, Question: true}
+	case verification.Passed && SplitStatus(requirement) == LabelAccepting && slices.Contains(requirement.Labels, LabelReady):
+		return nil
 	case verification.Passed && SplitStatus(requirement) == LabelAccepting:
 		return CheckAcceptance{Number: requirement.Number}
 	case verification.Passed:
@@ -233,11 +239,12 @@ func SplitNeedsFacts(requirement RequirementIssue, running bool) bool {
 
 // acceptanceChecks returns the starts of "request the acceptance check"
 // before the limit: the requirement issue in cumin/status/implementing or
-// in cumin/status/awaiting-plan-review, every sub-issue closed, the status
-// label read and of cumin-core or of a Maintainer (statusCounts), the
-// comments read, no acceptance check after the last close, the follow-up
-// notes of the closed sub-issues written ("write the follow-up note"), and
-// no agent of the requirement issue running.
+// in cumin/status/awaiting-plan-review, every sub-issue closed, no
+// cumin/status/ready (everySubIssueClosed), the status label read and of
+// cumin-core or of a Maintainer (statusCounts), the comments read, no
+// acceptance check after the last close, the follow-up notes of the closed
+// sub-issues written ("write the follow-up note"), and no agent of the
+// requirement issue running.
 func acceptanceChecks(snapshot Snapshot) []CheckAcceptance {
 	var checks []CheckAcceptance
 	for _, requirement := range snapshot.RequirementIssues {
@@ -328,7 +335,8 @@ func StatusLabelCounts(label string, actor StatusActor, core string) bool {
 // from, with no Planner running: in cumin/status/planning or in
 // cumin/status/accepting, or in a starting state of "request the acceptance
 // check" (cumin/status/implementing or cumin/status/awaiting-plan-review)
-// with one or more sub-issues, all closed. While the Planner runs, and in
+// with one or more sub-issues, all closed, and no cumin/status/ready. While
+// the Planner runs, and in
 // every other state, nothing is decided from the label, so a poll with no
 // such issue makes no read.
 func StatusActorReads(snapshot Snapshot) []int {

@@ -95,8 +95,8 @@ func monitorWaitingKind(labels []string) (kind string, ok bool) {
 // Maintainer, by the number of the issue: the requirement issues and the
 // open sub-issues with one of the four status labels that wait for a
 // person. A requirement issue in cumin/status/awaiting-plan-review with
-// every sub-issue closed is left out: cumin moves it on with "request the
-// acceptance check". repository is "<owner>/<repo>". The URL of a merge decision is
+// every sub-issue closed and no cumin/status/ready is left out: cumin moves
+// it on with "request the acceptance check". repository is "<owner>/<repo>". The URL of a merge decision is
 // the URL of the open pull request that the poll read, because a Maintainer
 // decides there; without one, and for the other kinds, it is the URL of the
 // issue. It is pure.
