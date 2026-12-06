@@ -19,8 +19,9 @@ import (
 // cumin/status/implementing, cumin/status/checking,
 // cumin/status/reviewing, or cumin/status/merging. An issue that waits for
 // a Maintainer is not in work. A requirement issue in
-// cumin/status/awaiting-plan-review with every sub-issue closed is in work:
-// cumin moves it on with "request the acceptance check".
+// cumin/status/awaiting-plan-review with every sub-issue closed and no
+// cumin/status/ready is in work: cumin moves it on with "request the
+// acceptance check".
 func (s Snapshot) HasIssueInWork() bool {
 	for _, requirement := range s.RequirementIssues {
 		if slices.Contains(requirement.Labels, LabelReady) || slices.Contains(requirement.Labels, LabelPlanning) ||
@@ -163,7 +164,8 @@ func sameLabels(a, b []string) bool {
 // the required checks,
 // an issue in planning, implementing, reviewing, accepting, or merging,
 // a requirement issue in cumin/status/awaiting-plan-review with every
-// sub-issue closed ("request the acceptance check" moves it on),
+// sub-issue closed and no cumin/status/ready ("request the acceptance
+// check" moves it on),
 // or a ready issue that can start and waits only for room under the limit.
 // A ready issue with an open blocked-by issue, a ready issue whose ready
 // another account than a Maintainer added, a status label that another

@@ -89,7 +89,8 @@ Plannerは、最後の実装Issueが閉じる前に`cumin-planner`が書いた�
 - 理由: `cumin/status/ready`は、Assigneeが答えを書き、Plannerに要求Issueを読み直させる印である（`CWK-ACCEPT-006`）。受け入れ確認を先に始めると、答えを読まずに確認し、状態ラベルが`cumin/status/planning`の依頼と競う。
 - 理由: 「request the split」が`cumin/status/ready`で始まるので、同じ要求Issueに2つの依頼が同時に成り立たない。
 - 理由: 判定は、ラベルの並びの順によらない。状態ラベルは並びの最初のものを読むので、`cumin/status/ready`を状態ラベルとは別に探す（`everySubIssueClosed`、`SplitEnd`）。
-- 理由: `cumin/status/planning`で`cumin/status/ready`があれば、`SplitEnd`は何も返さない。「request the split」がやり直しの分割を始める。
+- 理由: 計画が完了し、実装Issueがすべて閉じていて、`cumin/status/ready`があれば、`SplitEnd`は何も返さない。「request the split」がやり直しの分割を始める。
+- 受け入れた限界: この要求Issueにblocked byの開いているIssueがあると、cuminは待つが、「tell that cumin waits」は通知しない。`MovesWithoutMaintainer`は`cumin/status/planning`のIssueを数えるためである。blocked byのIssueが閉じると、「request the split」が始まる。
 
 ### 受け入れ確認の依頼
 
