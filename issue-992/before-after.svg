@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="330" viewBox="0 0 900 330" font-family="sans-serif" font-size="13">
+  <rect width="900" height="330" fill="#ffffff"/>
+  <text x="225" y="28" text-anchor="middle" font-size="16" font-weight="600">Before</text>
+  <text x="675" y="28" text-anchor="middle" font-size="16" font-weight="600">After</text>
+  <line x1="450" y1="15" x2="450" y2="315" stroke="#999" stroke-dasharray="4 4"/>
+  <!-- before -->
+  <rect x="25" y="45" width="400" height="150" rx="6" fill="#f4f4f4" stroke="#555"/>
+  <text x="40" y="68" font-weight="600">one week record (quota-weeks.json)</text>
+  <text x="40" y="92">resets_at, utilization, read_at, target</text>
+  <text x="40" y="114">stopped_seconds (a replacing read keeps it)</text>
+  <text x="40" y="150" fill="#555">a week with a limit reset looks like</text>
+  <text x="40" y="168" fill="#555">a week that passed the target</text>
+  <rect x="25" y="215" width="400" height="90" rx="6" fill="#f4f4f4" stroke="#555"/>
+  <text x="40" y="238" font-weight="600">cumin status, block Weeks:</text>
+  <text x="40" y="262">resets at &lt;time&gt;: &lt;usage&gt; used, target &lt;target&gt;,</text>
+  <text x="40" y="282">agent starts stopped for 5h, weekly, unread</text>
+  <!-- after -->
+  <rect x="475" y="45" width="400" height="150" rx="6" fill="#f4f4f4" stroke="#555"/>
+  <text x="490" y="68" font-weight="600">one week record (quota-weeks.json)</text>
+  <text x="490" y="92">resets_at, utilization, read_at, target</text>
+  <text x="490" y="114">stopped_seconds (a replacing read keeps it)</text>
+  <rect x="485" y="124" width="380" height="60" rx="4" fill="#fde2e2" stroke="#d62728" stroke-width="2"/>
+  <text x="495" y="144" fill="#b00000">limit_reset: true when a read of the week</text>
+  <text x="495" y="162" fill="#b00000">was before the expiry; a replacing read keeps it;</text>
+  <text x="495" y="178" fill="#b00000">a missing field reads as false (version stays 1)</text>
+  <rect x="475" y="215" width="400" height="90" rx="6" fill="#f4f4f4" stroke="#555"/>
+  <text x="490" y="238" font-weight="600">cumin status, block Weeks:</text>
+  <text x="490" y="262">resets at &lt;time&gt;: &lt;usage&gt; used, target &lt;target&gt;,</text>
+  <rect x="485" y="268" width="250" height="22" rx="4" fill="#fde2e2" stroke="#d62728" stroke-width="2"/>
+  <text x="492" y="284" fill="#b00000">limit reset: registered or none,</text>
+  <text x="490" y="300">agent starts stopped for 5h, weekly, unread</text>
+</svg>
