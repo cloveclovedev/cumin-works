@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="380" viewBox="0 0 900 380" font-family="sans-serif" font-size="13">
+  <rect width="900" height="380" fill="#ffffff"/>
+  <defs><marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker></defs>
+  <text x="200" y="28" text-anchor="middle" font-size="16" font-weight="600">Before</text>
+  <text x="650" y="28" text-anchor="middle" font-size="16" font-weight="600">After</text>
+  <line x1="420" y1="15" x2="420" y2="365" stroke="#bbb" stroke-dasharray="4 4"/>
+  <!-- Before -->
+  <rect x="60" y="50" width="280" height="44" rx="6" fill="#f2f2f2" stroke="#666"/>
+  <text x="200" y="70" text-anchor="middle">stored usage (read at ReadAt)</text>
+  <text x="200" y="86" text-anchor="middle" font-size="11">cumin status / monitor file</text>
+  <line x1="200" y1="94" x2="200" y2="140" stroke="#333" marker-end="url(#a)"/>
+  <rect x="60" y="142" width="280" height="44" rx="6" fill="#f2f2f2" stroke="#666"/>
+  <text x="200" y="168" text-anchor="middle">quota.Decide and quota.NextTry</text>
+  <line x1="200" y1="186" x2="200" y2="232" stroke="#333" marker-end="url(#a)"/>
+  <rect x="40" y="234" width="320" height="60" rx="6" fill="#f2f2f2" stroke="#666"/>
+  <text x="200" y="258" text-anchor="middle">agent starts: go on, or</text>
+  <text x="200" y="276" text-anchor="middle">stopped by a window, next try at a time</text>
+  <text x="200" y="330" text-anchor="middle" font-size="11">also for a usage read before the removal</text>
+  <text x="200" y="346" text-anchor="middle" font-size="11">of the limit reset</text>
+  <!-- After -->
+  <rect x="510" y="50" width="280" height="44" rx="6" fill="#f2f2f2" stroke="#666"/>
+  <text x="650" y="70" text-anchor="middle">stored usage (read at ReadAt)</text>
+  <text x="650" y="86" text-anchor="middle" font-size="11">cumin status / monitor file</text>
+  <line x1="650" y1="94" x2="650" y2="130" stroke="#d9480f" stroke-width="2" marker-end="url(#a)"/>
+  <polygon points="650,132 800,170 650,208 500,170" fill="#fff4e6" stroke="#d9480f" stroke-width="2"/>
+  <text x="650" y="166" text-anchor="middle" fill="#d9480f">ReadAt before removed_at</text>
+  <text x="650" y="182" text-anchor="middle" fill="#d9480f" font-size="11">(quota.ReadBeforeRemoval)</text>
+  <line x1="560" y1="194" x2="530" y2="232" stroke="#333" marker-end="url(#a)"/>
+  <text x="528" y="218" font-size="11">no</text>
+  <line x1="740" y1="194" x2="770" y2="232" stroke="#d9480f" stroke-width="2" marker-end="url(#a)"/>
+  <text x="764" y="218" font-size="11" fill="#d9480f">yes</text>
+  <rect x="435" y="234" width="200" height="60" rx="6" fill="#f2f2f2" stroke="#666"/>
+  <text x="535" y="258" text-anchor="middle">the same as before:</text>
+  <text x="535" y="276" text-anchor="middle">go on, or stopped</text>
+  <rect x="655" y="234" width="235" height="76" rx="6" fill="#fff4e6" stroke="#d9480f" stroke-width="2"/>
+  <text x="772" y="256" text-anchor="middle" fill="#d9480f">status: cumin reads the usage</text>
+  <text x="772" y="272" text-anchor="middle" fill="#d9480f">again before the next start</text>
+  <text x="772" y="294" text-anchor="middle" fill="#d9480f">monitor file: open, no next try</text>
+</svg>
