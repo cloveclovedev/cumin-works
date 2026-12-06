@@ -180,7 +180,7 @@ func AcceptanceEnd(requirement RequirementIssue, running bool) Action {
 	case done && fixes.Passed && SplitStatus(requirement) == LabelAccepting:
 		return Accept{Number: requirement.Number}
 	case done && fixes.Passed:
-		return ReviewPlan{Number: requirement.Number}
+		return ReviewPlan{Number: requirement.Number, Fixes: true}
 	case !requirement.LabelTimesRead:
 		return nil
 	case !requirement.QuestionAt.IsZero() && !requirement.QuestionAt.Before(requirement.ReviewAt):

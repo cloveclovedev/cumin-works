@@ -653,7 +653,8 @@ func fixIssue(sc *scene, number int, labels ...string) {
 }
 
 // assertPlanReviewAsked checks that the requirement issue #6 waits for the
-// plan review, with one notification and the given count of agent runs.
+// plan review, with one notification that names the fix issues and the
+// given count of agent runs.
 func assertPlanReviewAsked(t *testing.T, sc *scene, runs int) {
 	t.Helper()
 	if n := sc.agentRuns(t); n != runs {
@@ -664,7 +665,8 @@ func assertPlanReviewAsked(t *testing.T, sc *scene, runs int) {
 		t.Errorf("labels of #6 = %v, want %v", got, want)
 	}
 	messages := sc.messagesExceptWaiting()
-	if len(messages) != 1 || !strings.Contains(messages[0], "ask for the plan review") || !strings.Contains(messages[0], "issue #6") {
+	if len(messages) != 1 || !strings.Contains(messages[0], "ask for the plan review") || !strings.Contains(messages[0], "issue #6") ||
+		!strings.Contains(messages[0], workflow.FixIssuesReviewReason) {
 		t.Errorf("notifications = %v, want one that asks for the plan review of #6", messages)
 	}
 }

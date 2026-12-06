@@ -1211,7 +1211,7 @@ func TestAcceptanceEnd(t *testing.T) {
 				r.AcceptanceCheckAt = closedAt.Add(time.Hour)
 				r.SubIssues = append(r.SubIssues, SubIssue{Number: 11, Labels: []string{"risk/low"}}, SubIssue{Number: 12, Labels: []string{"risk/medium"}})
 			}),
-			want: ReviewPlan{Number: 6},
+			want: ReviewPlan{Number: 6, Fixes: true},
 		},
 		{
 			name: "an open fix issue without a risk label requests the acceptance check again",

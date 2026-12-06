@@ -553,9 +553,11 @@ type Plan struct {
 // cumin notifies that the split needs a review. The same action moves a
 // requirement issue from cumin/status/accepting when the acceptance check is
 // done and its open fix issues pass the check of the risk labels
-// (CWK-ACCEPT-004).
+// (CWK-ACCEPT-004); then Fixes is true, and the notification names the fix
+// issues instead of a split.
 type ReviewPlan struct {
 	Number int
+	Fixes  bool
 }
 
 // StopSplit is the action "stop the split": the requirement
