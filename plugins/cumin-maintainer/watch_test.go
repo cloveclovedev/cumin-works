@@ -387,10 +387,11 @@ func TestWaitForWaiting_PrintsTheNewEntriesWhenTheSeenFileCannotBeWritten(t *tes
 			}
 
 			// With no waiting issue, no entry is new: the failed write ends
-			// with 4.
+			// with 4. No seen file exists, so none is out of date.
 			w.answer("issues", "page\n")
-			if entries, messages, code := w.run(args...); code != exitSeenOutOfDate || entries != "" || !strings.Contains(messages, want) {
-				t.Errorf("no waiting issue: exit code = %d, entries = %q, messages = %q, want %d, no entry, and %q", code, entries, messages, exitSeenOutOfDate, want)
+			cannotTell := "so the watch cannot tell which entries are new"
+			if entries, messages, code := w.run(args...); code != exitSeenOutOfDate || entries != "" || !strings.Contains(messages, want) || !strings.Contains(messages, cannotTell) || strings.Contains(messages, "out of date") {
+				t.Errorf("no waiting issue: exit code = %d, entries = %q, messages = %q, want %d, no entry, %q, and %q without \"out of date\"", code, entries, messages, exitSeenOutOfDate, want, cannotTell)
 			}
 			w.answer("issues", waitingIssues()["issues"])
 
@@ -460,6 +461,10 @@ func TestWaitForWaiting_EndsWith4WhenTheSeenFileCannotBeWrittenAndNoEntryIsNew(t
 	}
 	if got, want := readFile(seen), "decision\tsome-owner/some-repo\t30\n"; got != want {
 		t.Errorf("step 4: the seen file holds %q, want %q", got, want)
+	}
+	// No temporary seen file is left in the directory.
+	if files, err := os.ReadDir(dir); err != nil || len(files) != 1 {
+		t.Errorf("step 4: the directory of the seen file holds %v (%v), want only the seen file", files, err)
 	}
 	w.answer("issues", waitingIssues()["issues"])
 	if entries, messages, code := w.run(args...); code != 0 || entries != entry20+entry21+entry40 {

@@ -23,7 +23,8 @@
 #        entries again
 #   4    no entry is new, and the seen file cannot be written: the message
 #        says that the seen file is out of date, so an entry that left the
-#        list and waits again may not show as new
+#        list and waits again may not show as new, or, when no seen file
+#        exists, that the watch cannot tell which entries are new
 #   124  the time limit ended with no new entry: the message holds "time
 #        limit", the number and the reason of the failed reads, and "nothing
 #        is known" when no read was good
@@ -98,8 +99,11 @@ check_seen() {
 
 work=$(mktemp -d) || fail "mktemp failed"
 child=
+# tmp is the new seen file while the script writes it.
+tmp=
 cleanup() {
 	[ -z "$child" ] || kill "$child" 2>/dev/null
+	[ -z "$tmp" ] || rm -f "$tmp" 2>/dev/null
 	rm -rf "$work"
 }
 trap cleanup EXIT
@@ -225,15 +229,21 @@ while :; do
 		[ ! -s "$work/new" ] || cat "$work/new"
 		# The new file replaces the old one in one step, so a stop of the
 		# script leaves one of the two.
-		cp "$work/keys" "$seen.tmp.$$" 2>/dev/null && mv "$seen.tmp.$$" "$seen" 2>/dev/null || {
-			rm -f "$seen.tmp.$$" 2>/dev/null
+		tmp=$seen.tmp.$$
+		cp "$work/keys" "$tmp" 2>/dev/null && mv "$tmp" "$seen" 2>/dev/null || {
+			message="the seen file '$seen' cannot be written$because"
 			if [ -s "$work/new" ]; then
-				printf 'error: %s\n' "the seen file '$seen' cannot be written$because, so the next call reports the same entries again" >&2
+				printf 'error: %s\n' "$message, so the next call reports the same entries again" >&2
 				exit 3
 			fi
-			printf 'error: %s\n' "the seen file '$seen' cannot be written$because, so it is out of date: an entry that left the list and waits again may not show as new" >&2
+			if [ -e "$seen" ]; then
+				printf 'error: %s\n' "$message, so it is out of date: an entry that left the list and waits again may not show as new" >&2
+			else
+				printf 'error: %s\n' "$message, so the watch cannot tell which entries are new" >&2
+			fi
 			exit 4
 		}
+		tmp=
 		[ ! -s "$work/new" ] || exit 0
 	else
 		failed_reads=$((failed_reads + 1))
