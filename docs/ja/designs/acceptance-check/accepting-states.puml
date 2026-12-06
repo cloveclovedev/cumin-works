@@ -1,0 +1,43 @@
+@startuml accepting-states
+' cumin-works - the states of a requirement issue around the acceptance check.
+' Document: index.md in this directory.
+' The red state is cumin/status/accepting and its four ways out.
+' Render: run scripts/render-diagrams.sh at the root of the repository.
+
+hide empty description
+
+state "planning" as Planning
+Planning : do / the Planner splits the requirement
+
+state "implementing" as Implementing
+Implementing : do / the agents work on the implementation issues
+
+state "awaiting-plan-review" as PlanReview
+PlanReview : do / a Maintainer reviews the implementation issues
+
+state "accepting" as Accepting #FFDDDD
+Accepting : do / the Planner checks the merged work,\nsorts the remaining items,\nand creates the fix issues at the first check only
+
+state "awaiting-acceptance" as Acceptance
+Acceptance : do / the Assignee decides the acceptance
+
+state "awaiting-decision" as Decision
+Decision : do / the Assignee answers
+
+Planning --> Accepting : request the acceptance check\n[the split is complete,\nevery implementation issue is closed]
+Implementing --> Accepting : request the acceptance check\n[every implementation issue is closed,\nno cumin/status/ready]
+PlanReview --> Accepting : request the acceptance check\n[every implementation issue is closed,\nno cumin/status/ready]
+PlanReview --> Implementing : mark the requirement as in work\n[ready on a fix issue]
+Accepting -[#red]-> Acceptance : <color:red>ask for the acceptance</color>\n<color:red>[check complete, every issue closed]</color>
+Accepting -[#red]-> PlanReview : <color:red>ask for the plan review</color>\n<color:red>[check complete, every open issue</color>\n<color:red>has exactly one risk label]</color>
+Accepting -[#red]-> Accepting : <color:red>request the acceptance check again</color>\n<color:red>[no complete check, or an open issue</color>\n<color:red>without exactly one risk label; once]</color>
+Accepting -[#red]-> Decision : <color:red>stop the acceptance check</color>\n<color:red>[a question, or the same facts</color>\n<color:red>after the request again]</color>
+Acceptance --> [*] : the Assignee closes the issue
+
+legend right
+  A box is a state: a label on GitHub, without "cumin/status/".
+  An arrow is a transition: name [guard].
+  Red: cumin/status/accepting and its four ways out.
+endlegend
+
+@enduml

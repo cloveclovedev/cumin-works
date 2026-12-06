@@ -38,6 +38,7 @@ GitHubのIssueとラベルを状態として、Agentに計画、実装、レビ�
 - [Maintainerのplugin](designs/maintainer-plugin/index.md)
 - [利用制限](designs/usage-limits/index.md)
 - [Assigneeを付ける](designs/assignee/index.md)
+- [受け入れ確認](designs/acceptance-check/index.md)
 
 ## 運用ガイド
 
