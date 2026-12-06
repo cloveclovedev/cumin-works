@@ -266,14 +266,14 @@ func TestALimitResetLiftsOnlyTheWeeklyLimit(t *testing.T) {
 		}
 	}
 	pace := PaceLimit(defaults.Weekly, weeklyReset, now)
-	if d := Decide(usage(0.10, 0.50), defaults, reset, now); !d.Allows() || d.WeeklyLimit != 100 {
-		t.Errorf("weekly between the pace limit and 100%% with a limit reset: %+v, want a start at a limit of 100", d)
+	if d := Decide(usage(0.10, 0.50), defaults, reset, now); !d.Allows() || d.WeeklyLimit != 100 || !d.LimitReset {
+		t.Errorf("weekly between the pace limit and 100%% with a limit reset: %+v, want a start at a limit of 100 with the limit reset", d)
 	}
-	if d := Decide(usage(0.10, 0.50), defaults, Allowance{}, now); d.Allows() || !near(d.WeeklyLimit, pace) {
+	if d := Decide(usage(0.10, 0.50), defaults, Allowance{}, now); d.Allows() || !near(d.WeeklyLimit, pace) || d.LimitReset {
 		t.Errorf("weekly between the pace limit and 100%% without a limit reset: %+v, want stopped at the pace limit %v", d, pace)
 	}
-	if d := Decide(usage(0.10, 0.50), defaults, Allowance{WeeklyUntil: now}, now); d.Allows() || !near(d.WeeklyLimit, pace) {
-		t.Errorf("a limit reset at its expiry: %+v, want stopped at the pace limit %v", d, pace)
+	if d := Decide(usage(0.10, 0.50), defaults, Allowance{WeeklyUntil: now}, now); d.Allows() || !near(d.WeeklyLimit, pace) || d.LimitReset {
+		t.Errorf("a limit reset at its expiry: %+v, want stopped at the pace limit %v without the limit reset", d, pace)
 	}
 	if d := Decide(usage(0.10, 0.50), defaults, Allowance{WeeklyUntil: now.Add(-time.Minute)}, now); d.Allows() {
 		t.Errorf("a limit reset after its expiry: %+v, want stopped", d)

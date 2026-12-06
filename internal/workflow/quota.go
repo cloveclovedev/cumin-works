@@ -34,6 +34,11 @@ type quotaNotices struct {
 	// told holds the windows that cumin notified about since agent starts last
 	// resumed.
 	told map[quota.Name]bool
+	// resetTold says that cumin notified the weekly stop with the sentence
+	// of the limit reset (CWK-LIMIT-015), since agent starts last resumed
+	// for the weekly limit. It is apart from told, so that a notification
+	// of the weekly stop before the registration does not silence it.
+	resetTold bool
 	// unreadTold says that cumin notified that the usage was not read,
 	// since the last read that succeeded.
 	unreadTold bool
@@ -198,7 +203,7 @@ func (s *Service) quotaAllowsStart(ctx context.Context, log *slog.Logger, reques
 	if next, waiting := s.nextTry(removedAt); waiting {
 		// After a restart, the causes in memory are empty: the stored
 		// usage gives them, so that the stop and the resume are logged.
-		causes := s.storedStopCauses(ctx, log, request, next)
+		causes := s.storedStopCauses(ctx, log, request, target, number, next)
 		log.Debug("agent starts stopped: the request waits for the next try time", "request", request, "next_try", next)
 		return false, causes
 	}
@@ -246,9 +251,13 @@ func (s *Service) quotaAllowsStart(ctx context.Context, log *slog.Logger, reques
 
 // storedStopCauses decides the causes from the stored usage while the
 // request waits for the next try time. A cause that begins here, as after
-// a restart, is one info line; the causes that go on log nothing more. It
-// returns the windows that stop the start.
-func (s *Service) storedStopCauses(ctx context.Context, log *slog.Logger, request string, next time.Time) []string {
+// a restart, is one info line; the causes that go on log nothing more. A
+// weekly stop while a limit reset is there sends the notification of the
+// limit reset when cumin has not sent it yet (CWK-LIMIT-015): a
+// registration after the weekly stop makes no new read before the weekly
+// reset. The other notifications wait for a read. It returns the windows
+// that stop the start.
+func (s *Service) storedStopCauses(ctx context.Context, log *slog.Logger, request string, target Target, number int, next time.Time) []string {
 	stored, ok := s.State.Quota()
 	if !ok {
 		return nil
@@ -258,6 +267,9 @@ func (s *Service) storedStopCauses(ctx context.Context, log *slog.Logger, reques
 	logResumes(log, ended, "request", request)
 	if len(begun) > 0 {
 		logStops(ctx, log, "stop agent starts: the quota limit is reached", begun, "request", request, "windows", decision.Stopped, "next_try", next)
+	}
+	if decision.LimitReset && slices.Contains(decision.Stopped, quota.Weekly) {
+		s.tellQuotaWindow(ctx, log, target, number, quota.Weekly, true)
 	}
 	return windowCauses(decision.Stopped)
 }
@@ -644,26 +656,48 @@ func (s *Service) forgetResumedWindows(decision quota.Decision) {
 			delete(s.quota.told, window)
 		}
 	}
+	if !slices.Contains(decision.Stopped, quota.Weekly) {
+		s.quota.resetTold = false
+	}
 }
 
 // tellQuotaLimit notifies once for each window that stops the
-// agent starts, until agent starts resume. The mark is set before the send, so
-// that a poll and the end of a run never send the same notification twice,
-// and taken back when the channel fails, so that a later check tries again.
+// agent starts, until agent starts resume.
 func (s *Service) tellQuotaLimit(ctx context.Context, log *slog.Logger, target Target, number int, decision quota.Decision) {
 	for _, window := range decision.Stopped {
+		s.tellQuotaWindow(ctx, log, target, number, window, decision.LimitReset && window == quota.Weekly)
+	}
+}
+
+// tellQuotaWindow notifies once that window stops the agent starts. With
+// limitReset, the weekly stop has a mark of its own (resetTold), and the
+// notification tells to use the limit reset (CWK-LIMIT-015). It also sets
+// the mark of the window, so that the expiry of the limit reset during the
+// same stop sends nothing more. The marks are set before the send, so that
+// a poll and the end of a run never send the same notification twice, and
+// taken back when the channel fails, so that a later check tries again.
+func (s *Service) tellQuotaWindow(ctx context.Context, log *slog.Logger, target Target, number int, window quota.Name, limitReset bool) {
+	s.quotaMu.Lock()
+	if s.quota.told == nil {
+		s.quota.told = map[quota.Name]bool{}
+	}
+	toldBefore := s.quota.told[window]
+	tell := !toldBefore
+	if limitReset {
+		tell = !s.quota.resetTold
+		s.quota.resetTold = true
+	}
+	s.quota.told[window] = true
+	s.quotaMu.Unlock()
+	if tell && !s.notifyQuota(ctx, log, target, number, limitReason(window, limitReset)) {
 		s.quotaMu.Lock()
-		tell := !s.quota.told[window]
-		if s.quota.told == nil {
-			s.quota.told = map[quota.Name]bool{}
+		if limitReset {
+			s.quota.resetTold = false
 		}
-		s.quota.told[window] = true
-		s.quotaMu.Unlock()
-		if tell && !s.notifyQuota(ctx, log, target, number, limitReason(window)) {
-			s.quotaMu.Lock()
+		if !toldBefore {
 			delete(s.quota.told, window)
-			s.quotaMu.Unlock()
 		}
+		s.quotaMu.Unlock()
 	}
 }
 

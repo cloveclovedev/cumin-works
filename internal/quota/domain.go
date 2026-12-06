@@ -61,6 +61,10 @@ type Decision struct {
 	// decision, in percent.
 	FiveHourLimit float64
 	WeeklyLimit   float64
+	// LimitReset says that a limit reset is there at the time of the
+	// decision (CWK-LIMIT-014), so that the notification of a weekly stop
+	// tells to use it (CWK-LIMIT-015).
+	LimitReset bool
 	// Stopped are the windows whose usage is at or above their limit. It
 	// is empty when a start may go on.
 	Stopped []Name
@@ -80,12 +84,14 @@ func Decide(usage Usage, settings config.QuotaSettings, allowance Allowance, now
 		fiveHourLimit = 100
 	}
 	weeklyLimit := PaceLimit(settings.Weekly, usage.Weekly.ResetsAt, now)
-	if now.Before(allowance.WeeklyUntil) {
+	limitReset := now.Before(allowance.WeeklyUntil)
+	if limitReset {
 		weeklyLimit = 100
 	}
 	d := Decision{
 		FiveHourLimit: fiveHourLimit,
 		WeeklyLimit:   weeklyLimit,
+		LimitReset:    limitReset,
 	}
 	if reached(usage.FiveHour, d.FiveHourLimit, now) {
 		d.Stopped = append(d.Stopped, FiveHour)
