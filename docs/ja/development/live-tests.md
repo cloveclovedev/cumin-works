@@ -465,8 +465,8 @@ sub-issue が全て閉じた要求Issueに、Planner が受け入れの確認の
 | # | 確かめること | 見る場所 |
 |---|---|---|
 | 1 | 要求Issueのラベルが、依頼の前に `cumin/status/accepting` に移り、確認のコメントのあとに `cumin/status/awaiting-acceptance` に移った | Issue のイベント |
-| 2 | 要求Issueに、`## Acceptance check` で始まる Planner の App のコメントがちょうど1つある。Requirements の1項目ごとに1行あり、どの行にも根拠がある | 要求Issueのコメント |
-| 3 | 実行で Issue が作られず、sub-issue も変わらなかった | sandbox の Issue の一覧と、sub-issue の更新の時刻 |
+| 2 | 要求Issueに、`## Acceptance check` で始まる Planner の App のコメントがちょうど1つある。Requirements の1項目ごとに `R<n>` のIDの付いた1行があり、どの行にも根拠がある | 要求Issueのコメント |
+| 3 | 残課題がないので、「Fix in this requirement」は `None` で、実行で Issue が作られず、sub-issue も変わらなかった | 要求Issueのコメント、sandbox の Issue の一覧と、sub-issue の更新の時刻 |
 | 4 | Planner は、コメントの前に `cumin-acceptance-check` を呼んだ。skill の一覧は Plan-1 の7と同じ | Claude Code のセッションの記録 |
 | 5 | ログに token、秘密鍵、使用率の数値が出ていない | cumin のログ |
 
