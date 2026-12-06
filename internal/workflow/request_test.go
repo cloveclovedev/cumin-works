@@ -265,9 +265,17 @@ func TestAcceptanceRequestText(t *testing.T) {
 		"Requirement issue: #6\n",
 		"Work directory: /work/example-org/example-repo/6-planner\n",
 		"merged work",
+		"the Requirements and the Constraints",
+		"Sort every remaining item into one of the three groups",
+		"create the fix issues that your instruction allows before the comment",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the request text does not hold %q:\n%s", want, text)
 		}
+	}
+	// "request the acceptance check again" sends the same text while fix
+	// issues may be open.
+	if strings.Contains(text, "is closed") {
+		t.Errorf("the request text says that every sub-issue is closed:\n%s", text)
 	}
 }

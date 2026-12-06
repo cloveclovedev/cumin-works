@@ -684,7 +684,7 @@ func TestLiveE2E(t *testing.T) {
 	}
 	e.record("Follow-up notes ('write the follow-up note')", "one note of cumin-core for each pull request, with the one line of \"Follow-up\" and no signature, before the acceptance check: "+strings.Join(notes, ", "))
 
-	checkHeadings(t, "the acceptance check", checks[0].Body, "### Constraints", "### Left after this requirement", "### To accept")
+	checkHeadings(t, "the acceptance check", checks[0].Body, "### Fix in this requirement", "### Needs a decision", "### No action", "### To accept")
 	path = e.checkStatusPath(t, requirement, []string{"ready", "planning", "awaiting-plan-review", "implementing", "accepting", "awaiting-acceptance"}, "awaiting-acceptance")
 	events := e.statusEvents(t, requirement)
 	if last := events[len(events)-1]; last.CreatedAt < checks[0].CreatedAt {

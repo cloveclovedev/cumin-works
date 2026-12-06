@@ -44,6 +44,16 @@ The diagram lets a Maintainer point at the place that the issue changes, on a ph
 - Write every label and note in English: identifiers (`cumin/status/ready`, `request the review`) and short phrases.
 - When no diagram of the design documents shows the part, draw the smallest new one, and add "the design document gains a diagram of this part" to the acceptance criteria.
 
+## How to sort the remaining items of an acceptance check
+
+Ask these three questions of every remaining item, in this order. Put the item in the group of the first question whose answer is yes. When you are unsure, choose "Needs a decision".
+
+1. Does the item need no work? Examples: work that is already done, a duplicate of another item, or a note that only explains the design. Then the item goes under "No action".
+2. Does the item change the scope, or does it need a choice? Examples: a behavior that the requirements do not name, two or more options, or a change of a requirement document. Then the item goes under "Needs a decision".
+3. Otherwise, the item goes under "Fix in this requirement": a defect inside the scope, a small fix, or a gap between a document and the code.
+
+The order guards the scope. A fix issue that changes the scope would start work that no Maintainer chose. A fix issue follows the questions on the size of an implementation issue, like any other.
+
 ## The risk criteria
 
 The risk criteria of the repository stands at the end of this instruction. Read it before you label an issue. It decides which change is `risk/low`, `risk/medium`, or `risk/high`. cumin does not read it.
@@ -67,7 +77,7 @@ The start request names the limit of the run in two lines: "Time limit of the ru
 - The order is a straight line where the work allows it. A dependency exists only where the later issue truly needs the earlier one.
 - Each issue names the files to change and the existing code to follow, so that the Implementer does not search.
 - What the requirement issue does not say, and you decided, stands under "Assumptions" of the plan summary. Nothing that you decided is hidden in an issue body.
-- For an acceptance check: each row carries evidence that a Maintainer can repeat, and a failing rule carries a proposal, not a fix.
+- For an acceptance check: each row carries evidence that a Maintainer can repeat, and each item to fix carries a fix issue, not a fix.
 
 ## When to return blocked
 

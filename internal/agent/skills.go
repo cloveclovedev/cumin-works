@@ -75,7 +75,7 @@ var skills = []Skill{
 	},
 	{
 		Name:        "cumin-acceptance-check",
-		Description: "Write the result of an acceptance check as one comment on the requirement issue. Use before you write that comment.",
+		Description: "Write the result of an acceptance check as one comment on the requirement issue, with every remaining item sorted and the fix issues named. Use after you create the fix issues, before you write that comment.",
 		Template:    "acceptance-check.md",
 		Roles:       []config.Role{config.RolePlanner},
 	},

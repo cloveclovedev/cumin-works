@@ -360,6 +360,42 @@ func TestInstruction_PlannerNamesItsSkillsAndHoldsItsContract(t *testing.T) {
 	}
 }
 
+// At an acceptance check, the Planner sorts the remaining items and creates
+// the fix issues (CWK-ACCEPT-011 to CWK-ACCEPT-016). The instruction says
+// each rule, so that one sentence stands for each requirement.
+func TestInstruction_PlannerSortsTheRemainingItemsAndCreatesTheFixIssues(t *testing.T) {
+	text, err := instruction(config.RolePlanner, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for requirement, want := range map[string]string{
+		// The three groups, in the order of their questions.
+		"CWK-ACCEPT-011":   "sorts every remaining item into one of three groups: \"Fix in this requirement\", \"Needs a decision\", or \"No action\"",
+		"CWK-ACCEPT-011.1": "Ask these three questions of every remaining item, in this order. Put the item in the group of the first question whose answer is yes. When you are unsure, choose \"Needs a decision\".",
+		// A fix issue is an implementation issue of a plan with the ID line.
+		"CWK-ACCEPT-012":           "Write the line `Remaining item: <ID>` under \"Context\", with the ID of the item.",
+		"CWK-ACCEPT-012 (labels)":  "Give each fix issue exactly one `risk/*` label, no status label, and the milestone of the requirement issue when it has one.",
+		"CWK-ACCEPT-012 (comment)": "Create every fix issue before the comment, and name the numbers of the fix issues in the comment.",
+		// Fix issues at the first check only.
+		"CWK-ACCEPT-013": "When an acceptance check comment of your own App is older than the last close of a sub-issue, this check is a later one: create no fix issue. Put the items to fix under \"Needs a decision\", with the reason.",
+		// The recommended place, and the Planner writes neither.
+		"CWK-ACCEPT-014": "name the recommended place in a few words: a new requirement issue, or the backlog. A Maintainer writes it there; you write neither.",
+		// The Planner fixes nothing.
+		"CWK-ACCEPT-015":            "Do not fix code, and do not change the body or the labels of the requirement issue. The fix issues are the only issues that you create.",
+		"CWK-ACCEPT-015 (must not)": "Write nothing in a requirement issue or in the backlog",
+		// No duplicate on a rerun.
+		"CWK-ACCEPT-016": "create only the fix issues whose ID is missing, that is, no sub-issue holds the line `Remaining item: <ID>` yet. When a fix issue has not exactly one `risk/*` label, repair its risk label.",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the Planner instruction does not say for %s: %s", requirement, want)
+		}
+	}
+	// The old rule of no issue at an acceptance check is gone.
+	if strings.Contains(text, "Do not create an issue, do not change an issue, and do not change a label, whatever the result is") {
+		t.Error("the Planner instruction still forbids every issue at an acceptance check")
+	}
+}
+
 // The craft of software engineering reaches the Planner through the file of
 // its discipline: the sizing questions, the limit on the number of issues,
 // and where the risk criteria stands.
