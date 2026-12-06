@@ -34,11 +34,13 @@ type quotaNotices struct {
 	// told holds the windows that cumin notified about since agent starts last
 	// resumed.
 	told map[quota.Name]bool
-	// resetTold says that cumin notified the weekly stop with the sentence
-	// of the limit reset (CWK-LIMIT-015), since agent starts last resumed
-	// for the weekly limit. It is apart from told, so that a notification
+	// resetTold is the expiry of the limit reset that cumin notified in
+	// the sentence of the weekly stop (CWK-LIMIT-015), and zero for none.
+	// It holds for one registration: a decision without a limit reset or
+	// with the weekly window below its limit clears it, and a new expiry
+	// is a new registration. It is apart from told, so that a notification
 	// of the weekly stop before the registration does not silence it.
-	resetTold bool
+	resetTold time.Time
 	// unreadTold says that cumin notified that the usage was not read,
 	// since the last read that succeeded.
 	unreadTold bool
@@ -270,6 +272,10 @@ func (s *Service) storedStopCauses(ctx context.Context, log *slog.Logger, reques
 	}
 	if decision.LimitReset && slices.Contains(decision.Stopped, quota.Weekly) {
 		s.tellQuotaWindow(ctx, log, target, number, quota.Weekly, true)
+	} else {
+		s.quotaMu.Lock()
+		s.quota.resetTold = time.Time{}
+		s.quotaMu.Unlock()
 	}
 	return windowCauses(decision.Stopped)
 }
@@ -656,8 +662,8 @@ func (s *Service) forgetResumedWindows(decision quota.Decision) {
 			delete(s.quota.told, window)
 		}
 	}
-	if !slices.Contains(decision.Stopped, quota.Weekly) {
-		s.quota.resetTold = false
+	if !decision.LimitReset || !slices.Contains(decision.Stopped, quota.Weekly) {
+		s.quota.resetTold = time.Time{}
 	}
 }
 
@@ -670,29 +676,37 @@ func (s *Service) tellQuotaLimit(ctx context.Context, log *slog.Logger, target T
 }
 
 // tellQuotaWindow notifies once that window stops the agent starts. With
-// limitReset, the weekly stop has a mark of its own (resetTold), and the
-// notification tells to use the limit reset (CWK-LIMIT-015). It also sets
+// limitReset, the weekly stop has a mark of its own (resetTold, the expiry
+// that cumin notified), and the notification tells to use the limit reset
+// (CWK-LIMIT-015), once for each registration. It also sets
 // the mark of the window, so that the expiry of the limit reset during the
 // same stop sends nothing more. The marks are set before the send, so that
 // a poll and the end of a run never send the same notification twice, and
 // taken back when the channel fails, so that a later check tries again.
 func (s *Service) tellQuotaWindow(ctx context.Context, log *slog.Logger, target Target, number int, window quota.Name, limitReset bool) {
+	// The limit reset file is read before the lock: limitReset takes
+	// quotaMu for its warning.
+	var expiry time.Time
+	if limitReset {
+		expiry = s.limitReset(log).ExpiresAt
+	}
 	s.quotaMu.Lock()
 	if s.quota.told == nil {
 		s.quota.told = map[quota.Name]bool{}
 	}
 	toldBefore := s.quota.told[window]
+	resetBefore := s.quota.resetTold
 	tell := !toldBefore
 	if limitReset {
-		tell = !s.quota.resetTold
-		s.quota.resetTold = true
+		tell = !expiry.Equal(resetBefore)
+		s.quota.resetTold = expiry
 	}
 	s.quota.told[window] = true
 	s.quotaMu.Unlock()
 	if tell && !s.notifyQuota(ctx, log, target, number, limitReason(window, limitReset)) {
 		s.quotaMu.Lock()
 		if limitReset {
-			s.quota.resetTold = false
+			s.quota.resetTold = resetBefore
 		}
 		if !toldBefore {
 			delete(s.quota.told, window)

@@ -625,7 +625,7 @@ func TestABrokenLimitResetFileWarnsOnce(t *testing.T) {
 func (sc *scene) limitResetMessages() []string {
 	var told []string
 	for _, m := range sc.quotaStopMessages() {
-		if strings.Contains(m, "Use the limit reset, then run the command cumin quota reset remove.") {
+		if strings.Contains(m, "Use the limit reset before it expires, then run the command cumin quota reset remove.") {
 			told = append(told, m)
 		}
 	}
@@ -690,6 +690,51 @@ func TestALimitResetAfterAWeeklyStopIsToldAtTheNextCheck(t *testing.T) {
 			}
 			if n := sc.quotaRuns(t); n != tt.reads {
 				t.Errorf("%d minimal runs, want %d", n, tt.reads)
+			}
+		})
+	}
+}
+
+// CWK-LIMIT-015: the mark of the notification of the limit reset holds
+// for one registration. After the expiry or the removal of the limit
+// reset, a new registration in the same weekly stop is told again.
+func TestANewLimitResetInTheSameWeeklyStopIsToldAgain(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		end  func(t *testing.T, sc *scene, service *workflow.Service)
+	}{
+		{"after the expiry", func(t *testing.T, sc *scene, service *workflow.Service) {
+			sc.clock.Set(sceneNow.Add(15 * time.Minute))
+		}},
+		{"after the removal", func(t *testing.T, sc *scene, service *workflow.Service) {
+			sc.clock.Set(sceneNow.Add(time.Minute))
+			if err := state.WriteLimitReset(service.LimitResetPath, state.LimitReset{RemovedAt: sceneNow.Add(time.Minute)}); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			sc := newScene(t)
+			sc.setQuota(t, 0.10, sceneNow.Add(2*time.Hour), 1.00, sceneNow.Add(time.Hour))
+			service := sc.service()
+			withState(t, service)
+			registerLimitReset(t, service, sceneNow.Add(10*time.Minute))
+			sc.pollAndWait(t, service)
+			if got := len(sc.limitResetMessages()); got != 1 {
+				t.Fatalf("%d notifications of the first limit reset, want 1", got)
+			}
+
+			tt.end(t, sc, service)
+			sc.pollAndWait(t, service)
+			if got := len(sc.limitResetMessages()); got != 1 {
+				t.Fatalf("%d notifications of the limit reset without a limit reset, want 1", got)
+			}
+
+			registerLimitReset(t, service, sceneNow.Add(50*time.Minute))
+			sc.pollAndWait(t, service)
+			sc.pollAndWait(t, service)
+			if got := len(sc.limitResetMessages()); got != 2 {
+				t.Errorf("%d notifications of the limit reset, want 2: one for each registration", got)
 			}
 		})
 	}
