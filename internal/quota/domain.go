@@ -3,7 +3,7 @@
 // docs/ja/requirements/workflow/issue-states.md): the pace limit of the
 // weekly window, the threshold of the 5h window, whether a
 // window stops the start of an agent, and whether a stored usage is new enough to
-// decide a start. docs/ja/designs/usage-limits/index.md records the design.
+// decide a start, also after the removal of a limit reset. docs/ja/designs/usage-limits/index.md records the design.
 //
 // Nothing here reads a clock, a file, or a CLI. The caller gives the usage,
 // the settings, and the time, so that a test can try any time of a week.
@@ -186,6 +186,20 @@ func Fresh(readAt, now time.Time, interval time.Duration) bool {
 		return false
 	}
 	return now.Sub(readAt) <= interval
+}
+
+// ReadBeforeRemoval reports whether a usage that cumin read at readAt is
+// from before the last removal of the limit reset at removedAt
+// (CWK-LIMIT-013, "read after the removal"): such a usage decides no
+// start, and the read after the removal costs one minimal run. A missing removal, and a removal
+// after now, as after the clock moved back, count as no removal, so that
+// a read at now ends the rule. The times compare by the wall clock.
+func ReadBeforeRemoval(readAt, removedAt, now time.Time) bool {
+	readAt, removedAt, now = readAt.Round(0), removedAt.Round(0), now.Round(0)
+	if removedAt.IsZero() || removedAt.After(now) {
+		return false
+	}
+	return readAt.Before(removedAt)
 }
 
 // Newer returns the newer of two readings of the same window, whatever

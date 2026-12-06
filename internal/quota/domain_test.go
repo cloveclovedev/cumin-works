@@ -317,6 +317,31 @@ func TestFresh_AStoredUsageIsNewEnoughForTheReadInterval(t *testing.T) {
 	}
 }
 
+// CWK-LIMIT-013: a usage that cumin read before the last removal of the
+// limit reset decides no start.
+func TestReadBeforeRemoval_AUsageFromBeforeTheRemovalDecidesNoStart(t *testing.T) {
+	now := weeklyReset.Add(-time.Hour)
+	removedAt := now.Add(-time.Minute)
+	tests := []struct {
+		name      string
+		readAt    time.Time
+		removedAt time.Time
+		want      bool
+	}{
+		{"read before the removal", removedAt.Add(-time.Second), removedAt, true},
+		{"read at the removal", removedAt, removedAt, false},
+		{"read after the removal", now, removedAt, false},
+		{"never read", time.Time{}, removedAt, true},
+		{"no removal", now.Add(-time.Hour), time.Time{}, false},
+		{"removal after now", now, now.Add(time.Second), false},
+	}
+	for _, tt := range tests {
+		if got := ReadBeforeRemoval(tt.readAt, tt.removedAt, now); got != tt.want {
+			t.Errorf("%s: ReadBeforeRemoval = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
+
 // CWK-LIMIT-010 (read before the reset): cumin reads the usage once in the
 // 10 minutes before the weekly reset, unless it already read in them.
 func TestReadsBeforeReset_OnceInTheTenMinutesBeforeTheWeeklyReset(t *testing.T) {
