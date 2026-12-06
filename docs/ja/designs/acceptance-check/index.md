@@ -73,10 +73,13 @@ Plannerは、最後の実装Issueが閉じる前に`cumin-planner`が書いた�
 - 理由: 修正の実装Issueを「ask for the plan review」に回し、計画の実装Issueと同じ確認を通す。`cumin/status/ready`は、Maintainerがリスクと範囲を見てから付ける。Plannerは付けない。
 - 理由: やり直しは、`cumin/status/accepting`の間に1回だけである。回数はHostの状態ファイルに持ち、実行が始まる直前に数える。始まらなかった依頼は、回数を使わない。
 - 理由: やり直しは、最初の実行のセッションが状態ファイルにあれば、その続きから始める。要求Issueが`cumin/status/accepting`に入るときと出るときに、状態ファイルのその要求Issueの分を消す。
+- 理由: 「ask for the acceptance」は、ラベルを替えるだけで、Agentを起動しない。そのため判定の一番先に決め、同時に進めるIssueの数の空きを使わない。
+- 理由: Plannerの質問で止めるときは、cuminはコメントを書かず、ラベルを`cumin/status/awaiting-decision`に替えて通知するだけである。理由は、Plannerの質問のコメントにある。
+- 理由: 「stop the acceptance check」はラベルを先に替える。替えられなければ、コメントも通知も出さず、状態ファイルの回数も消さない。次の定期確認が、依頼せずに同じ停止を決め直す。
 - 理由: 実行の終わりは、`done`でも異常終了でも、要求Issueを読み直して`AcceptanceEnd`で決める。`blocked`だけは読まずに「stop the acceptance check」にし、cuminが`blocked_reason`をコメントに書く。
 - 理由: ラベルかコメントの時刻を読めなかったときは、決めない。次の定期確認が決める。止まる途中のcuminは、依頼し直さず、ラベルも替えない。
 - 受け入れた限界: 状態ファイルを失うと回数は0に戻り、もう1回だけ余分に依頼する。Plannerは同じ回のコメントを書き直すので、コメントは増えない。
-- 受け入れた限界: 要求Issueが`cumin/status/implementing`のままで受け入れ確認のコメントが既にあるとき（ラベルを移す前のcuminが依頼した確認）は、依頼せずに「ask for the acceptance」にする。
+- 受け入れた限界: 要求Issueが`cumin/status/implementing`のままで受け入れ確認のコメントが既にあるとき（ラベルを移す前のcuminが依頼した確認）は、cuminは何もしない。`AcceptanceEnd`は`cumin/status/accepting`だけを見て、「request the acceptance check」はコメントがあると成り立たない。要求Issueは、Maintainerが動かすまで`cumin/status/implementing`のまま残る。
 - 受け入れた限界: 修正が小さくても、Maintainerの操作が1回要る。
 
 ### `cumin/status/ready`の付いた要求Issueは確認しない
@@ -105,5 +108,5 @@ Plannerは、最後の実装Issueが閉じる前に`cumin-planner`が書いた�
 - 理由: 決まった件数だけを読むと、確認のあとにコメントが多く付いたとき、確認のコメントが読む範囲から外れる。Plannerは同じ回のコメントを書き直すだけで、作成の時刻は変わらないので、cuminが依頼を繰り返してしまう。
 - 理由: 同じ読み取りから、Plannerの質問のコメント（1行目が`## Decision needed`）の時刻も取る。質問として数えるのは、PlannerのAppか`cumin-core`のAppが書いたものである。Plannerの`blocked_reason`は、`cumin-core`がコメントに書くためである。
 - 理由: 読めなかったときは、ログに出して、その要求Issueでは判断しない。次の定期確認で読み直す。
-- 理由: 「request the acceptance check」は、閉じた実装Issueのフォローアップノートを書き終えるまで待つ。最後の実装Issueが閉じた回は、同じ定期確認の中でノートを書いてから依頼する。「ask for the acceptance」は待たない。確認のコメントは依頼のあとにしか書かれないためである。
+- 理由: 「request the acceptance check」は、閉じた実装Issueのフォローアップノートを書き終えるまで待つ。書き終えたとは、閉じた実装Issueのそれぞれに、ノートがあるか、mergeされずに閉じたことである。定期確認は、これを要求Issueごとに`FollowUpsDone`に残す。最後の実装Issueが閉じた回は、同じ定期確認の中でノートを書いてから依頼する。「ask for the acceptance」は待たない。確認のコメントは依頼のあとにしか書かれないためである。
 - 実測: 1ページで届き、コストは1ポイントだった（2026-09-30にcumin-worksで実測）。

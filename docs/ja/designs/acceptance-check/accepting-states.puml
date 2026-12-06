@@ -6,6 +6,9 @@
 
 hide empty description
 
+state "planning" as Planning
+Planning : do / the Planner splits the requirement
+
 state "implementing" as Implementing
 Implementing : do / the agents work on the implementation issues
 
@@ -21,6 +24,7 @@ Acceptance : do / the Assignee decides the acceptance
 state "awaiting-decision" as Decision
 Decision : do / the Assignee answers
 
+Planning --> Accepting : request the acceptance check\n[the split is complete,\nevery implementation issue is closed]
 Implementing --> Accepting : request the acceptance check\n[every implementation issue is closed,\nno cumin/status/ready]
 PlanReview --> Accepting : request the acceptance check\n[every implementation issue is closed,\nno cumin/status/ready]
 PlanReview --> Implementing : mark the requirement as in work\n[ready on a fix issue]
