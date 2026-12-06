@@ -378,7 +378,8 @@ func TestPlugin_EverySkillFollowsTheForm(t *testing.T) {
 // it copies, both from the top of the repository. A skill reads the copy:
 // the installed plugin holds only its own directory.
 var pluginCopies = map[string]string{
-	filepath.Join("plugins", pluginName, "skills", "plan-review", "risk-criteria.md"): filepath.Join("disciplines", "software-engineering", "risk-criteria.md"),
+	filepath.Join("plugins", pluginName, "skills", "plan-review", "risk-criteria.md"):                  filepath.Join("disciplines", "software-engineering", "risk-criteria.md"),
+	filepath.Join("plugins", pluginName, "skills", "requirement-issue", "requirement-issue-sizing.md"): filepath.Join("criteria", "requirement-issue-sizing.md"),
 }
 
 // isTemplateCopy reports whether a path from the directory of the plugin is
