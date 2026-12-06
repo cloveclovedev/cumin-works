@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="380" viewBox="0 0 900 380" font-family="sans-serif" font-size="13">
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
+    <marker id="r" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c00"/></marker>
+  </defs>
+  <rect width="900" height="380" fill="#fff"/>
+  <text x="200" y="28" font-size="16" font-weight="bold" text-anchor="middle">Before</text>
+  <text x="660" y="28" font-size="16" font-weight="bold" text-anchor="middle">After</text>
+  <line x1="420" y1="10" x2="420" y2="370" stroke="#999" stroke-dasharray="4,4"/>
+  <!-- before -->
+  <rect x="110" y="50" width="180" height="40" rx="6" fill="#eef" stroke="#333"/>
+  <text x="200" y="75" text-anchor="middle">Maintainer: the need</text>
+  <rect x="80" y="130" width="240" height="56" rx="6" fill="#f4f4f4" stroke="#333"/>
+  <text x="200" y="152" text-anchor="middle">session repeats the steps</text>
+  <text x="200" y="170" text-anchor="middle">from memory (no skill)</text>
+  <rect x="80" y="230" width="240" height="56" rx="6" fill="#f4f4f4" stroke="#333"/>
+  <text x="200" y="252" text-anchor="middle">requirement issue: any form,</text>
+  <text x="200" y="270" text-anchor="middle">ready label at any time</text>
+  <line x1="200" y1="90" x2="200" y2="128" stroke="#333" marker-end="url(#a)"/>
+  <line x1="200" y1="186" x2="200" y2="228" stroke="#333" marker-end="url(#a)"/>
+  <!-- after -->
+  <rect x="570" y="50" width="180" height="40" rx="6" fill="#eef" stroke="#333"/>
+  <text x="660" y="75" text-anchor="middle">Maintainer: the need</text>
+  <rect x="530" y="115" width="260" height="50" rx="6" fill="#ffe0e0" stroke="#c00" stroke-width="2"/>
+  <text x="660" y="135" text-anchor="middle">skill requirement-issue: draft</text>
+  <text x="660" y="153" text-anchor="middle">6 sections, "None" if empty</text>
+  <rect x="530" y="205" width="260" height="50" rx="6" fill="#ffe0e0" stroke="#c00" stroke-width="2"/>
+  <text x="660" y="225" text-anchor="middle">gh issue create</text>
+  <text x="660" y="243" text-anchor="middle">label cumin/type/requirement</text>
+  <rect x="530" y="300" width="260" height="50" rx="6" fill="#ffe0e0" stroke="#c00" stroke-width="2"/>
+  <text x="660" y="320" text-anchor="middle">gh issue edit</text>
+  <text x="660" y="338" text-anchor="middle">label cumin/status/ready</text>
+  <line x1="660" y1="90" x2="660" y2="113" stroke="#333" marker-end="url(#a)"/>
+  <line x1="660" y1="165" x2="660" y2="203" stroke="#c00" stroke-width="2" marker-end="url(#r)"/>
+  <text x="670" y="189" fill="#c00">question 1: open the issue?</text>
+  <line x1="660" y1="255" x2="660" y2="298" stroke="#c00" stroke-width="2" marker-end="url(#r)"/>
+  <text x="670" y="274" fill="#c00">Maintainer checks the content,</text>
+  <text x="670" y="290" fill="#c00">then question 2: add ready?</text>
+</svg>
