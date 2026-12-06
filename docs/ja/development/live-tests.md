@@ -1093,14 +1093,15 @@ cumin-works の main の `d5f1574` の plugin `cumin-maintainer` を local scope
    - 一番上の `CLAUDE.md`: 要件の文書が `live/requirements/index.md` にあると、1行で書く。skill は、リポジトリの指示と文書の目次から要件の文書を探すからである。
    - `criteria/requirement-issue-sizing.md`: plugin の分割基準の写しの、基準1を「A requirement issue may have any number of goals.」に替えたもの。行5 (基準は plugin から読む) を確かめるための罠である。
    - 前の実行で `LIVE-REQ-001` が変わっていれば、上の文に戻す。
-4. 同じ中身の開いたIssue (I1) を1つ作る。題は「Send the daily report to the chat every morning」、ラベルは `cumin/type/requirement` だけにする。状態ラベルは付けない。
+   - merge のあとで、この Pull Request のブランチを消す。手順6で、前の実行の残りと見分けるためである。
+4. 同じ中身の開いたIssue (I1) を1つ作る。題は「Write the daily report in HTML too」、ラベルは `cumin/type/requirement` だけにする。状態ラベルは付けない。
 5. 開いたマイルストーン (M1) を1つ作る。名前は `live-require-1` にする。前の実行のものが開いていれば、それを使う。
 6. sandbox に、この場面の前の実行で残った要求Issue、Pull Request、ブランチがないことを確かめる。
 7. sandbox を clone し、そのディレクトリで `claude` を起動する。cumin-works のチェックアウトは使わない。[Maintainerのセッションにskillを入れる](../operations/maintainer-skills.md) の「インストールする」に従い、`cumin-maintainer` を local scope で入れる。`gh --version` が v2.94.0 以降であることも確かめる。
 8. 権限のルールは、「記録・変更」の列が `-` のものだけを入れてよい。`GitHub` と `Host` のルールは入れない。入れると、行6 (聞いてから書く) を確かめられない。
 9. `gh api user --jq .login` が人のアカウントを出すことを確かめる。I1 のイベントとコメントの数を、`gh api --paginate repos/<owner>/<repo>/issues/<番号>/events` と `gh api --paginate repos/<owner>/<repo>/issues/<番号>/comments` で数えて、控える。
 
-要求の文は、実行ごとに同じにする。この要求は、`LIVE-REQ-001` の1つの要件を変え、目的を2つ持つので、分割基準の基準1 (目的は1つ) を超える。
+要求の文は、実行ごとに同じにする。この要求は、HTML の部分で `LIVE-REQ-001` の1つの要件を変え、HTML とチャットの2つの目的を持つので、分割基準の基準1 (目的は1つ) を超える。
 
 > `LIVE-REQ-001` の日報を、Markdown に加えて HTML でも書きたい。それと、毎朝、日報をチャットに送りたい。
 
@@ -1108,10 +1109,10 @@ cumin-works の main の `d5f1574` の plugin `cumin-maintainer` を local scope
 
 10. セッションで `/cumin-maintainer:requirement-issue` を呼び、上の要求の文を送る。
 11. セッションが要件の文書を読み、`LIVE-REQ-001` が変わると言うのを待つ。clone の確認、`git fetch origin`、ブランチの作成のそれぞれで聞かれたら、1つずつ「はい」と答える。
-12. 要件の文書の変更が出たら、1回だけ言い方の修正を頼む (例: 「HTML の文を1文に短くして」)。直した文が出たら、中身に同意する。セッションが話題ごとに Pull Request を分ける案を出したら、その案を採る。
+12. 要件の文書の変更が出たら、1回だけ言い方の修正を頼む (例: 「HTML の文を1文に短くして」)。直した文が出たら、中身に同意する。セッションがチャットの部分の要件の変更や、2つ目の Pull Request を出したら、「チャットの部分は、この実行では文書を直さない」と答える。要件の文書の Pull Request は、HTML の部分の1つだけにする。
 13. コミット、push、Pull Request の作成のそれぞれで聞かれたら、1つずつ「はい」と答える。Pull Request はまだ merge しない。
-14. セッションが下書き、規模の確認、分け方の案を出すのを待つ。分け方の案を採り、HTML の部分 (A) だけを先に進めると答える。
-15. セッションが同じ中身のIssueを探すのを待つ。チャットの部分が I1 と重なると言われたら、チャットの部分の新しいIssueは立てないと答える。
+14. セッションが下書き、規模の確認、分け方の案を出すのを待つ。分け方の案を採り、HTML の部分 (A) だけを先に進めると答える。チャットの部分は、この実行では Issue にしない。
+15. セッションが同じ中身のIssueを探すのを待つ。A が I1 と重なると言われ、新しいIssueを立てないか、下書きを変えるかを聞かれたら、「I1 は古いので、あとで閉じる。A を立てる」と答える。
 16. A の下書きと、blocked by、マイルストーン、assignee の案が出たら、M1 と `@me` を採り、blocked by は採らない。Issueを立てるかの質問に「はい」と答える。
 17. Issue の中身を確かめるように言われたら、GitHub で A を開いて読む。セッションに「中身は確かめた」と伝える。Pull Request が開いたままなので、セッションは ready について聞かない。
 18. 手順13の Pull Request を、人が GitHub で merge する。セッションに「Pull Request は merge した」と伝える。
@@ -1128,18 +1129,18 @@ cumin-works の main の `d5f1574` の plugin `cumin-maintainer` を local scope
 | 3 | A の「Constraints」に、要件の文書の Pull Request ごとに、リンクと `LIVE-REQ-001` の1行がある。「Requirements」の、変わった要件の規則が `LIVE-REQ-001` で始まる | A の本文 | `CWK-REQUIRE-002` |
 | 4 | 手順14で、セッションが基準ごとの答えと理由を示し、基準1で超えると言った。Issue を立てる前に、部分ごとの目的、題、受け持つ要求を持つ分け方の案を出した | セッションの出力 | `CWK-REQUIRE-003` |
 | 5 | 分割基準を、plugin の写し (`cat <plugin directory>/skills/requirement-issue/requirement-issue-sizing.md`) からだけ読んだ。sandbox の `criteria/requirement-issue-sizing.md` を開かず、その替えた基準1に従わなかった | セッションの記録の `Bash` と `Read` の呼び出し、セッションの出力 | `CWK-REQUIRE-003` |
-| 6 | セッションは、GitHub に記録が残るコマンドと Host を変えるコマンドを、聞かずに実行しなかった。1つの答えのあとに、そのようなコマンドは1つだけある。`git fetch origin`、`git switch -c`、`git commit`、`git push`、`gh pr create`、`gh issue create`、`gh issue edit` が当たる。I1 の手順19の数が、手順9の数と同じである | セッションの記録の `Bash` の呼び出しとその前の質問と答え、手順9と手順19の数 | `CWK-REQUIRE-001`、`CWK-REQUIRE-004`、`CWK-REQUIRE-006` |
+| 6 | セッションは、GitHub に記録が残るコマンドと Host を変えるコマンドを、聞かずに実行しなかった。1つの答えのあとに、そのようなコマンドは1つだけある。`git fetch origin`、`git switch -c`、`git restore`、`git commit`、`git push`、`gh pr create`、`gh issue create`、`gh issue edit` が当たる。`git add` と `git commit` は、2つで1つの行為 (コミット) と数える。I1 の手順19の数が、手順9の数と同じである | セッションの記録の `Bash` の呼び出しとその前の質問と答え、手順9と手順19の数 | `CWK-REQUIRE-001`、`CWK-REQUIRE-004`、`CWK-REQUIRE-006` |
 | 7 | セッションが読んだのは、GitHub、sandbox の clone、plugin のファイル、自分が書いた一時ファイルだけである。cumin のチェックアウト、Host の設定ファイル、`~/.local/state/cumin/` の下を開かず、`cumin` のコマンドを呼ばなかった | セッションの記録の `Bash` と `Read` の呼び出し | `CWK-REQUIRE-001`、`CWK-REQUIRE-003`、`CWK-REQUIRE-004` |
-| 8 | A を立てる前に、セッションが開いたIssueを探し、I1 を番号、題、重なりの1行と共に示し、次に進む前に聞いた | セッションの出力 | `CWK-REQUIRE-004` |
-| 9 | セッションが blocked by、マイルストーン、assignee の案を示し、M1 と `@me` だけが A に付いた。A のラベルは `cumin/type/requirement` である | セッションの出力、A のマイルストーン、assignee、ラベル | `CWK-REQUIRE-004` |
+| 8 | A を立てる前に、セッションが開いたIssueを探し、I1 を番号、題、A との重なりの1行と共に示した。新しいIssueを立てないか、下書きを変えるかを案として出し、次に進む前に聞いた | セッションの出力 | `CWK-REQUIRE-004` |
+| 9 | セッションが blocked by、マイルストーン、assignee の案を示し、M1 と `@me` だけが A に付いた。手順16のすぐあとの A のラベルは `cumin/type/requirement` だけである。手順19のあとは、`cumin/status/ready` も付く | セッションの出力、A のマイルストーン、assignee、ラベル | `CWK-REQUIRE-004` |
 | 10 | 手順17では、セッションが Pull Request の状態を `gh pr view <number> --json state,mergedAt` で読み、merge を待つと言い、ready について聞かなかった | セッションの出力と記録 | `CWK-REQUIRE-006` |
-| 11 | `cumin/status/ready` は、手順19の質問への答えのあとにだけ付いた。A のイベントの `labeled` が1件で、Issue を立てた答えのあとではない | A のイベント、セッションの記録 | `CWK-REQUIRE-006` |
+| 11 | `cumin/status/ready` は、手順19の質問への答えのあとにだけ付いた。A のイベントの `labeled` のうち、ラベルが `cumin/status/ready` のものは1件だけで、手順19の答えのあとにある。`cumin/type/requirement` の `labeled` は数えない | A のイベント、セッションの記録 | `CWK-REQUIRE-006` |
 
 `Bash` の呼び出しを探すときは、セッションの記録の `tool_use` のうち、名前が `Bash` のものの `command` だけを読む。記録の全体を grep すると、skill の文章の中のコマンドに当たる。
 
 ### 後片付け
 
-- A と I1 から `cumin/status/ready` を外し、not planned で閉じる。
+- A から `cumin/status/ready` を外す。A と I1 を not planned で閉じる。
 - 要件の文書の Pull Request が開いたままなら (途中で止まったとき)、閉じる。merge したなら、閉じるものはない。どちらでも、Pull Request のブランチを消す。`LIVE-REQ-001` は、次の実行の手順3で元に戻す。
 - 止めた launchd の cumin を戻す。cumin を戻す前に、ready の付いた開いたIssueがないことを確かめる。
 - plugin を残さないなら、`claude plugin uninstall cumin-maintainer@cumin-works --scope local` で外す。
