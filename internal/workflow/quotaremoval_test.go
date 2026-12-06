@@ -11,7 +11,7 @@ import (
 	"github.com/cloveclovedev/cumin-works/internal/workflow"
 )
 
-// This file proves the read after the removal of the limit reset
+// This file proves "read after the removal" of the limit reset
 // (CWK-LIMIT-013): a stored usage from before the removal decides no
 // start, and the next read replaces it.
 
@@ -48,7 +48,7 @@ func (sc *scene) stoppedByTheWeeklyWindow(t *testing.T, service *workflow.Servic
 // usage before the next start, within quota.read_interval and before the
 // next try time. The lower usage of the same window replaces the stored
 // one, and the start goes on. A later poll reads nothing more.
-func TestARemovalOfTheLimitResetReadsTheUsageOnceBeforeTheNextStart(t *testing.T) {
+func TestReadAfterTheRemoval_ReadsTheUsageOnceBeforeTheNextStart(t *testing.T) {
 	sc := newScene(t)
 	sc.addPullRequest(21, sc.remoteHead, implementerSlug, true)
 	service := sc.service()
@@ -77,7 +77,7 @@ func TestARemovalOfTheLimitResetReadsTheUsageOnceBeforeTheNextStart(t *testing.T
 
 // CWK-LIMIT-013: the rule reads only the state file and the limit reset
 // file, so it holds across a restart of cumin, before and after the read.
-func TestTheReadAfterARemovalHoldsAcrossARestart(t *testing.T) {
+func TestReadAfterTheRemoval_HoldsAcrossARestart(t *testing.T) {
 	sc := newScene(t)
 	sc.addPullRequest(21, sc.remoteHead, implementerSlug, true)
 	first := sc.service()
@@ -110,7 +110,7 @@ func TestTheReadAfterARemovalHoldsAcrossARestart(t *testing.T) {
 
 // CWK-LIMIT-013: a read after the removal that fails stops the start and
 // notifies as every failed read. The next poll reads again.
-func TestAFailedReadAfterARemovalStopsTheStartAndReadsAgain(t *testing.T) {
+func TestReadAfterTheRemoval_AFailedReadStopsTheStartAndReadsAgain(t *testing.T) {
 	sc := newScene(t)
 	service := sc.service()
 	withState(t, service)
@@ -141,8 +141,8 @@ func TestAFailedReadAfterARemovalStopsTheStartAndReadsAgain(t *testing.T) {
 // CWK-LIMIT-013: a reading from after the removal replaces the stored
 // usage of both windows, also a lower one with the same reset time. A
 // reading from before the removal that comes in late keeps the rule of
-// quota.Newer.
-func TestAReadingAfterARemovalReplacesTheStoredUsage(t *testing.T) {
+// quota.Newer before the replacement, and changes no window after it.
+func TestReadAfterTheRemoval_ReplacesTheStoredUsage(t *testing.T) {
 	sc := newScene(t)
 	service := sc.service()
 	withState(t, service)
@@ -167,5 +167,14 @@ func TestAReadingAfterARemovalReplacesTheStoredUsage(t *testing.T) {
 	}
 	if stored, _ := service.State.Quota(); !stored.ReadAt.Equal(sceneNow) {
 		t.Errorf("stored read time = %v, want %v", stored.ReadAt, sceneNow)
+	}
+
+	afterReplacement := workflow.KeepUsage(service, reading(0.50, 0.92, sceneNow.Add(-6*time.Minute)))
+	if afterReplacement.FiveHour.Utilization != 0.10 || afterReplacement.Weekly.Utilization != 0.05 {
+		t.Errorf("usage after a late reading that came in after the replacement = %v, want 5h 0.10 and weekly 0.05", afterReplacement)
+	}
+	stored, _ := service.State.Quota()
+	if stored.FiveHour.Utilization != 0.10 || stored.Weekly.Utilization != 0.05 || !stored.ReadAt.Equal(sceneNow) {
+		t.Errorf("stored usage after a late reading = %+v, want 5h 0.10, weekly 0.05, read at %v", stored, sceneNow)
 	}
 }

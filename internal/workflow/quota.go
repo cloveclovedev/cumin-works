@@ -183,15 +183,19 @@ func (s *Service) quotaAllowsStart(ctx context.Context, log *slog.Logger, reques
 		log.Error("stop agent starts: no agent service is configured; the quota usage was not read", "request", request)
 		return false, nil
 	}
+	// The time of the last removal of the limit reset is read once for
+	// this check, with the fields of the request ("read after the
+	// removal").
+	removedAt := s.removedAt(log.With("request", request))
 	// A stored usage that is new enough decides, with no minimal run.
-	if usage, readAt, fresh := s.freshUsage(); fresh {
+	if usage, readAt, fresh := s.freshUsage(removedAt); fresh {
 		log.Debug("the stored quota usage is new enough; no minimal run", "request", request)
 		return s.usageAllowsStart(ctx, log, request, target, number, usage, readAt)
 	}
 	// While the stored usage stops the agent starts, no minimal run happens
 	// before the next try time. Usage only rises until a reset, so no
 	// earlier read could pass.
-	if next, waiting := s.nextTry(); waiting {
+	if next, waiting := s.nextTry(removedAt); waiting {
 		// After a restart, the causes in memory are empty: the stored
 		// usage gives them, so that the stop and the resume are logged.
 		causes := s.storedStopCauses(ctx, log, request, next)
@@ -337,12 +341,13 @@ func (s *Service) usageAllowsStart(ctx context.Context, log *slog.Logger, reques
 // freshUsage returns the stored usage and its read time when cumin read
 // it a short time ago (quota.Fresh), so that a start decides from it
 // without a minimal run. A usage from before the last removal of the
-// limit reset is never new enough (quota.ReadBeforeRemoval).
-func (s *Service) freshUsage() (quota.Usage, time.Time, bool) {
+// limit reset at removedAt is never new enough ("read after the removal",
+// quota.ReadBeforeRemoval).
+func (s *Service) freshUsage(removedAt time.Time) (quota.Usage, time.Time, bool) {
 	stored, ok := s.State.Quota()
 	now := s.now()
 	if !ok || !quota.Fresh(stored.ReadAt, now, s.quotaSettings().ReadInterval) ||
-		quota.ReadBeforeRemoval(stored.ReadAt, s.removedAt(s.logger()), now) {
+		quota.ReadBeforeRemoval(stored.ReadAt, removedAt, now) {
 		return quota.Usage{}, time.Time{}, false
 	}
 	return quota.StoredUsage(stored), stored.ReadAt, true
@@ -388,13 +393,20 @@ func (s *Service) keepUsage(log *slog.Logger, read agent.QuotaUsage) (quota.Usag
 		readAt = now
 	}
 	stored, ok := s.State.Quota()
-	// A reading from after the last removal of the limit reset replaces a
-	// stored usage from before it, also a higher one in the same window:
-	// the limit reset brought the weekly usage back to 0 (CWK-LIMIT-013).
-	if ok && quota.ReadBeforeRemoval(stored.ReadAt, removedAt, now) &&
-		!quota.ReadBeforeRemoval(readAt, removedAt, now) {
-		log.Debug("the quota usage from before the removal of the limit reset is replaced")
+	// "read after the removal" (CWK-LIMIT-013): the limit reset brought
+	// the weekly usage back to 0. A reading from after the last removal
+	// replaces a stored usage from before it, also a higher one in the
+	// same window. A reading from before the removal that comes in after
+	// the replacement changes no window.
+	storedBefore := ok && quota.ReadBeforeRemoval(stored.ReadAt, removedAt, now)
+	readBefore := quota.ReadBeforeRemoval(readAt, removedAt, now)
+	switch {
+	case storedBefore && !readBefore:
+		log.Debug("read after the removal: the stored quota usage is replaced")
 		ok = false
+	case ok && !storedBefore && readBefore:
+		log.Debug("read after the removal: a quota reading from before the removal is ignored")
+		usage = quota.StoredUsage(stored)
 	}
 	if ok {
 		// A reading that came in late keeps the later time: the kept
@@ -529,15 +541,16 @@ func (s *Service) loadWeeks(log *slog.Logger) {
 
 // nextTry reports the next try time while the stored usage stops the
 // agent starts, and false when a start may read the usage now. A usage
-// from before the last removal of the limit reset sets no next try time
-// (quota.ReadBeforeRemoval): the start reads the usage now.
-func (s *Service) nextTry() (time.Time, bool) {
+// from before the last removal of the limit reset at removedAt sets no
+// next try time ("read after the removal", quota.ReadBeforeRemoval): the
+// start reads the usage now.
+func (s *Service) nextTry(removedAt time.Time) (time.Time, bool) {
 	stored, ok := s.State.Quota()
 	if !ok {
 		return time.Time{}, false
 	}
 	now := s.now()
-	if quota.ReadBeforeRemoval(stored.ReadAt, s.removedAt(s.logger()), now) {
+	if quota.ReadBeforeRemoval(stored.ReadAt, removedAt, now) {
 		return time.Time{}, false
 	}
 	next, stopped := quota.NextTry(quota.StoredUsage(stored), s.quotaSettings(), s.allowance(s.logger()), now)
@@ -567,8 +580,8 @@ func (s *Service) allowance(log *slog.Logger) quota.Allowance {
 }
 
 // removedAt is the time of the last removal of the limit reset that
-// `cumin quota reset remove` writes (CWK-LIMIT-013), and zero for no
-// removal. cumin reads the file at every check, as for allowance, so that
+// `cumin quota reset remove` writes (CWK-LIMIT-013, "read after the
+// removal"), and zero for no removal. cumin reads the file at every check, as for allowance, so that
 // the rule holds after a restart.
 func (s *Service) removedAt(log *slog.Logger) time.Time {
 	return s.limitReset(log).RemovedAt

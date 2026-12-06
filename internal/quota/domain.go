@@ -190,8 +190,8 @@ func Fresh(readAt, now time.Time, interval time.Duration) bool {
 
 // ReadBeforeRemoval reports whether a usage that cumin read at readAt is
 // from before the last removal of the limit reset at removedAt
-// (CWK-LIMIT-013): such a usage decides no start, and the read that
-// replaces it costs one minimal run. A missing removal, and a removal
+// (CWK-LIMIT-013, "read after the removal"): such a usage decides no
+// start, and the read after the removal costs one minimal run. A missing removal, and a removal
 // after now, as after the clock moved back, count as no removal, so that
 // a read at now ends the rule. The times compare by the wall clock.
 func ReadBeforeRemoval(readAt, removedAt, now time.Time) bool {
