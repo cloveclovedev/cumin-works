@@ -1,6 +1,6 @@
 # Maintainerのpluginの設計
 
-plugin `cumin-maintainer` のskill `session-start` が、判断を待つIssueをどこから読み、どの形で示すかを決める。skill `watch` が、新しく待つIssueをどこから読むかも決める。判断の4つのskillが、判断のための報告をどの形で書くかと、skill `plan-review` が計画を要求Issueとどう比べ、リスクの基準をどこから読むかも決める。skill `decision-request` と `acceptance-leftovers` が、テンプレートをどこから読むかも決める。pluginの入れ方と権限のルールは、[Maintainerのセッションにskillを入れる](../../operations/maintainer-skills.md) にある。
+plugin `cumin-maintainer` のskill `session-start` が、判断を待つIssueをどこから読み、どの形で示すかを決める。skill `watch` が、新しく待つIssueをどこから読むかも決める。判断の4つのskillが、判断のための報告をどの形で書くかと、skill `plan-review` が計画を要求Issueとどう比べ、リスクの基準をどこから読むかも決める。skill `decision-request`、`acceptance-leftovers`、`requirement-issue` が、テンプレートをどこから読むかと、skill `requirement-issue` が要求Issueをどの順で立て、readyのラベルをいつ付けるかも決める。pluginの入れ方と権限のルールは、[Maintainerのセッションにskillを入れる](../../operations/maintainer-skills.md) にある。
 
 ## 要件
 
@@ -13,6 +13,9 @@ plugin `cumin-maintainer` のskill `session-start` が、判断を待つIssueを
   - `CWK-AGENT-009` リスクの基準
 - [plugin](../../requirements/plugin/index.md)
   - `CWK-PLUGIN-001` pluginをmarketplaceで配る
+- [要求](../../requirements/require/index.md)
+  - `CWK-REQUIRE-002` 要求Issueに書くこと
+  - `CWK-REQUIRE-006` 要求Issueにreadyを付ける
 
 ## 全体像
 
@@ -43,7 +46,7 @@ skill `session-start` は、スクリプト `list-waiting.sh` を1回動かし�
 
 ### skillは要件にたどれるものだけを持つ
 
-pluginのskillは、`session-start`、`watch`、`plan-review`、`merge-decision`、`decision-request`、`acceptance-leftovers` の6つである。テスト (`plugin_test.go`) が、ほかのskillと、消したskillの名前を持つpluginのファイルを見つける。
+pluginのskillは、`session-start`、`watch`、`plan-review`、`merge-decision`、`decision-request`、`acceptance-leftovers`、`requirement-issue` の7つである。テスト (`plugin_test.go`) が、ほかのskillと、消したskillの名前を持つpluginのファイルを見つける。
 
 - 理由: Maintainerは、cuminを動かすアカウントとは別のアカウントで働く。引き継ぎのメモを書くskill、Hostの道具を呼ぶskill、要件の文書を手で変えるskillは、どの要件にもたどれず、そのアカウントのコマンドとファイルを要るものもある。
 - 採らなかった案: 3つのskillを、Operatorのためにpluginに残す。どの要件にもたどれない手順が、Maintainerのセッションに入る。
@@ -133,7 +136,7 @@ skill `plan-review` は、既定のブランチの `.cumin/risk-criteria.md` (cu
 
 ### テンプレートは、pluginが持つ写しを読む
 
-skill `decision-request` は `templates/decision-request.md` と `templates/stop-note.md` を、skill `acceptance-leftovers` は `templates/implementation-issue.md` と `templates/requirement-issue.md` を、自分のディレクトリから `cat ${CLAUDE_SKILL_DIR}/templates/<name>.md` で読む。どれも、cumin-worksのリポジトリの `templates/` の同じ名前のファイルの写しである。テスト (`plugin_test.go`) は、skillの `templates/` の全てのファイルを元のファイルとバイトで比べ、skillが名前を挙げた `templates/<name>.md` の写しがあることを確かめる。`checkPlugin` は、cuminを動かすアカウントのコマンドとファイル (`cumin status`、`~/.config/cumin/`、`~/.local/state/cumin/`、`checkout of cumin`) を名前で挙げるpluginのファイルを報告する。テストのファイルは確かめない。
+skill `decision-request` は `templates/decision-request.md` と `templates/stop-note.md` を、skill `acceptance-leftovers` は `templates/implementation-issue.md` と `templates/requirement-issue.md` を、skill `requirement-issue` は `templates/requirement-issue.md` を、自分のディレクトリから `cat ${CLAUDE_SKILL_DIR}/templates/<name>.md` で読む。どれも、cumin-worksのリポジトリの `templates/` の同じ名前のファイルの写しである。テスト (`plugin_test.go`) は、skillの `templates/` の全てのファイルを元のファイルとバイトで比べ、skillが名前を挙げた `templates/<name>.md` の写しがあることを確かめる。`checkPlugin` は、cuminを動かすアカウントのコマンドとファイル (`cumin status`、`~/.config/cumin/`、`~/.local/state/cumin/`、`checkout of cumin`) を名前で挙げるpluginのファイルを報告する。テストのファイルは確かめない。
 
 - 理由: 入れたpluginは、cuminのチェックアウトを持たない。pluginの部品のパスは、pluginのディレクトリの中になければならない (公式の文書「Plugins reference」)。リスクの基準の写しと同じ形にする。
 - 理由: 写しがバイトで同じなら、同じリリースのskillは、cuminとAgentと同じテンプレートの形を読む (`CWK-PLUGIN-001`)。
@@ -144,3 +147,15 @@ skill `decision-request` は `templates/decision-request.md` と `templates/stop
 - 採らなかった案: テンプレートを、GitHubのcumin-worksのリポジトリから読む。pluginの版と違う版を読むことがあり、読む先のリポジトリをpluginに書くことになる。
 - 採らなかった案: 写しを持たず、要求の文章そのものから見出しを読む。答えの形 (`templates/decision-request.md` の「Next step」) は、要求の文章にない。
 - 採らなかった案: 写しのテストを、pluginの写しの一覧 (`pluginCopies`) に1つずつ書く。テンプレートを足すたびに一覧を直すことになる。skillの `templates/` のファイルを全て比べれば、足したテンプレートも比べる。
+
+### 要求Issueは、下書き、Issue、readyのラベルの順に進める
+
+skill `requirement-issue` は、Maintainerが会話で述べた要求から、`templates/requirement-issue.md` の6つの節を全て下書きし、中身のない節には「None」と書く。下書きを見せ、1つの答えのあとで、`cumin/type/requirement` を付けてIssueを立てる。`cumin/status/ready` は、Maintainerがそのあと中身を確かめ、別の質問に答えてから付ける。読むのは、GitHub、今のリポジトリのclone、pluginのファイルだけである。
+
+- 理由: readyのラベルは、Plannerを始める (`CWK-REQUIRE-006`)。Issueを立てる答えと分けると、MaintainerはGitHubで立ったIssueを読んでから決められる。
+- 理由: skill `session-start` の始めの質問の答えは、計画を読んだあとの `cumin/status/ready` だけを許す。新しい要求Issueは、セッションが読む計画を持たない。このため、どの前の答えも、このラベルに効かないとskillに書く。
+- 理由: 6つの節を全て書き、空の節にも「None」と書くと、Plannerは書き忘れと「ない」を区別できる (`CWK-REQUIRE-002`)。
+- 理由: 読む先を、GitHub、clone、pluginのファイルに限る。Maintainerは、cuminを動かすアカウントとは別のアカウントで働く。
+- 採らなかった案: Issueを立てるときに、readyのラベルも一緒に付ける。Maintainerが、立ったIssueを確かめる時がなくなる。
+- 採らなかった案: 規模の確かめ、同じ中身のIssueの検索、要件の文書のPull Requestを、このskillに今入れる。最短の道 (下書き、Issue、ラベル) を先に置き、ほかは後のIssueで足す。
+- 細部: 手順、下書きの表、コマンドは、skill `requirement-issue` の本文にある。
