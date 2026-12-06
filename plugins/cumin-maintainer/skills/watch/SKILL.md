@@ -22,8 +22,9 @@ The script prints one line for each new entry, with a tab between the fields: th
 | Exit code | Meaning | What the session does |
 |---|---|---|
 | 0 | At least one new entry is printed | Go on with step 4 |
-| 2 | A wrong argument, or the seen file cannot be written and no entry is new | Say so, with the message. Correct the argument, and start again once |
+| 2 | A wrong argument, or a seen file that the script cannot read | Say so, with the message. Correct the argument, and start again once |
 | 3 | At least one new entry is printed, and the seen file cannot be written | Say the message. Report each entry as step 4 says, but start no new script until the Maintainer says so: the next script reports the same entries again |
+| 4 | No entry is new, and the seen file cannot be written, so it is out of date | Show the list of the skill `session-start` once. Say that the watch stopped because the seen file cannot be written, with the message. Start no new script until the Maintainer says so |
 | 124 | The time limit ended with no new entry. The message holds "time limit" | Read the message as the list below says, then start again as in step 1 |
 
 - The script reads GitHub every 60 seconds. `--interval <seconds>` changes it.
@@ -32,7 +33,7 @@ The script prints one line for each new entry, with a tab between the fields: th
 - A message of the exit code 124 that names no failed read means that nothing new waits. Start again without a word to the Maintainer.
 - A read that only the time limit of the script ends is no failed read. The script starts no read when less than one interval is left.
 - The script skips a read that fails. Such a read reports nothing as new, and it keeps the seen file.
-- The seen file holds the entries that wait and that the script reported. An entry that leaves the list and comes back is new again. An issue whose kind changes is a new entry.
+- The seen file holds the entries that wait and that the script reported. The script writes it after each good read. An entry that leaves the list and comes back is new again. An issue whose kind changes is a new entry.
 - The script keeps one seen file for each repository, `${XDG_STATE_HOME:-~/.local/state}/cumin-maintainer/watch-seen/<owner>/<repository>`, and creates it. `--seen <path>` names another file.
 - When the seen file does not exist, the call prints every entry that waits. Do not remove the seen file to see the list again. To see the waiting decisions of your account in this repository again, use the skill `session-start`.
 

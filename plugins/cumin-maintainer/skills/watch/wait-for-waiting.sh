@@ -17,18 +17,23 @@
 #
 # Exit code:
 #   0    at least one new entry is printed
-#   2    a wrong argument, or the seen file cannot be written and no entry is
-#        new
+#   2    a wrong argument, or a seen file that the script cannot read
 #   3    at least one new entry is printed, and the seen file cannot be
 #        written: the message says so, and the next call reports the same
 #        entries again
+#   4    no entry is new, and the seen file cannot be written: the message
+#        says that the seen file is out of date, so an entry that left the
+#        list and waits again may not show as new, or, when no seen file
+#        exists, that the watch cannot tell which entries are new
 #   124  the time limit ended with no new entry: the message holds "time
 #        limit", the number and the reason of the failed reads, and "nothing
 #        is known" when no read was good
 #
 # The seen file holds the entries that wait and that the script reported,
-# one line each. After a good read, the script writes the entries of that
-# read there, so an entry that left the list and comes back is new again. A
+# one line each. After each good read, the script writes the entries of that
+# read there, so an entry that left the list and comes back is new again.
+# The script writes the file also when the entries are the same, so a seen
+# file that cannot be written always shows, with the exit code 3 or 4. A
 # read that fails is skipped: list-waiting.sh ends with another exit code
 # than 0, or its output is not a list. Such a read never counts as "nothing
 # waits", and it keeps the seen file.
@@ -42,7 +47,7 @@
 #
 # The script reads GitHub only through list-waiting.sh, which only reads. It
 # reads no file of the account that runs cumin. It needs gh for
-# list-waiting.sh and standard tools: sh, awk, cat, cmp, cp, date, head,
+# list-waiting.sh and standard tools: sh, awk, cat, cp, date, head,
 # mkdir, mktemp, mv, rm, sleep.
 #
 # Defaults: --timeout 1500, --interval 60. The first read has the whole time
@@ -94,8 +99,11 @@ check_seen() {
 
 work=$(mktemp -d) || fail "mktemp failed"
 child=
+# tmp is the new seen file while the script writes it.
+tmp=
 cleanup() {
 	[ -z "$child" ] || kill "$child" 2>/dev/null
+	[ -z "$tmp" ] || rm -f "$tmp" 2>/dev/null
 	rm -rf "$work"
 }
 trap cleanup EXIT
@@ -139,7 +147,7 @@ read_github() {
 	[ "$code" -ne 124 ] || [ "$limit" -ge "$list_limit" ] || return 3
 	if [ "$code" -ne 0 ]; then
 		message=$(head -n 1 "$work/err")
-		echo "list-waiting.sh ended with $code: ${message#error: }" >"$work/reason"
+		printf '%s\n' "list-waiting.sh ended with $code: ${message#error: }" >"$work/reason"
 		return 1
 	fi
 	# The output of list-waiting.sh: a first line that names the repository
@@ -219,17 +227,23 @@ while :; do
 			!(($1 FS $2 FS $3) in reported)
 		' "$work/entries" >"$work/new"
 		[ ! -s "$work/new" ] || cat "$work/new"
-		if ! cmp -s "$work/keys" "$seen" 2>/dev/null; then
-			# The new file replaces the old one in one step, so a stop of
-			# the script leaves one of the two.
-			cp "$work/keys" "$seen.tmp.$$" 2>/dev/null && mv "$seen.tmp.$$" "$seen" 2>/dev/null || {
-				rm -f "$seen.tmp.$$" 2>/dev/null
-				message="the seen file '$seen' cannot be written$because, so the next call reports the same entries again"
-				[ -s "$work/new" ] || fail "$message"
-				printf 'error: %s\n' "$message" >&2
+		# The new file replaces the old one in one step, so a stop of the
+		# script leaves one of the two.
+		tmp=$seen.tmp.$$
+		cp "$work/keys" "$tmp" 2>/dev/null && mv "$tmp" "$seen" 2>/dev/null || {
+			message="the seen file '$seen' cannot be written$because"
+			if [ -s "$work/new" ]; then
+				printf 'error: %s\n' "$message, so the next call reports the same entries again" >&2
 				exit 3
-			}
-		fi
+			fi
+			if [ -e "$seen" ]; then
+				printf 'error: %s\n' "$message, so it is out of date: an entry that left the list and waits again may not show as new" >&2
+			else
+				printf 'error: %s\n' "$message, so the watch cannot tell which entries are new" >&2
+			fi
+			exit 4
+		}
+		tmp=
 		[ ! -s "$work/new" ] || exit 0
 	else
 		failed_reads=$((failed_reads + 1))
