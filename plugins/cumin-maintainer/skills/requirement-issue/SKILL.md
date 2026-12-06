@@ -1,24 +1,27 @@
 ---
 name: requirement-issue
-description: Write a requirement issue with the Maintainer, open it, and add the ready label. Use when a Maintainer tells the session what they want cumin to build. The session drafts every section of the requirement issue template, shows the draft, opens the issue with cumin/type/requirement after one answer, and adds cumin/status/ready only after its own question.
+description: Write a requirement issue with the Maintainer, open it, and add the ready label. Use when a Maintainer tells the session what they want cumin to build. The session drafts every section of the requirement issue template, checks the draft against the requirement sizing criteria of the plugin, looks for an open issue with the same content, proposes the blocked-by issues, the milestone, and the assignee, opens the issue with cumin/type/requirement after one answer, and adds cumin/status/ready only after its own question.
 ---
 
 # Write a requirement issue
 
 A requirement issue decides what cumin builds. The Planner of cumin reads it and plans the work. This skill turns the need of the Maintainer into a requirement issue in the form of the requirement issue template of cumin. Then it adds `cumin/status/ready` on the word of the Maintainer, so that cumin starts the Planner.
 
-The skill reads GitHub, the clone of the current repository, and the files of this plugin only.
+The skill reads GitHub, the clone of the current repository, and the files of this plugin only. It checks the draft before it opens the issue: the size, the same content, and the proposals.
 
 ## Steps
 
 1. Take the need from the conversation: what the Maintainer wants, and why. Ask only for a part that the conversation does not hold. Read the issues, the pull requests, and the files of the clone that the need names.
 2. Read the template with `cat ${CLAUDE_SKILL_DIR}/templates/requirement-issue.md`. Follow its rules.
 3. Draft the title and every section of the template, as the table under "The draft" says. Write in English.
-4. Show the draft: the title, the body, and the label `cumin/type/requirement`. Ask one question: open the issue with this text and this label? Change the draft as the Maintainer says, and show it again.
-5. After a yes, write the body to a temporary file outside the repository. Open the issue with `gh issue create`, as listed under "Commands". Report the link of the new issue.
-6. Ask the Maintainer to check the content of the new issue on GitHub. Then ask the question under "The ready label".
-7. After a yes, add the label with `gh issue edit`, as listed under "Commands". Report the result.
-8. End with the state: the issue with its meaning, its labels, and what cumin does next.
+4. Check the size of the draft, as "The size" says. When the draft is over the criteria, show the draft with the proposed split, and open no issue before the Maintainer decides.
+5. Look for an open issue with the same content, as "The same content" says.
+6. Prepare the proposals for the blocked-by issues, the milestone, and the assignee, as "The proposals" says.
+7. Show the draft: the title, the body, the label `cumin/type/requirement`, and the proposals. Ask one question: open the issue with this text, this label, and the proposals that the Maintainer took? Change the draft as the Maintainer says, and show it again.
+8. After a yes, write the body to a temporary file outside the repository. Open the issue with `gh issue create`, as listed under "Commands". Add an option only for a proposal that the Maintainer took. Report the link of the new issue.
+9. Ask the Maintainer to check the content of the new issue on GitHub. Then ask the question under "The ready label".
+10. After a yes, add the label with `gh issue edit`, as listed under "Commands". Report the result.
+11. End with the state: the issue with its meaning, its labels, and what cumin does next.
 
 ## The draft
 
@@ -37,6 +40,41 @@ The draft holds the six sections of the template, with their headings and in the
 - Remove every comment `<!-- ... -->` of the template.
 - Write what the Maintainer wants, not how to build it, unless the method is a constraint.
 - Keep one goal in one requirement issue.
+
+## The size
+
+The plugin holds the requirement issue sizing criteria of cumin in the directory of this skill. A repository cannot change them.
+
+- Read the criteria with `cat ${CLAUDE_SKILL_DIR}/requirement-issue-sizing.md`. Read the criteria only from this copy. Read no file of the clone and no file on GitHub for them.
+- Check the draft against each criterion. Note the answer of each criterion, "yes" or "no", with the reason in one line.
+- When the answer to one of the criteria 1 to 7 is "no", the draft is over the criteria. Show the draft, and propose a split under it: one goal and one title for each part, the requirements of the draft that each part takes, and the criterion that asks for the split. Keep to criterion 8 (stop a split that goes too far).
+- Open no issue before the Maintainer decides the split. When the Maintainer takes the split, draft each part from step 3, one issue at a time.
+- When the Maintainer keeps the draft whole, say the criteria that it is over. The Planner returns `blocked` for a requirement issue over the limit of criterion 4.
+
+## The same content
+
+An open issue with the same content costs the work twice. Look for one before the issue exists.
+
+- Search the open issues with `gh issue list --search <text> --state open --limit 100`. Search with the main words of the goal, then with the main words of each requirement.
+- Show each issue that the search found with its meaning: the number, the title, and how its content overlaps with the draft in one line.
+- When an issue has the same content, propose to open no new issue, or to change the draft. Ask the Maintainer before the next step.
+- When the search found nothing, say so with the words that the session searched.
+- When a list of `gh issue list` holds 100 issues, the list can miss an issue. Say so, and search again with narrower words.
+
+## The proposals
+
+The session proposes the blocked-by issues, the milestone, and the assignee. The Maintainer decides each one.
+
+| Proposal | What this skill proposes | Read with |
+|---|---|---|
+| Blocked by | The open requirement issues whose result the draft needs, each with its meaning and the reason in one line | `gh issue list --label cumin/type/requirement --state open --limit 100` |
+| Milestone | One open milestone that fits the goal, or none | `gh api --paginate repos/{owner}/{repo}/milestones` |
+| Assignee | The account of the session, `@me`, or a login that the Maintainer names | `gh api --paginate repos/{owner}/{repo}/assignees` |
+
+- Write "None" for a proposal that has no content. Say the reason in one line.
+- Keep to criterion 6 (few blocked-by issues). Propose at most three blocked-by issues.
+- Show each proposal as a proposal. The answer to the question of step 7 decides each one.
+- A proposal that the Maintainer took becomes an option of `gh issue create`: `--blocked-by <numbers>`, `--milestone <name>`, `--assignee <login>`.
 
 ## The ready label
 
@@ -78,14 +116,19 @@ These rules hold in every skill of this plugin. The session helps a Maintainer o
 Read, without asking:
 
 - `cat ${CLAUDE_SKILL_DIR}/templates/requirement-issue.md`
+- `cat ${CLAUDE_SKILL_DIR}/requirement-issue-sizing.md`
 - `gh issue view <number>`
+- `gh issue list --search <text> --state open --limit 100`
+- `gh issue list --label cumin/type/requirement --state open --limit 100`
+- `gh api --paginate repos/{owner}/{repo}/milestones`
+- `gh api --paginate repos/{owner}/{repo}/assignees`
 - `gh pr view <number>`
 
 Recorded by GitHub, so ask first:
 
-- `gh issue create --title <title> --label cumin/type/requirement --body-file <file>`
+- `gh issue create --title <title> --label cumin/type/requirement --body-file <file>`, with an option for each proposal that the Maintainer took: `--blocked-by <numbers>`, `--milestone <name>`, `--assignee <login>`
 - `gh issue edit <number> --title <title>`
 - `gh issue edit <number> --body-file <file>`
 - `gh issue edit <number> --add-label cumin/status/ready`
 
-The session runs these commands in the clone of the current repository. The new issue goes to the repository of that clone. Each file of a body is a temporary file outside the repository.
+The session runs these commands in the clone of the current repository. The new issue goes to the repository of that clone. `gh` fills `{owner}` and `{repo}` from that repository. Each file of a body is a temporary file outside the repository.
