@@ -97,14 +97,15 @@ func TestStatusShowsTheWorkTheWaitingIssuesAndTheQuota(t *testing.T) {
 }
 
 // With no usage kept, the report says that the usage was not read yet, with
-// no line on the agent starts, and still lists the issues.
+// the line on the limit reset and no line on the agent starts, and still
+// lists the issues.
 func TestStatusWithoutAUsageStillListsTheIssues(t *testing.T) {
 	var out bytes.Buffer
 	if err := writeStatus(t.Context(), &out, statusSettings(), t.TempDir(), statusAt, statusZone, readFake(t)); err != nil {
 		t.Fatalf("writeStatus: %v", err)
 	}
 	text := out.String()
-	if !strings.HasPrefix(text, "Quota:\n  not read yet: cumin run reads the usage before its first start\n\n") || !strings.Contains(text, "#11 cumin/status/awaiting-decision") {
+	if !strings.HasPrefix(text, "Quota:\n  not read yet: cumin run reads the usage before its first start\n  limit reset: none\n\n") || !strings.Contains(text, "#11 cumin/status/awaiting-decision") {
 		t.Errorf("the report:\n%s", text)
 	}
 	if strings.Contains(text, "agent starts:") {
@@ -172,31 +173,38 @@ func TestStatusShowsTheAllowance(t *testing.T) {
 func TestStatusShowsTheLimitReset(t *testing.T) {
 	at := time.Date(2026, 10, 1, 10, 0, 0, 0, statusZone)
 	for _, tt := range []struct {
-		name string
-		file string // the content of the limit reset file; empty is no file
-		want []string
+		name    string
+		file    string // the content of the limit reset file; empty is no file
+		noUsage bool   // the state file holds no usage
+		want    []string
 	}{
-		{"no limit reset", "", []string{"weekly window: 90.0% used, limit 85.0%", "limit reset: none\n", "stopped by the weekly window"}},
-		{"a limit reset", `{"version":1,"expires_at":"2026-10-03T10:00:00Z"}`, []string{
+		{"a limit reset before the first read", `{"version":1,"expires_at":"2026-10-03T10:00:00Z"}`, true, []string{
+			"not read yet",
+			"limit reset: the weekly limit is 100% until " + stamp(time.Date(2026, 10, 3, 10, 0, 0, 0, time.UTC), statusZone),
+		}},
+		{"no limit reset", "", false, []string{"weekly window: 90.0% used, limit 85.0%", "limit reset: none\n", "stopped by the weekly window"}},
+		{"a limit reset", `{"version":1,"expires_at":"2026-10-03T10:00:00Z"}`, false, []string{
 			"weekly window: 90.0% used, limit 100.0%",
 			"limit reset: the weekly limit is 100% until " + stamp(time.Date(2026, 10, 3, 10, 0, 0, 0, time.UTC), statusZone),
 			"agent starts: go on",
 		}},
-		{"an expired registration", `{"version":1,"expires_at":"2026-09-30T10:00:00Z"}`, []string{
+		{"an expired registration", `{"version":1,"expires_at":"2026-09-30T10:00:00Z"}`, false, []string{
 			"weekly window: 90.0% used, limit 85.0%",
 			"limit reset: expired at " + stamp(time.Date(2026, 9, 30, 10, 0, 0, 0, time.UTC), statusZone),
 			"stopped by the weekly window",
 		}},
-		{"a broken file", "{", []string{"the limit reset file was not read", "limit reset: none\n", "stopped by the weekly window"}},
+		{"a broken file", "{", false, []string{"the limit reset file was not read", "limit reset: none\n", "stopped by the weekly window"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
-			store := state.Open(filepath.Join(dir, stateFileName), nil)
-			if err := store.SetQuota(state.Quota{
-				FiveHour: state.QuotaWindow{Utilization: 0.1, ResetsAt: at.Add(2 * time.Hour)},
-				Weekly:   state.QuotaWindow{Utilization: 0.9, ResetsAt: at.Add(time.Hour)},
-			}); err != nil {
-				t.Fatal(err)
+			if !tt.noUsage {
+				store := state.Open(filepath.Join(dir, stateFileName), nil)
+				if err := store.SetQuota(state.Quota{
+					FiveHour: state.QuotaWindow{Utilization: 0.1, ResetsAt: at.Add(2 * time.Hour)},
+					Weekly:   state.QuotaWindow{Utilization: 0.9, ResetsAt: at.Add(time.Hour)},
+				}); err != nil {
+					t.Fatal(err)
+				}
 			}
 			if tt.file != "" {
 				if err := os.WriteFile(filepath.Join(dir, state.LimitResetFileName), []byte(tt.file), 0o600); err != nil {

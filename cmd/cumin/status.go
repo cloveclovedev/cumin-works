@@ -303,22 +303,25 @@ func writeList(w io.Writer, heading string, lines []string) {
 // (CWK-HOST-004).
 func writeQuota(w io.Writer, settings *config.Settings, stateDir string, at time.Time, loc *time.Location) {
 	fmt.Fprintln(w, "Quota:")
-	stored, ok := state.Open(filepath.Join(stateDir, stateFileName), nil).Quota()
-	if !ok {
-		fmt.Fprintln(w, "  not read yet: cumin run reads the usage before its first start")
-		return
-	}
+	// The limit reset file does not depend on the usage, so its line is
+	// also there before the first read.
 	var allowance quota.Allowance
-	if read, err := state.ReadAllowance(filepath.Join(stateDir, state.AllowanceFileName)); err != nil {
-		fmt.Fprintf(w, "  the allowance file was not read: %v\n", err)
-	} else {
-		allowance.FiveHourUntil = read.FiveHourUntil
-	}
 	limitReset, err := state.ReadLimitReset(filepath.Join(stateDir, state.LimitResetFileName))
 	if err != nil {
 		fmt.Fprintf(w, "  the limit reset file was not read: %v\n", err)
 	}
 	allowance.WeeklyUntil = limitReset.ExpiresAt
+	stored, ok := state.Open(filepath.Join(stateDir, stateFileName), nil).Quota()
+	if !ok {
+		fmt.Fprintln(w, "  not read yet: cumin run reads the usage before its first start")
+		writeLimitReset(w, allowance.WeeklyUntil, at, loc)
+		return
+	}
+	if read, err := state.ReadAllowance(filepath.Join(stateDir, state.AllowanceFileName)); err != nil {
+		fmt.Fprintf(w, "  the allowance file was not read: %v\n", err)
+	} else {
+		allowance.FiveHourUntil = read.FiveHourUntil
+	}
 	usage := quota.StoredUsage(stored)
 	decision := quota.Decide(usage, settings.Quota, allowance, at)
 	fmt.Fprintf(w, "  read at %s\n", stamp(stored.ReadAt, loc))
@@ -329,14 +332,7 @@ func writeQuota(w io.Writer, settings *config.Settings, stateDir string, at time
 	if at.Before(allowance.FiveHourUntil) {
 		fmt.Fprintf(w, "  allowance: the 5h limit is 100%% until %s\n", stamp(allowance.FiveHourUntil, loc))
 	}
-	switch {
-	case allowance.WeeklyUntil.IsZero():
-		fmt.Fprintln(w, "  limit reset: none")
-	case at.Before(allowance.WeeklyUntil):
-		fmt.Fprintf(w, "  limit reset: the weekly limit is 100%% until %s\n", stamp(allowance.WeeklyUntil, loc))
-	default:
-		fmt.Fprintf(w, "  limit reset: expired at %s\n", stamp(allowance.WeeklyUntil, loc))
-	}
+	writeLimitReset(w, allowance.WeeklyUntil, at, loc)
 	if decision.Allows() {
 		fmt.Fprintln(w, "  agent starts: go on")
 		return
@@ -350,6 +346,20 @@ func writeQuota(w io.Writer, settings *config.Settings, stateDir string, at time
 		line += ", next try at " + stamp(next, loc)
 	}
 	fmt.Fprintln(w, line)
+}
+
+// writeLimitReset writes the one line on the limit reset (CWK-HOST-004):
+// none, a limit reset with its expiry, or an expired registration with its
+// expiry. A zero expiry is no registration.
+func writeLimitReset(w io.Writer, expiry, at time.Time, loc *time.Location) {
+	switch {
+	case expiry.IsZero():
+		fmt.Fprintln(w, "  limit reset: none")
+	case at.Before(expiry):
+		fmt.Fprintf(w, "  limit reset: the weekly limit is 100%% until %s\n", stamp(expiry, loc))
+	default:
+		fmt.Fprintf(w, "  limit reset: expired at %s\n", stamp(expiry, loc))
+	}
 }
 
 // stoppedCauses are the causes of the stopped time in the week record file,
