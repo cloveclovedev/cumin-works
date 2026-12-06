@@ -74,10 +74,10 @@ func TestRequirementIssueSkill_DraftsTheTemplateAndAsksForTheReadyLabel(t *testi
 			continue
 		}
 		reads := false
-		for _, prefix := range []string{"cat ", "gh issue view ", "gh issue list ", "gh pr view ", "gh api repos/"} {
+		for _, prefix := range []string{"cat ", "gh issue view ", "gh issue list ", "gh pr view ", "gh api repos/", "gh api --paginate repos/"} {
 			reads = reads || strings.HasPrefix(c.text, prefix)
 		}
-		if !reads || regexp.MustCompile(` (-X|--method|-f|--raw-field|-F|--field|--input)\b`).MatchString(c.text) {
+		if !reads || regexp.MustCompile(` (-X|-f|-F)| (--method|--raw-field|--field|--input)\b`).MatchString(c.text) {
 			t.Errorf("the command `%s` reads more than GitHub and the files of the plugin", c.text)
 		}
 	}
@@ -108,7 +108,7 @@ func TestRequirementIssueSkill_ChecksTheDraftBeforeItOpensTheIssue(t *testing.T)
 		"Read the criteria with `cat " + copyPath + "`.",
 		"Read the criteria only from this copy.",
 		"Check the draft against each criterion.",
-		"When the answer to one of the criteria 1 to 7 is \"no\", the draft is over the criteria. Propose a split",
+		"When the answer to one of the criteria 1 to 7 is \"no\", the draft is over the criteria. Show the draft, and propose a split under it",
 		"Open no issue before the Maintainer decides the split.",
 	} {
 		if !strings.Contains(size, want) {
@@ -121,7 +121,7 @@ func TestRequirementIssueSkill_ChecksTheDraftBeforeItOpensTheIssue(t *testing.T)
 		t.Fatal("SKILL.md lacks the section \"## The same content\"")
 	}
 	for _, want := range []string{
-		"`gh issue list --search <text> --state open`",
+		"`gh issue list --search <text> --state open --limit 100`",
 		"Show each issue that the search found with its meaning",
 	} {
 		if !strings.Contains(same, want) {
@@ -151,7 +151,7 @@ func TestRequirementIssueSkill_ChecksTheDraftBeforeItOpensTheIssue(t *testing.T)
 		}
 		last = max(last, at)
 	}
-	if !strings.Contains(steps, "open no issue before the Maintainer decides") {
+	if !strings.Contains(steps, "show the draft with the proposed split, and open no issue before the Maintainer decides") {
 		t.Error("the step of the size does not stop before the issue when the draft is over the criteria")
 	}
 
@@ -167,10 +167,10 @@ func TestRequirementIssueSkill_ChecksTheDraftBeforeItOpensTheIssue(t *testing.T)
 	}
 	for _, command := range []string{
 		"- `cat " + copyPath + "`",
-		"- `gh issue list --search <text> --state open`",
-		"- `gh issue list --label cumin/type/requirement --state open`",
-		"- `gh api repos/{owner}/{repo}/milestones`",
-		"- `gh api repos/{owner}/{repo}/assignees`",
+		"- `gh issue list --search <text> --state open --limit 100`",
+		"- `gh issue list --label cumin/type/requirement --state open --limit 100`",
+		"- `gh api --paginate repos/{owner}/{repo}/milestones`",
+		"- `gh api --paginate repos/{owner}/{repo}/assignees`",
 	} {
 		if !strings.Contains(read, command) {
 			t.Errorf("the commands under \"Read, without asking\" lack %q", command)

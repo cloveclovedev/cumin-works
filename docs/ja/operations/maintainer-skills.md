@@ -151,7 +151,7 @@ skill `session-start` は、次の4つを聞かずにしてよいかを、1回�
 
 ## インストールする
 
-必要なもの: Claude Code v2.1.275 以降 (`claude --version`)。cumin-worksのリポジトリをcloneできるgitの認証。
+必要なもの: Claude Code v2.1.275 以降 (`claude --version`)。cumin-worksのリポジトリをcloneできるgitの認証。GitHub CLI v2.94.0 以降 (`gh --version`)。`requirement-issue` が使う `gh issue create --blocked-by` は、このリリースで加わった (https://github.com/cli/cli/releases/tag/v2.94.0)。
 
 対象のリポジトリで `claude` を起動し、セッションの中で次を実行する。
 
@@ -247,8 +247,8 @@ Claude Codeは、shellのコマンドとファイルの書き込みの前に、�
 | `Bash(gh pr list *)` | - | `merge-decision`、`decision-request`、`acceptance-leftovers` |
 | `Bash(gh pr diff *)` | - | `merge-decision` |
 | `Bash(gh pr checks *)` | - | `merge-decision`、`decision-request` |
-| `Bash(gh api repos/*)` | - | `plan-review`、`acceptance-leftovers`、`requirement-issue` |
-| `Bash(gh api --paginate repos/*)` | - | `decision-request` |
+| `Bash(gh api repos/*)` | - | `plan-review`、`acceptance-leftovers` |
+| `Bash(gh api --paginate repos/*)` | - | `decision-request`、`requirement-issue` |
 | `Bash(diff -u *)` | - | `plan-review` |
 | `Bash(cat <plugin directory>/skills/plan-review/risk-criteria.md)` | - | `plan-review` |
 | `Bash(cat <plugin directory>/skills/decision-request/templates/decision-request.md)` | - | `decision-request` |
@@ -323,14 +323,14 @@ Claude Codeの公式の文書 (https://code.claude.com/docs/) を、2026-10-09�
 | REST API: Repository contents、Get repository content | `ref` の初期値は、リポジトリの既定のブランチである。ないファイルには404 (Not Found) を返す。`application/vnd.github.raw+json` は、ファイルの中身をそのまま返す。skillの書く `application/vnd.github.raw` も中身をそのまま返すことは、このページになく、2026-12-05に実機で確かめた |
 | Plugins reference | pluginの部品のパスは、pluginのディレクトリの中になければならない。外を指すパスは読み込まれない。このため、skillはcuminの組み込みのリスクの基準の写しと、テンプレートの写しを、自分のディレクトリに持つ |
 
-`requirement-issue` が使う `gh` のコマンドとGitHubのAPIは、次の公式の文書で確かめた (2026-12-06)。`gh` の3つのオプションは、`gh` 2.104.0の `--help` でも確かめた。
+`requirement-issue` が使う `gh` のコマンドとGitHubのAPIは、次の公式の文書で確かめた (2026-12-06)。`gh` の3つのオプションは、`gh` 2.104.0の `--help` でも確かめた。`--blocked-by` は、`gh` v2.94.0 で加わった (GitHub CLIのリリースノート https://github.com/cli/cli/releases/tag/v2.94.0)。
 
 | ページ | 読んだこと |
 |---|---|
 | GitHub CLI manual: `gh issue create` | `--milestone <name>` は、名前でマイルストーンに入れる。`--assignee <login>` は、loginで担当者にし、`@me` は自分である。`--blocked-by <numbers>` は、新しいIssueを、番号かURLのIssueにblocked byとする |
-| GitHub CLI manual: `gh issue list` | `--search <query>` は、GitHubのIssueの検索の書き方で探す。`--state` は `open`、`closed`、`all` で、初期値は `open` である。`--label` |
-| REST API: Milestones、List milestones | `GET /repos/{owner}/{repo}/milestones`。`state` の初期値は `open` である |
-| REST API: Assignees、List assignees | `GET /repos/{owner}/{repo}/assignees` は、そのリポジトリのIssueの担当者にできるアカウントを返す |
+| GitHub CLI manual: `gh issue list` | `--search <query>` は、GitHubのIssueの検索の書き方で探す。`--state` は `open`、`closed`、`all` で、初期値は `open` である。`--label <name>` は、そのラベルのIssueだけを返す。`--limit` は、返すIssueの数の上限で、初期値は30である |
+| REST API: Milestones、List milestones | `GET /repos/{owner}/{repo}/milestones`。`state` の初期値は `open` である。`per_page` の初期値は30なので、skillは `--paginate` で全てのページを読む |
+| REST API: Assignees、List assignees | `GET /repos/{owner}/{repo}/assignees` は、そのリポジトリのIssueの担当者にできるアカウントを返す。ページの分け方は、`per_page` と `page` である |
 | REST API: Issue dependencies | blocked byは、`/repos/{owner}/{repo}/issues/{issue_number}/dependencies/blocked_by` で読み、足す。skillは、このAPIを直接呼ばず、`gh issue create --blocked-by` を使う |
 
 実機では、`claude plugin validate .` と `claude plugin validate ./plugins/cumin-maintainer` が通ることを確かめた。`version` と `author` がないという警告が出る。`version` は上の理由で、`author` は1つのOrganizationの事実を持たないために、書いていない。対象のリポジトリへの実際のインストールは、Maintainerが1回行って確かめる。

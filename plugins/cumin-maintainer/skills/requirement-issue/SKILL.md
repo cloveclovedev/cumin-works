@@ -14,7 +14,7 @@ The skill reads GitHub, the clone of the current repository, and the files of th
 1. Take the need from the conversation: what the Maintainer wants, and why. Ask only for a part that the conversation does not hold. Read the issues, the pull requests, and the files of the clone that the need names.
 2. Read the template with `cat ${CLAUDE_SKILL_DIR}/templates/requirement-issue.md`. Follow its rules.
 3. Draft the title and every section of the template, as the table under "The draft" says. Write in English.
-4. Check the size of the draft, as "The size" says. When the draft is over the criteria, propose a split, and open no issue before the Maintainer decides.
+4. Check the size of the draft, as "The size" says. When the draft is over the criteria, show the draft with the proposed split, and open no issue before the Maintainer decides.
 5. Look for an open issue with the same content, as "The same content" says.
 6. Prepare the proposals for the blocked-by issues, the milestone, and the assignee, as "The proposals" says.
 7. Show the draft: the title, the body, the label `cumin/type/requirement`, and the proposals. Ask one question: open the issue with this text, this label, and the proposals that the Maintainer took? Change the draft as the Maintainer says, and show it again.
@@ -47,7 +47,7 @@ The plugin holds the requirement issue sizing criteria of cumin in the directory
 
 - Read the criteria with `cat ${CLAUDE_SKILL_DIR}/requirement-issue-sizing.md`. Read the criteria only from this copy. Read no file of the clone and no file on GitHub for them.
 - Check the draft against each criterion. Note the answer of each criterion, "yes" or "no", with the reason in one line.
-- When the answer to one of the criteria 1 to 7 is "no", the draft is over the criteria. Propose a split: one goal and one title for each part, and the criterion that asks for the split. Keep to criterion 8 (stop a split that goes too far).
+- When the answer to one of the criteria 1 to 7 is "no", the draft is over the criteria. Show the draft, and propose a split under it: one goal and one title for each part, the requirements of the draft that each part takes, and the criterion that asks for the split. Keep to criterion 8 (stop a split that goes too far).
 - Open no issue before the Maintainer decides the split. When the Maintainer takes the split, draft each part from step 3, one issue at a time.
 - When the Maintainer keeps the draft whole, say the criteria that it is over. The Planner returns `blocked` for a requirement issue over the limit of criterion 4.
 
@@ -55,10 +55,11 @@ The plugin holds the requirement issue sizing criteria of cumin in the directory
 
 An open issue with the same content costs the work twice. Look for one before the issue exists.
 
-- Search the open issues with `gh issue list --search <text> --state open`. Search with the main words of the goal, then with the main words of each requirement.
+- Search the open issues with `gh issue list --search <text> --state open --limit 100`. Search with the main words of the goal, then with the main words of each requirement.
 - Show each issue that the search found with its meaning: the number, the title, and how its content overlaps with the draft in one line.
 - When an issue has the same content, propose to open no new issue, or to change the draft. Ask the Maintainer before the next step.
 - When the search found nothing, say so with the words that the session searched.
+- When a list of `gh issue list` holds 100 issues, the list can miss an issue. Say so, and search again with narrower words.
 
 ## The proposals
 
@@ -66,9 +67,9 @@ The session proposes the blocked-by issues, the milestone, and the assignee. The
 
 | Proposal | What this skill proposes | Read with |
 |---|---|---|
-| Blocked by | The open requirement issues whose result the draft needs, each with its meaning and the reason in one line | `gh issue list --label cumin/type/requirement --state open` |
-| Milestone | One open milestone that fits the goal, or none | `gh api repos/{owner}/{repo}/milestones` |
-| Assignee | The account of the session, `@me`, or a login that the Maintainer names | `gh api repos/{owner}/{repo}/assignees` |
+| Blocked by | The open requirement issues whose result the draft needs, each with its meaning and the reason in one line | `gh issue list --label cumin/type/requirement --state open --limit 100` |
+| Milestone | One open milestone that fits the goal, or none | `gh api --paginate repos/{owner}/{repo}/milestones` |
+| Assignee | The account of the session, `@me`, or a login that the Maintainer names | `gh api --paginate repos/{owner}/{repo}/assignees` |
 
 - Write "None" for a proposal that has no content. Say the reason in one line.
 - Keep to criterion 6 (few blocked-by issues). Propose at most three blocked-by issues.
@@ -117,10 +118,10 @@ Read, without asking:
 - `cat ${CLAUDE_SKILL_DIR}/templates/requirement-issue.md`
 - `cat ${CLAUDE_SKILL_DIR}/requirement-issue-sizing.md`
 - `gh issue view <number>`
-- `gh issue list --search <text> --state open`
-- `gh issue list --label cumin/type/requirement --state open`
-- `gh api repos/{owner}/{repo}/milestones`
-- `gh api repos/{owner}/{repo}/assignees`
+- `gh issue list --search <text> --state open --limit 100`
+- `gh issue list --label cumin/type/requirement --state open --limit 100`
+- `gh api --paginate repos/{owner}/{repo}/milestones`
+- `gh api --paginate repos/{owner}/{repo}/assignees`
 - `gh pr view <number>`
 
 Recorded by GitHub, so ask first:

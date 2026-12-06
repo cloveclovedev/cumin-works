@@ -440,7 +440,7 @@ func checkCopies(root string, copies map[string]string) ([]string, error) {
 }
 
 // TestPlugin_CopiesAreTheSameAsTheirSources checks the committed copies:
-// the risk criteria, and every copy of a template.
+// the copies in pluginCopies, and every copy of a template.
 func TestPlugin_CopiesAreTheSameAsTheirSources(t *testing.T) {
 	root := filepath.Join("..", "..")
 	copies, err := templateCopies(root)
