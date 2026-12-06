@@ -620,6 +620,149 @@ func TestABrokenLimitResetFileWarnsOnce(t *testing.T) {
 	}
 }
 
+// limitResetMessages returns the notifications of "stop agent starts" that
+// tell to use the limit reset (CWK-LIMIT-015).
+func (sc *scene) limitResetMessages() []string {
+	var told []string
+	for _, m := range sc.quotaStopMessages() {
+		if strings.Contains(m, "Use the limit reset before it expires, then run the command cumin quota reset remove.") {
+			told = append(told, m)
+		}
+	}
+	return told
+}
+
+// CWK-LIMIT-015: a weekly stop while a limit reset is there tells to use
+// the limit reset and to remove it after, once until the weekly limit
+// resumes. The notification holds no usage number.
+func TestAWeeklyStopWithALimitResetTellsToUseItOnce(t *testing.T) {
+	sc := newScene(t)
+	sc.setQuota(t, 0.10, sceneNow.Add(2*time.Hour), 1.00, sceneNow.Add(time.Hour))
+	service := sc.service()
+	withState(t, service)
+	registerLimitReset(t, service, sceneNow.Add(24*time.Hour))
+	for range 3 {
+		sc.pollAndWait(t, service)
+	}
+
+	stopNotes := sc.quotaStopMessages()
+	if len(stopNotes) != 1 || len(sc.limitResetMessages()) != 1 {
+		t.Fatalf("quota stop notifications = %q, want one that tells to use the limit reset", stopNotes)
+	}
+	if strings.Contains(stopNotes[0], "pace limit") || strings.Contains(stopNotes[0], "100") {
+		t.Errorf("the notification names the pace limit or a usage number: %q", stopNotes[0])
+	}
+}
+
+// CWK-LIMIT-015: a registration after the notification of the weekly stop
+// sends the notification of the limit reset at the next check, also while
+// the request waits for the next try time with no minimal run.
+func TestALimitResetAfterAWeeklyStopIsToldAtTheNextCheck(t *testing.T) {
+	for _, tt := range []struct {
+		name      string
+		withState bool
+		reads     int
+	}{
+		{"while the request waits for the next try time", true, 1},
+		{"after a new read", false, 3},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			sc := newScene(t)
+			sc.setQuota(t, 0.10, sceneNow.Add(2*time.Hour), 1.00, sceneNow.Add(time.Hour))
+			service := sc.service()
+			if tt.withState {
+				withState(t, service)
+			}
+			sc.pollAndWait(t, service)
+			if stopNotes := sc.quotaStopMessages(); len(stopNotes) != 1 || !strings.Contains(stopNotes[0], "reached its pace limit") {
+				t.Fatalf("quota stop notifications before the registration = %q, want one of the pace limit", stopNotes)
+			}
+
+			registerLimitReset(t, service, sceneNow.Add(24*time.Hour))
+			sc.pollAndWait(t, service)
+			sc.pollAndWait(t, service)
+
+			if got := len(sc.limitResetMessages()); got != 1 {
+				t.Errorf("%d notifications of the limit reset, want 1: %q", got, sc.quotaStopMessages())
+			}
+			if got := len(sc.quotaStopMessages()); got != 2 {
+				t.Errorf("%d quota stop notifications, want 2", got)
+			}
+			if n := sc.quotaRuns(t); n != tt.reads {
+				t.Errorf("%d minimal runs, want %d", n, tt.reads)
+			}
+		})
+	}
+}
+
+// CWK-LIMIT-015: the mark of the notification of the limit reset holds
+// for one registration. After the expiry or the removal of the limit
+// reset, a new registration in the same weekly stop is told again.
+func TestANewLimitResetInTheSameWeeklyStopIsToldAgain(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		end  func(t *testing.T, sc *scene, service *workflow.Service)
+	}{
+		{"after the expiry", func(t *testing.T, sc *scene, service *workflow.Service) {
+			sc.clock.Set(sceneNow.Add(15 * time.Minute))
+		}},
+		{"after the removal", func(t *testing.T, sc *scene, service *workflow.Service) {
+			sc.clock.Set(sceneNow.Add(time.Minute))
+			if err := state.WriteLimitReset(service.LimitResetPath, state.LimitReset{RemovedAt: sceneNow.Add(time.Minute)}); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			sc := newScene(t)
+			sc.setQuota(t, 0.10, sceneNow.Add(2*time.Hour), 1.00, sceneNow.Add(time.Hour))
+			service := sc.service()
+			withState(t, service)
+			registerLimitReset(t, service, sceneNow.Add(10*time.Minute))
+			sc.pollAndWait(t, service)
+			if got := len(sc.limitResetMessages()); got != 1 {
+				t.Fatalf("%d notifications of the first limit reset, want 1", got)
+			}
+
+			tt.end(t, sc, service)
+			sc.pollAndWait(t, service)
+			if got := len(sc.limitResetMessages()); got != 1 {
+				t.Fatalf("%d notifications of the limit reset without a limit reset, want 1", got)
+			}
+
+			registerLimitReset(t, service, sceneNow.Add(50*time.Minute))
+			sc.pollAndWait(t, service)
+			sc.pollAndWait(t, service)
+			if got := len(sc.limitResetMessages()); got != 2 {
+				t.Errorf("%d notifications of the limit reset, want 2: one for each registration", got)
+			}
+		})
+	}
+}
+
+// CWK-LIMIT-015: a notification of the limit reset that the channel did
+// not take is sent again at a later check, and then no more.
+func TestAFailedLimitResetNotificationIsSentAgain(t *testing.T) {
+	sc := newScene(t)
+	sc.setQuota(t, 0.10, sceneNow.Add(2*time.Hour), 1.00, sceneNow.Add(time.Hour))
+	service := sc.service()
+	withState(t, service)
+	registerLimitReset(t, service, sceneNow.Add(24*time.Hour))
+	sc.webhook.fails(http.StatusBadRequest)
+	sc.pollAndWait(t, service)
+	failed := len(sc.limitResetMessages())
+	if failed == 0 {
+		t.Fatal("the first poll sent nothing")
+	}
+
+	sc.webhook.fails(0)
+	sc.pollAndWait(t, service)
+	sc.pollAndWait(t, service)
+	if got := len(sc.limitResetMessages()) - failed; got != 1 {
+		t.Errorf("%d notifications of the limit reset after the channel recovered, want 1", got)
+	}
+}
+
 // "resume agent starts": a reading that comes in late never makes the stored time of the
 // read earlier.
 func TestALateReadingKeepsTheLaterReadTime(t *testing.T) {
