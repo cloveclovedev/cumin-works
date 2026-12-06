@@ -397,7 +397,8 @@ func (s *Service) quotaAfterRun(ctx context.Context, log *slog.Logger, target Ta
 func (s *Service) keepUsage(log *slog.Logger, read agent.QuotaUsage) (quota.Usage, time.Time) {
 	// The limit reset file is read before the lock: allowance takes quotaMu
 	// for its warning.
-	removedAt := s.removedAt(log)
+	limitReset := s.limitReset(log)
+	removedAt := limitReset.RemovedAt
 	s.quotaMu.Lock()
 	defer s.quotaMu.Unlock()
 	s.quota.unreadTold = false
@@ -440,7 +441,7 @@ func (s *Service) keepUsage(log *slog.Logger, read agent.QuotaUsage) (quota.Usag
 	if err != nil {
 		log.Error("the quota usage was not kept", "error", err.Error())
 	}
-	s.keepWeek(log, read)
+	s.keepWeek(log, read, limitReset.ExpiresAt)
 	return usage, readAt
 }
 
@@ -448,8 +449,10 @@ func (s *Service) keepUsage(log *slog.Logger, read agent.QuotaUsage) (quota.Usag
 // (CWK-LIMIT-009, one record for each week). The rule of the week is
 // state.AddWeekRead. The records live in memory after the first read of
 // the file. A file that cannot be read is an empty list with one warning;
-// a failed write is logged and stops no start. The caller holds quotaMu.
-func (s *Service) keepWeek(log *slog.Logger, read agent.QuotaUsage) {
+// a failed write is logged and stops no start. The record notes a limit
+// reset when the read is before limitResetUntil, the expiry of the
+// registered limit reset. The caller holds quotaMu.
+func (s *Service) keepWeek(log *slog.Logger, read agent.QuotaUsage, limitResetUntil time.Time) {
 	if s.WeeksPath == "" || read.Weekly.ResetsAt.IsZero() {
 		return
 	}
@@ -465,6 +468,7 @@ func (s *Service) keepWeek(log *slog.Logger, read agent.QuotaUsage) {
 		Utilization: read.Weekly.Utilization,
 		ReadAt:      readAt,
 		Target:      s.quotaSettings().Weekly.Target,
+		LimitReset:  readAt.Before(limitResetUntil),
 	})
 	if err := state.WriteWeeks(s.WeeksPath, *s.weeks); err != nil {
 		log.Error("the week record was not kept", "path", s.WeeksPath, "error", err.Error())

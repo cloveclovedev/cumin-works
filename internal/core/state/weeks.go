@@ -36,6 +36,10 @@ type WeekRecord struct {
 	// "unread" (CWK-LIMIT-011, time for each cause). AddStoppedTime adds
 	// to it.
 	StoppedSeconds map[string]float64 `json:"stopped_seconds,omitempty"`
+	// LimitReset reports whether a limit reset was there at one read of
+	// the usage of that week or more (CWK-LIMIT-009). A record without the
+	// field, and a record that AddStoppedTime created, hold false.
+	LimitReset bool `json:"limit_reset,omitempty"`
 }
 
 // CauseUnread is the cause of the stopped time when the usage was not read.
@@ -121,10 +125,12 @@ func AddWeekRead(weeks []WeekRecord, read WeekRecord) []WeekRecord {
 }
 
 // replaceWeek returns a copy of weeks with the record i replaced by read.
-// The record keeps its stopped time: a read tells nothing about it.
+// The record keeps its stopped time: a read tells nothing about it. The
+// record also keeps a limit reset that an earlier read of the week saw.
 func replaceWeek(weeks []WeekRecord, i int, read WeekRecord) []WeekRecord {
 	out := append([]WeekRecord(nil), weeks...)
 	read.StoppedSeconds = out[i].StoppedSeconds
+	read.LimitReset = read.LimitReset || out[i].LimitReset
 	out[i] = read
 	return out
 }
