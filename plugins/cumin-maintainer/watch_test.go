@@ -642,7 +642,7 @@ func TestWatchSkill_StartsTheScriptAndNamesTheSkillOfEachKind(t *testing.T) {
 	for _, want := range []string{
 		"After the exit code 124",
 		"When the message names no failed read, start the script again as in step 1, and write no text to the Maintainer.",
-		"When the message names failed reads, tell the Maintainer, then start the script again as in step 1.",
+		"When the message names failed reads, start the script again as in step 1, then tell the Maintainer.",
 	} {
 		if !strings.Contains(step5, want) {
 			t.Errorf("step 5 of SKILL.md is %q, want %q", step5, want)
@@ -652,6 +652,8 @@ func TestWatchSkill_StartsTheScriptAndNamesTheSkillOfEachKind(t *testing.T) {
 		"| 124 | The time limit ended with no new entry. The message holds \"time limit\" | Go on with step 5 |",
 		"After a time limit with no new entry and no failed read, the session starts the script again and writes no text to the Maintainer",
 		"At the exit code 124, the message names the reads of GitHub that failed, with the last reason. Tell the Maintainer",
+		"After the call of the shell tool returns, write no text about the restart: no line and no summary.",
+		"| 129, 130, 143 | The script was stopped from outside: HUP, INT, or TERM | After a stop of step 6, say nothing. Otherwise say that the watch stopped, with the exit code. Start no new script until the Maintainer says so |",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("SKILL.md lacks %q", want)
