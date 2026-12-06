@@ -505,7 +505,8 @@ func TestCoreClientIDNeedsOnlyTheCuminCoreApp(t *testing.T) {
 // current week, which resets 2 days after statusAt, and with past records
 // for the weeks before it. The usage of each record is 10% for each week
 // back. The past record 2 weeks back holds no read, as the stopped time
-// creates it.
+// creates it. The current week and the week 3 weeks back hold a limit
+// reset.
 func writeWeekRecords(t *testing.T, dir string, past int) time.Time {
 	t.Helper()
 	current := statusAt.Add(48 * time.Hour)
@@ -518,6 +519,7 @@ func writeWeekRecords(t *testing.T, dir string, past int) time.Time {
 			ReadAt:         reset.Add(-time.Hour),
 			Target:         80 + back,
 			StoppedSeconds: map[string]float64{"5h": 5400, "unread": 59.6},
+			LimitReset:     back == 0 || back == 3,
 		}
 		if back == 2 {
 			week = state.WeekRecord{ResetsAt: reset, ReadAt: reset.Add(-7 * 24 * time.Hour), StoppedSeconds: map[string]float64{"weekly": 60}}
@@ -531,23 +533,26 @@ func writeWeekRecords(t *testing.T, dir string, past int) time.Time {
 }
 
 // cumin status shows the current week and the status.weeks newest past
-// weeks, newest first, each with its usage, its target, and the stopped
-// time for each cause. With status.weeks = 0, only the current week.
+// weeks, newest first, each with its usage, its target, whether a limit
+// reset was registered, and the stopped time for each cause. With
+// status.weeks = 0, only the current week.
 func TestStatusShowsTheCurrentWeekAndTheNewestPastWeeks(t *testing.T) {
 	dir := t.TempDir()
 	current := writeWeekRecords(t, dir, 6)
 	week := func(back int) string { return stamp(current.Add(-time.Duration(back)*7*24*time.Hour), statusZone) }
 	stopped := ", agent starts stopped for 5h 1h30m0s, weekly 0s, unread 1m0s\n"
-	currentLine := "  resets at " + week(0) + " (current week): 0.0% used, target 80%" + stopped
+	registered := ", limit reset: registered" + stopped
+	none := ", limit reset: none" + stopped
+	currentLine := "  resets at " + week(0) + " (current week): 0.0% used, target 80%" + registered
 	tests := []struct {
 		weeks int
 		want  string
 	}{
 		{4, "Weeks:\n" + currentLine +
-			"  resets at " + week(1) + ": 10.0% used, target 81%" + stopped +
-			"  resets at " + week(2) + ": usage not read, agent starts stopped for 5h 0s, weekly 1m0s, unread 0s\n" +
-			"  resets at " + week(3) + ": 30.0% used, target 83%" + stopped +
-			"  resets at " + week(4) + ": 40.0% used, target 84%" + stopped + "\n"},
+			"  resets at " + week(1) + ": 10.0% used, target 81%" + none +
+			"  resets at " + week(2) + ": usage not read, limit reset: none, agent starts stopped for 5h 0s, weekly 1m0s, unread 0s\n" +
+			"  resets at " + week(3) + ": 30.0% used, target 83%" + registered +
+			"  resets at " + week(4) + ": 40.0% used, target 84%" + none + "\n"},
 		{0, "Weeks:\n" + currentLine + "\n"},
 	}
 	for _, tt := range tests {
@@ -577,7 +582,7 @@ func TestStatusCountsAWeekWithoutARecordAsAPastWeek(t *testing.T) {
 		t.Fatal(err)
 	}
 	week := func(back int) string { return stamp(current.Add(-time.Duration(back)*7*24*time.Hour), statusZone) }
-	stopped := ", agent starts stopped for 5h 0s, weekly 0s, unread 0s\n"
+	stopped := ", limit reset: none, agent starts stopped for 5h 0s, weekly 0s, unread 0s\n"
 	want := "Weeks:\n" +
 		"  resets at " + week(0) + " (current week): 0.0% used, target 80%" + stopped +
 		"  resets at " + week(1) + ": 10.0% used, target 81%" + stopped + "\n"

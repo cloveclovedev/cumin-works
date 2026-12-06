@@ -407,7 +407,8 @@ func writeWeeks(w io.Writer, past int, stateDir string, at time.Time, loc *time.
 }
 
 // weekLine is the line of one week record: the reset time, the weekly
-// usage with the target of the record, and the stopped time for each cause.
+// usage with the target of the record, whether a limit reset was
+// registered at a read of the week, and the stopped time for each cause.
 // A record that the stopped time created holds no read (HasRead).
 func weekLine(week state.WeekRecord, current bool, loc *time.Location) string {
 	line := "  resets at " + stamp(week.ResetsAt, loc)
@@ -418,6 +419,11 @@ func weekLine(week state.WeekRecord, current bool, loc *time.Location) string {
 		line += fmt.Sprintf(": %s used, target %d%%", percent(week.Utilization), week.Target)
 	} else {
 		line += ": usage not read"
+	}
+	if week.LimitReset {
+		line += ", limit reset: registered"
+	} else {
+		line += ", limit reset: none"
 	}
 	line += ", agent starts stopped for"
 	for i, cause := range stoppedCauses {

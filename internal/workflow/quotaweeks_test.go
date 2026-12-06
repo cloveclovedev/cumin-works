@@ -161,3 +161,43 @@ func TestAFailedWriteOfTheWeekRecordStopsNoStart(t *testing.T) {
 		}
 	}
 }
+
+// A read while a limit reset is there marks the record of its week. A
+// later read of the same week after the expiry keeps the mark. A read of
+// the next week without a limit reset holds no mark (CWK-LIMIT-009).
+func TestAReadWithALimitResetMarksTheRecordOfTheWeek(t *testing.T) {
+	sc := newScene(t)
+	service := sc.service()
+	withState(t, service)
+	path := withWeeks(t, service)
+	reset := sceneNow.Add(time.Hour)
+	registerLimitReset(t, service, sceneNow.Add(10*time.Minute))
+
+	workflow.KeepUsage(service, weeklyRead(0.95, reset, sceneNow))
+	if weeks := readWeeks(t, path); len(weeks) != 1 || !weeks[0].LimitReset {
+		t.Fatalf("records = %+v, want one record with the limit reset", weeks)
+	}
+	workflow.KeepUsage(service, weeklyRead(0.97, reset, sceneNow.Add(30*time.Minute)))
+	if weeks := readWeeks(t, path); len(weeks) != 1 || weeks[0].Utilization != 0.97 || !weeks[0].LimitReset {
+		t.Fatalf("records = %+v, want the later read with the limit reset kept", weeks)
+	}
+	workflow.KeepUsage(service, weeklyRead(0.01, reset.Add(7*24*time.Hour), reset.Add(time.Minute)))
+	weeks := readWeeks(t, path)
+	if len(weeks) != 2 || !weeks[0].LimitReset || weeks[1].LimitReset {
+		t.Errorf("records = %+v, want the past week with the limit reset and the new week without one", weeks)
+	}
+}
+
+// A read without a registered limit reset holds no mark.
+func TestAReadWithoutALimitResetLeavesTheRecordUnmarked(t *testing.T) {
+	sc := newScene(t)
+	service := sc.service()
+	withState(t, service)
+	path := withWeeks(t, service)
+	registerLimitReset(t, service, time.Time{})
+
+	workflow.KeepUsage(service, weeklyRead(0.50, sceneNow.Add(time.Hour), sceneNow))
+	if weeks := readWeeks(t, path); len(weeks) != 1 || weeks[0].LimitReset {
+		t.Errorf("records = %+v, want one record without a limit reset", weeks)
+	}
+}

@@ -163,3 +163,53 @@ func TestWeeks_TheStoppedTimeAfterTheResetGoesToANewWeek(t *testing.T) {
 		t.Errorf("records = %+v, want a new record that resets at %v", weeks, want)
 	}
 }
+
+// A read with a limit reset sets the mark in the record of its week. A
+// later read of the same week without a limit reset keeps the mark, also
+// a late read of a past week. A new week, and a record that the stopped
+// time created, hold no mark (CWK-LIMIT-009).
+func TestWeeks_AReadKeepsTheLimitResetOfItsWeek(t *testing.T) {
+	marked := state.WeekRecord{ResetsAt: weekReset, Utilization: 0.95, ReadAt: weekReset.Add(-3 * time.Hour), Target: 85, LimitReset: true}
+	weeks := state.AddWeekRead(nil, marked)
+	weeks = state.AddWeekRead(weeks, state.WeekRecord{ResetsAt: weekReset, Utilization: 0.96, ReadAt: weekReset.Add(-2 * time.Hour), Target: 85})
+	if len(weeks) != 1 || weeks[0].Utilization != 0.96 || !weeks[0].LimitReset {
+		t.Fatalf("records = %+v, want the later read with the limit reset kept", weeks)
+	}
+	weeks = state.AddStoppedTime(weeks, weekReset.Add(time.Hour), []string{"5h"}, time.Minute)
+	if len(weeks) != 2 || weeks[1].LimitReset {
+		t.Fatalf("records = %+v, want a new week without a limit reset", weeks)
+	}
+	next := weekReset.Add(7 * 24 * time.Hour)
+	weeks = state.AddWeekRead(weeks, state.WeekRecord{ResetsAt: next, Utilization: 0.01, ReadAt: weekReset.Add(2 * time.Hour), Target: 85})
+	weeks = state.AddWeekRead(weeks, state.WeekRecord{ResetsAt: weekReset, Utilization: 0.97, ReadAt: weekReset.Add(-time.Hour), Target: 85})
+	if len(weeks) != 2 || weeks[0].Utilization != 0.97 || !weeks[0].LimitReset || weeks[1].LimitReset {
+		t.Errorf("records = %+v, want the past week with the limit reset and the new week without one", weeks)
+	}
+}
+
+// A week record file from before the mark of the limit reset reads as no
+// limit reset, with every record. A file with the mark is still version 1.
+func TestWeeks_AFileWithoutTheLimitResetReadsAsNone(t *testing.T) {
+	path := filepath.Join(t.TempDir(), state.WeeksFileName)
+	old := `{"version":1,"weeks":[` +
+		`{"resets_at":"2026-10-03T12:00:00Z","utilization":0.9,"read_at":"2026-10-03T11:00:00Z","target":85,"stopped_seconds":{"5h":60}},` +
+		`{"resets_at":"2026-10-10T12:00:00Z","utilization":0.1,"read_at":"2026-10-04T11:00:00Z","target":85}]}`
+	if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	weeks, err := state.ReadWeeks(path)
+	if err != nil || len(weeks) != 2 || weeks[0].LimitReset || weeks[1].LimitReset || weeks[0].StoppedSeconds["5h"] != 60 {
+		t.Fatalf("ReadWeeks = %+v, %v, want 2 records without a limit reset", weeks, err)
+	}
+	weeks[1].LimitReset = true
+	if err := state.WriteWeeks(path, weeks); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil || !strings.Contains(string(raw), `"version": 1`) || strings.Count(string(raw), `"limit_reset": true`) != 1 {
+		t.Errorf("file = %s, %v, want version 1 with one limit reset", raw, err)
+	}
+	if got, err := state.ReadWeeks(path); err != nil || len(got) != 2 || got[0].LimitReset || !got[1].LimitReset {
+		t.Errorf("ReadWeeks = %+v, %v, want the limit reset in the second record only", got, err)
+	}
+}

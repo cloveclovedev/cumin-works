@@ -21,6 +21,6 @@ elseif (the read is before the reset time\nof the newest record?) then (yes)
 else (no)
   :add a new record;
 endif
-:write quota-weeks.json: each record holds the weekly reset time,\nthe weekly usage, the time of the read, quota.weekly.target,\nand the stopped time, which a replacing read keeps\n(a failed write: an error log, the start goes on);
+:write quota-weeks.json: each record holds the weekly reset time,\nthe weekly usage, the time of the read, quota.weekly.target,\nthe stopped time, and whether a limit reset was there\nat a read of that week; a replacing read keeps\nthe stopped time and a "yes"\n(a failed write: an error log, the start goes on);
 stop
 @enduml
