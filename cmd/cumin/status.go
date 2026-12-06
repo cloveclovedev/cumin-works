@@ -299,7 +299,8 @@ func writeList(w io.Writer, heading string, lines []string) {
 }
 
 // writeQuota writes the latest usage that cumin run kept, the limits at
-// the time of the report, and the allowance.
+// the time of the report, the allowance, and the limit reset
+// (CWK-HOST-004).
 func writeQuota(w io.Writer, settings *config.Settings, stateDir string, at time.Time, loc *time.Location) {
 	fmt.Fprintln(w, "Quota:")
 	stored, ok := state.Open(filepath.Join(stateDir, stateFileName), nil).Quota()
@@ -313,15 +314,28 @@ func writeQuota(w io.Writer, settings *config.Settings, stateDir string, at time
 	} else {
 		allowance.FiveHourUntil = read.FiveHourUntil
 	}
+	limitReset, err := state.ReadLimitReset(filepath.Join(stateDir, state.LimitResetFileName))
+	if err != nil {
+		fmt.Fprintf(w, "  the limit reset file was not read: %v\n", err)
+	}
+	allowance.WeeklyUntil = limitReset.ExpiresAt
 	usage := quota.StoredUsage(stored)
 	decision := quota.Decide(usage, settings.Quota, allowance, at)
 	fmt.Fprintf(w, "  read at %s\n", stamp(stored.ReadAt, loc))
 	fmt.Fprintf(w, "  5h window:     %s used, limit %s, resets at %s\n",
 		percent(stored.FiveHour.Utilization), percentOf(decision.FiveHourLimit), stamp(stored.FiveHour.ResetsAt, loc))
-	fmt.Fprintf(w, "  weekly window: %s used, pace limit %s, resets at %s\n",
+	fmt.Fprintf(w, "  weekly window: %s used, limit %s, resets at %s\n",
 		percent(stored.Weekly.Utilization), percentOf(decision.WeeklyLimit), stamp(stored.Weekly.ResetsAt, loc))
 	if at.Before(allowance.FiveHourUntil) {
 		fmt.Fprintf(w, "  allowance: the 5h limit is 100%% until %s\n", stamp(allowance.FiveHourUntil, loc))
+	}
+	switch {
+	case allowance.WeeklyUntil.IsZero():
+		fmt.Fprintln(w, "  limit reset: none")
+	case at.Before(allowance.WeeklyUntil):
+		fmt.Fprintf(w, "  limit reset: the weekly limit is 100%% until %s\n", stamp(allowance.WeeklyUntil, loc))
+	default:
+		fmt.Fprintf(w, "  limit reset: expired at %s\n", stamp(allowance.WeeklyUntil, loc))
 	}
 	if decision.Allows() {
 		fmt.Fprintln(w, "  agent starts: go on")

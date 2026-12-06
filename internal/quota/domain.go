@@ -42,12 +42,17 @@ const (
 	Weekly   Name = "weekly"
 )
 
-// Allowance is the Operator's allowance to use the rest of one 5h window
-// ("resume agent starts"): the 5h limit is 100% before FiveHourUntil, the
-// reset of that window. It never raises the weekly limit. The zero value is
-// no allowance.
+// Allowance holds what the Operator registered to raise the limits. The
+// zero value raises nothing.
 type Allowance struct {
+	// FiveHourUntil is the end of the allowance to use the rest of one 5h
+	// window ("resume agent starts"): the 5h limit is 100% before it, the
+	// reset of that window. It never raises the weekly limit.
 	FiveHourUntil time.Time
+	// WeeklyUntil is the expiry of the registered limit reset
+	// (CWK-LIMIT-014): the weekly limit is 100% before it, in place of the
+	// pace limit. It never raises the 5h limit.
+	WeeklyUntil time.Time
 }
 
 // Decision is the result of Decide.
@@ -67,15 +72,20 @@ func (d Decision) Allows() bool { return len(d.Stopped) == 0 }
 // Decide compares the usage with the limit of each window at now. The 5h
 // limit is its threshold at every time of day. A window whose reset time
 // has passed stops nothing: its usage is from before the reset. An
-// allowance that holds at now makes the 5h limit 100%.
+// allowance that holds at now makes the 5h limit 100%. A limit reset that
+// is there at now makes the weekly limit 100%.
 func Decide(usage Usage, settings config.QuotaSettings, allowance Allowance, now time.Time) Decision {
 	fiveHourLimit := float64(settings.FiveHour.Threshold)
 	if now.Before(allowance.FiveHourUntil) {
 		fiveHourLimit = 100
 	}
+	weeklyLimit := PaceLimit(settings.Weekly, usage.Weekly.ResetsAt, now)
+	if now.Before(allowance.WeeklyUntil) {
+		weeklyLimit = 100
+	}
 	d := Decision{
 		FiveHourLimit: fiveHourLimit,
-		WeeklyLimit:   PaceLimit(settings.Weekly, usage.Weekly.ResetsAt, now),
+		WeeklyLimit:   weeklyLimit,
 	}
 	if reached(usage.FiveHour, d.FiveHourLimit, now) {
 		d.Stopped = append(d.Stopped, FiveHour)
@@ -121,11 +131,12 @@ const retryMargin = time.Minute
 //
 //   - 5h: its reset.
 //   - weekly: the time at which the pace limit passes the usage, or its
-//     reset, whichever comes first.
+//     reset, whichever comes first. A usage that stops at 100%, while a
+//     limit reset is there, is at or above the target: its reset.
 //
 // When both windows stop, the later of the two times counts. The second
-// value is false when nothing stops at now, an allowance included: a new
-// allowance ends the wait at once.
+// value is false when nothing stops at now, an allowance or a limit reset
+// included: a new registration ends the wait at once.
 func NextTry(usage Usage, settings config.QuotaSettings, allowance Allowance, now time.Time) (time.Time, bool) {
 	d := Decide(usage, settings, allowance, now)
 	if d.Allows() {

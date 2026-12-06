@@ -122,6 +122,11 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "cumin run: %v\n", err)
 		return exitFailure
 	}
+	limitResetPath, err := limitResetFile()
+	if err != nil {
+		fmt.Fprintf(stderr, "cumin run: %v\n", err)
+		return exitFailure
+	}
 	stopRequestPath, err := stopRequestFile()
 	if err != nil {
 		fmt.Fprintf(stderr, "cumin run: %v\n", err)
@@ -152,6 +157,9 @@ func runRun(args []string, stdout, stderr io.Writer) int {
 		// cumin quota allow writes it; each check before a start reads it
 		// ("resume agent starts").
 		AllowancePath: allowancePath,
+		// cumin quota reset add and remove write it; each check before a
+		// start reads it (CWK-LIMIT-014).
+		LimitResetPath: limitResetPath,
 		// Only cumin run writes it, at each read of the usage
 		// (CWK-LIMIT-009, one record for each week).
 		WeeksPath: weeksPath,

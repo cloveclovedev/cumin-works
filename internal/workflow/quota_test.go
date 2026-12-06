@@ -522,6 +522,104 @@ func TestABrokenAllowanceFileWarnsOnce(t *testing.T) {
 	}
 }
 
+// registerLimitReset writes the limit reset file of the service, as cumin
+// quota reset add does.
+func registerLimitReset(t *testing.T, service *workflow.Service, expiry time.Time) {
+	t.Helper()
+	if service.LimitResetPath == "" {
+		service.LimitResetPath = filepath.Join(t.TempDir(), state.LimitResetFileName)
+	}
+	if err := state.WriteLimitReset(service.LimitResetPath, state.LimitReset{ExpiresAt: expiry}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// CWK-LIMIT-014: a weekly usage between the pace limit and 100% stops the
+// start without a limit reset. A new registration starts the agent at the
+// next poll, without waiting for the next try time.
+func TestALimitResetStartsAnAgentBelowFullWeeklyUsage(t *testing.T) {
+	sc := newScene(t)
+	sc.addPullRequest(21, sc.remoteHead, implementerSlug, true)
+	sc.setQuota(t, 0.10, sceneNow.Add(2*time.Hour), 0.90, sceneNow.Add(time.Hour))
+	service := sc.service()
+	withState(t, service)
+	sc.pollAndWait(t, service)
+	if n := sc.agentRuns(t); n != 0 {
+		t.Fatalf("%d agent runs before the limit reset, want 0", n)
+	}
+
+	registerLimitReset(t, service, sceneNow.Add(24*time.Hour))
+	sc.pollAndWait(t, service)
+	if n := sc.agentRuns(t); n != 1 {
+		t.Errorf("%d agent runs after the limit reset, want 1", n)
+	}
+}
+
+// CWK-LIMIT-014: a limit reset never passes a weekly usage of 100%, and the
+// next try time is the weekly reset: the next poll reads nothing.
+func TestALimitResetStopsAtFullWeeklyUsage(t *testing.T) {
+	sc := newScene(t)
+	sc.setQuota(t, 0.10, sceneNow.Add(2*time.Hour), 1.00, sceneNow.Add(time.Hour))
+	service := sc.service()
+	withState(t, service)
+	registerLimitReset(t, service, sceneNow.Add(24*time.Hour))
+	sc.pollAndWait(t, service)
+	sc.pollAndWait(t, service)
+
+	if n := sc.agentRuns(t); n != 0 {
+		t.Errorf("%d agent runs, want 0", n)
+	}
+	if n := sc.quotaRuns(t); n != 1 {
+		t.Errorf("%d minimal runs, want 1: the wait lasts until the weekly reset", n)
+	}
+}
+
+// CWK-LIMIT-014: at its expiry, the limit reset is no longer there, and the
+// pace limit stops the start again. The 5h threshold stays with a limit
+// reset.
+func TestALimitResetEndsAtItsExpiryAndKeepsTheFiveHourLimit(t *testing.T) {
+	for _, tt := range []struct {
+		name             string
+		fiveHour, weekly float64
+		expiry           time.Time
+	}{
+		{"at the expiry", 0.10, 0.90, sceneNow},
+		{"5h over its threshold", 0.90, 0.10, sceneNow.Add(24 * time.Hour)},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			sc := newScene(t)
+			sc.setQuota(t, tt.fiveHour, sceneNow.Add(2*time.Hour), tt.weekly, sceneNow.Add(time.Hour))
+			service := sc.service()
+			registerLimitReset(t, service, tt.expiry)
+			sc.pollAndWait(t, service)
+			if n := sc.agentRuns(t); n != 0 {
+				t.Errorf("%d agent runs, want 0", n)
+			}
+		})
+	}
+}
+
+// CWK-LIMIT-014: a limit reset file that cannot be read is no limit reset,
+// with one warning across polls.
+func TestABrokenLimitResetFileWarnsOnce(t *testing.T) {
+	sc := newScene(t)
+	sc.setQuota(t, 0.10, sceneNow.Add(2*time.Hour), 0.90, sceneNow.Add(time.Hour))
+	service := sc.service()
+	service.LimitResetPath = filepath.Join(t.TempDir(), state.LimitResetFileName)
+	if err := os.WriteFile(service.LimitResetPath, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sc.pollAndWait(t, service)
+	sc.pollAndWait(t, service)
+
+	if n := sc.agentRuns(t); n != 0 {
+		t.Errorf("%d agent runs, want 0", n)
+	}
+	if n := strings.Count(sc.logs.String(), "the limit reset file was not read"); n != 1 {
+		t.Errorf("%d warnings, want 1", n)
+	}
+}
+
 // "resume agent starts": a reading that comes in late never makes the stored time of the
 // read earlier.
 func TestALateReadingKeepsTheLaterReadTime(t *testing.T) {
