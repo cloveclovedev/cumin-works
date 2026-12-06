@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="330" viewBox="0 0 760 330" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
+    <marker id="r" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#D62728"/></marker>
+  </defs>
+  <rect width="760" height="330" fill="#ffffff"/>
+  <text x="180" y="24" text-anchor="middle" font-size="15" font-weight="bold">Before</text>
+  <text x="560" y="24" text-anchor="middle" font-size="15" font-weight="bold">After</text>
+  <line x1="370" y1="10" x2="370" y2="320" stroke="#bbb" stroke-dasharray="4 4"/>
+
+  <!-- Before -->
+  <rect x="60" y="45" width="240" height="40" rx="6" fill="#f3f3f3" stroke="#333"/>
+  <text x="180" y="70" text-anchor="middle">Check each Requirements line</text>
+  <line x1="180" y1="85" x2="180" y2="115" stroke="#333" marker-end="url(#a)"/>
+  <rect x="60" y="115" width="240" height="40" rx="6" fill="#f3f3f3" stroke="#333"/>
+  <text x="180" y="135" text-anchor="middle">List Proposed fixes and</text>
+  <text x="180" y="150" text-anchor="middle">Left after this requirement</text>
+  <line x1="180" y1="155" x2="180" y2="185" stroke="#333" marker-end="url(#a)"/>
+  <rect x="60" y="185" width="240" height="40" rx="6" fill="#f3f3f3" stroke="#333"/>
+  <text x="180" y="210" text-anchor="middle">Comment: ## Acceptance check</text>
+  <text x="180" y="255" text-anchor="middle" fill="#555">No issue is created.</text>
+  <text x="180" y="273" text-anchor="middle" fill="#555">The Assignee sorts every item by hand.</text>
+
+  <!-- After -->
+  <rect x="440" y="45" width="240" height="40" rx="6" fill="#f3f3f3" stroke="#333"/>
+  <text x="560" y="62" text-anchor="middle">Check each line, with its ID</text>
+  <text x="560" y="78" text-anchor="middle">(R&lt;n&gt;, C&lt;n&gt;, requirement ID)</text>
+  <line x1="560" y1="85" x2="560" y2="115" stroke="#D62728" stroke-width="2" marker-end="url(#r)"/>
+  <rect x="440" y="115" width="240" height="40" rx="6" fill="#fde8e8" stroke="#D62728" stroke-width="2.5"/>
+  <text x="560" y="132" text-anchor="middle">Sort each remaining item: Fix /</text>
+  <text x="560" y="148" text-anchor="middle">Needs a decision / No action</text>
+  <line x1="560" y1="155" x2="560" y2="185" stroke="#D62728" stroke-width="2" marker-end="url(#r)"/>
+  <rect x="440" y="185" width="240" height="40" rx="6" fill="#fde8e8" stroke="#D62728" stroke-width="2.5"/>
+  <text x="560" y="202" text-anchor="middle">Create fix issues (first check only,</text>
+  <text x="560" y="218" text-anchor="middle">Remaining item: &lt;ID&gt;, one risk label)</text>
+  <line x1="560" y1="225" x2="560" y2="255" stroke="#333" marker-end="url(#a)"/>
+  <rect x="440" y="255" width="240" height="40" rx="6" fill="#f3f3f3" stroke="#333"/>
+  <text x="560" y="272" text-anchor="middle">Comment: ## Acceptance check,</text>
+  <text x="560" y="288" text-anchor="middle">naming the fix issues</text>
+</svg>
