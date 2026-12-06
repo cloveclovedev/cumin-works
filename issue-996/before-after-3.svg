@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="400" viewBox="0 0 760 400" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
+    <marker id="r" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c62828"/></marker>
+  </defs>
+  <rect width="760" height="400" fill="#fff"/>
+  <text x="180" y="24" text-anchor="middle" font-size="15" font-weight="bold">Before</text>
+  <text x="560" y="24" text-anchor="middle" font-size="15" font-weight="bold">After</text>
+  <line x1="375" y1="10" x2="375" y2="390" stroke="#bbb" stroke-dasharray="4 4"/>
+  <!-- Before -->
+  <rect x="60" y="40" width="240" height="44" rx="6" fill="#f5f5f5" stroke="#333"/>
+  <text x="180" y="60" text-anchor="middle">wait-for-waiting.sh</text>
+  <text x="180" y="76" text-anchor="middle">default limit: 1500 s (25 min)</text>
+  <line x1="180" y1="84" x2="180" y2="124" stroke="#333" marker-end="url(#a)"/>
+  <text x="188" y="108">exit 124, no failed read</text>
+  <rect x="60" y="126" width="240" height="44" rx="6" fill="#f5f5f5" stroke="#333"/>
+  <text x="180" y="146" text-anchor="middle">session writes one line</text>
+  <text x="180" y="162" text-anchor="middle">"nothing new waits"</text>
+  <line x1="180" y1="170" x2="180" y2="210" stroke="#333" marker-end="url(#a)"/>
+  <rect x="60" y="212" width="240" height="36" rx="6" fill="#f5f5f5" stroke="#333"/>
+  <text x="180" y="235" text-anchor="middle">start the script again</text>
+  <text x="180" y="280" text-anchor="middle" fill="#555">a line on the screen every 25 minutes</text>
+  <!-- After -->
+  <rect x="440" y="40" width="240" height="44" rx="6" fill="#ffebee" stroke="#c62828" stroke-width="2"/>
+  <text x="560" y="60" text-anchor="middle">wait-for-waiting.sh</text>
+  <text x="560" y="76" text-anchor="middle" fill="#c62828">default limit: 28800 s (8 hours)</text>
+  <line x1="560" y1="84" x2="560" y2="210" stroke="#c62828" stroke-width="2" marker-end="url(#r)"/>
+  <text x="568" y="130" fill="#c62828">exit 124, no failed read:</text>
+  <text x="568" y="146" fill="#c62828">no text to the Maintainer</text>
+  <text x="568" y="178" fill="#555">failed reads: restart,</text>
+  <text x="568" y="194" fill="#555">then tell the Maintainer</text>
+  <rect x="440" y="212" width="240" height="36" rx="6" fill="#f5f5f5" stroke="#333"/>
+  <text x="560" y="235" text-anchor="middle">start the script again</text>
+  <text x="560" y="280" text-anchor="middle" fill="#555">failed reads and new entries:</text>
+  <text x="560" y="296" text-anchor="middle" fill="#555">still reported, as before</text>
+  <rect x="400" y="320" width="320" height="44" rx="6" fill="#ffebee" stroke="#c62828" stroke-width="2"/>
+  <text x="560" y="340" text-anchor="middle" fill="#c62828">exit 129, 130, 143 (stopped from outside):</text>
+  <text x="560" y="356" text-anchor="middle" fill="#c62828">say so, wait for the Maintainer</text>
+  <text x="180" y="342" text-anchor="middle" fill="#555">exit 129, 130, 143: no rule</text>
+</svg>
