@@ -11,7 +11,7 @@ if (stored usage read within quota.read_interval\nand not before the last remova
   :no minimal run;\nthe stored usage decides;
 else (no)
 if (stopped, the next try time is still ahead\n(from the stored usage), no new allowance (resume agent starts),\nno new limit reset, and the stored usage is\nnot from before the last removal of the limit reset) then (yes)
-  :the agent does not start, no minimal run;\nno label change, no count;
+  :the agent does not start, no minimal run;\nno label change, no count;\na weekly stop while a limit reset is there:\nnotify once to use the limit reset;
   stop
 else (no)
 endif
