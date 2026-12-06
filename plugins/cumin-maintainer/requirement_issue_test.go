@@ -182,3 +182,93 @@ func TestRequirementIssueSkill_ChecksTheDraftBeforeItOpensTheIssue(t *testing.T)
 		}
 	}
 }
+
+// When the need changes a requirement, the skill opens the pull request of
+// the requirement documents before the issue, with the content that the
+// Maintainer agreed to. The issue links to that pull request with the changed
+// IDs, and the ready label waits for its merge (CWK-REQUIRE-001,
+// CWK-REQUIRE-002, CWK-REQUIRE-006).
+func TestRequirementIssueSkill_ChangesTheRequirementDocumentsBeforeTheIssue(t *testing.T) {
+	text := readText(filepath.Join("skills", "requirement-issue"), "SKILL.md")
+
+	steps, _ := section(text, "Steps")
+	order := []string{"Find the requirement documents", "open the pull request of the documents before the draft of the issue", "Draft the title and every section", "Open the issue with `gh issue create`"}
+	last := -1
+	for _, want := range order {
+		at := strings.Index(steps, want)
+		if at <= last {
+			t.Errorf("the steps lack %q, or it stands out of the order %q", want, order)
+		}
+		last = max(last, at)
+	}
+
+	documents, ok := section(text, "The requirement documents")
+	if !ok {
+		t.Fatal("SKILL.md lacks the section \"## The requirement documents\"")
+	}
+	for _, want := range []string{
+		"When the repository has no requirement documents, say so, and go to the draft.",
+		"When the need changes no requirement, say so",
+		"Show the changed text to the Maintainer.",
+		"Commit nothing before the Maintainer agrees to the content.",
+		"Keep one topic in one pull request.",
+		"the branch, the commit, the push, the pull request",
+		"One answer allows one action.",
+		"the link to the pull request, and the IDs of the changed requirements",
+		"When the requirements have no ID, write only the link, and name no ID.",
+	} {
+		if !strings.Contains(documents, want) {
+			t.Errorf("the section \"## The requirement documents\" lacks %q", want)
+		}
+	}
+
+	// The skill reads the state of the pull request before the question of
+	// the ready label, and asks only after the merge.
+	ready, _ := section(text, "The ready label")
+	order = []string{"`gh pr view <number> --json state,mergedAt`", "Ask the question only when the state is `MERGED`.", "say that the issue waits for the merge of the pull request, and ask nothing", "Ask this question on its own"}
+	last = -1
+	for _, want := range order {
+		at := strings.Index(ready, want)
+		if at <= last {
+			t.Errorf("the section \"## The ready label\" lacks %q, or it stands out of the order %q", want, order)
+		}
+		last = max(last, at)
+	}
+
+	// The branch, the commit, the push, and the pull request each stand on
+	// their own line, only under the commands that GitHub records.
+	commands, _ := section(text, "Commands")
+	read, recorded, _ := strings.Cut(commands, "Recorded by GitHub, so ask first:")
+	lines := map[int]string{}
+	for _, command := range []string{"`git switch -c <branch>`", "`git commit -m <message>`", "`git push -u origin <branch>`", "`gh pr create --title <title> --body-file <file>`"} {
+		if strings.Contains(read, command) || !strings.Contains(recorded, command) {
+			t.Errorf("%s must stand only under the commands that GitHub records", command)
+			continue
+		}
+		for n, line := range strings.Split(recorded, "\n") {
+			if strings.HasPrefix(line, "- ") && strings.Contains(line, command) {
+				if other, ok := lines[n]; ok {
+					t.Errorf("%s and %s stand on one line: one answer allows one action", other, command)
+				}
+				lines[n] = command
+			}
+		}
+	}
+	if !strings.Contains(read, "- `gh pr view <number> --json state,mergedAt`") {
+		t.Error("the commands under \"Read, without asking\" lack the read of the state of the pull request")
+	}
+
+	// The guide lists the skill for the rule of each of these commands.
+	guide := readText(filepath.Join("..", ".."), guidePath)
+	for _, rule := range []string{"`Bash(git switch -c *)`", "`Bash(git add *)`", "`Bash(git commit *)`", "`Bash(git push -u origin *)`", "`Bash(gh pr create *)`"} {
+		found := false
+		for _, line := range strings.Split(guide, "\n") {
+			if strings.HasPrefix(line, "| "+rule+" | ") {
+				found = strings.Contains(line, "`requirement-issue`")
+			}
+		}
+		if !found {
+			t.Errorf("the row of the rule %s in the guide does not name `requirement-issue`", rule)
+		}
+	}
+}

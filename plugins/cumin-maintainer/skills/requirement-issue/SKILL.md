@@ -1,27 +1,48 @@
 ---
 name: requirement-issue
-description: Write a requirement issue with the Maintainer, open it, and add the ready label. Use when a Maintainer tells the session what they want cumin to build. The session drafts every section of the requirement issue template, checks the draft against the requirement sizing criteria of the plugin, looks for an open issue with the same content, proposes the blocked-by issues, the milestone, and the assignee, opens the issue with cumin/type/requirement after one answer, and adds cumin/status/ready only after its own question.
+description: Write a requirement issue with the Maintainer, open it, and add the ready label. Use when a Maintainer tells the session what they want cumin to build. When the need changes a requirement of the repository, the session first opens a pull request that changes the requirement documents, with the content that the Maintainer decides. The session drafts every section of the requirement issue template, checks the draft against the requirement sizing criteria of the plugin, looks for an open issue with the same content, proposes the blocked-by issues, the milestone, and the assignee, opens the issue with cumin/type/requirement after one answer, and adds cumin/status/ready only after its own question, and only after the pull request of the documents is merged.
 ---
 
 # Write a requirement issue
 
 A requirement issue decides what cumin builds. The Planner of cumin reads it and plans the work. This skill turns the need of the Maintainer into a requirement issue in the form of the requirement issue template of cumin. Then it adds `cumin/status/ready` on the word of the Maintainer, so that cumin starts the Planner.
 
-The skill reads GitHub, the clone of the current repository, and the files of this plugin only. It checks the draft before it opens the issue: the size, the same content, and the proposals.
+The skill reads GitHub, the clone of the current repository, and the files of this plugin only. It changes the requirement documents before it drafts the issue, when the need changes a requirement. It checks the draft before it opens the issue: the size, the same content, and the proposals.
 
 ## Steps
 
 1. Take the need from the conversation: what the Maintainer wants, and why. Ask only for a part that the conversation does not hold. Read the issues, the pull requests, and the files of the clone that the need names.
-2. Read the template with `cat ${CLAUDE_SKILL_DIR}/templates/requirement-issue.md`. Follow its rules.
-3. Draft the title and every section of the template, as the table under "The draft" says. Write in English.
-4. Check the size of the draft, as "The size" says. When the draft is over the criteria, show the draft with the proposed split, and open no issue before the Maintainer decides.
-5. Look for an open issue with the same content, as "The same content" says.
-6. Prepare the proposals for the blocked-by issues, the milestone, and the assignee, as "The proposals" says.
-7. Show the draft: the title, the body, the label `cumin/type/requirement`, and the proposals. Ask one question: open the issue with this text, this label, and the proposals that the Maintainer took? Change the draft as the Maintainer says, and show it again.
-8. After a yes, write the body to a temporary file outside the repository. Open the issue with `gh issue create`, as listed under "Commands". Add an option only for a proposal that the Maintainer took. Report the link of the new issue.
-9. Ask the Maintainer to check the content of the new issue on GitHub. Then ask the question under "The ready label".
-10. After a yes, add the label with `gh issue edit`, as listed under "Commands". Report the result.
-11. End with the state: the issue with its meaning, its labels, and what cumin does next.
+2. Find the requirement documents of the repository, as "The requirement documents" says. When the need changes a requirement, open the pull request of the documents before the draft of the issue. Otherwise, say why, and go to the next step.
+3. Read the template with `cat ${CLAUDE_SKILL_DIR}/templates/requirement-issue.md`. Follow its rules.
+4. Draft the title and every section of the template, as the table under "The draft" says. Write in English.
+5. Check the size of the draft, as "The size" says. When the draft is over the criteria, show the draft with the proposed split, and open no issue before the Maintainer decides.
+6. Look for an open issue with the same content, as "The same content" says.
+7. Prepare the proposals for the blocked-by issues, the milestone, and the assignee, as "The proposals" says.
+8. Show the draft: the title, the body, the label `cumin/type/requirement`, and the proposals. Ask one question: open the issue with this text, this label, and the proposals that the Maintainer took? Change the draft as the Maintainer says, and show it again.
+9. After a yes, write the body to a temporary file outside the repository. Open the issue with `gh issue create`, as listed under "Commands". Add an option only for a proposal that the Maintainer took. Report the link of the new issue.
+10. Ask the Maintainer to check the content of the new issue on GitHub. Then follow "The ready label": read the state of the pull request of the documents first.
+11. After a yes, add the label with `gh issue edit`, as listed under "Commands". Report the result.
+12. End with the state: the issue with its meaning, its labels, the pull request of the documents with its state, and what cumin does next.
+
+## The requirement documents
+
+The requirement documents are the source of truth for the Planner. When the need changes a requirement, the documents change first. Otherwise the issue asks for work that the documents do not hold.
+
+- Find the requirement documents in the clone: the instructions of the repository (`CLAUDE.md`, `AGENTS.md`) and its document index name them.
+- When the repository has no requirement documents, say so, and go to the draft.
+- When the need changes no requirement, say so with the requirements that the session read, and go to the draft.
+- When the need changes a requirement, follow these steps before the draft of the issue:
+  1. Write the change in the clone, as the rules of the repository say. Show the changed text to the Maintainer.
+  2. Ask the Maintainer to decide the content. Change it as the Maintainer says, and show it again. Commit nothing before the Maintainer agrees to the content.
+  3. Keep one topic in one pull request. When the change holds two topics, propose one pull request for each topic.
+  4. After the agreement, ask before each action, in this order: the branch, the commit, the push, the pull request. Use the commands under "Commands". One answer allows one action.
+  5. Start the branch from the default branch. When the clone is on another branch or holds other changes, say so, and ask the Maintainer first.
+  6. Write the body of the pull request to a temporary file outside the repository. Report the link of the pull request.
+- Note the IDs of the changed requirements. When the requirements have no ID, note no ID.
+- The draft of the issue names the pull request and the IDs:
+  - Under "Constraints", write one line: the link to the pull request, and the IDs of the changed requirements.
+  - Under "Requirements", start a rule that a changed requirement holds with its ID.
+  - When the requirements have no ID, write only the link, and name no ID.
 
 ## The draft
 
@@ -80,6 +101,9 @@ The session proposes the blocked-by issues, the milestone, and the assignee. The
 
 `cumin/status/ready` starts the Planner of cumin. The session adds the label only after the Maintainer has checked the content of the issue and says so.
 
+- When the issue links to a pull request of the requirement documents, read its state with `gh pr view <number> --json state,mergedAt` before the question. The Planner reads the requirement documents on the default branch.
+- Ask the question only when the state is `MERGED`. While the pull request is open, say that the issue waits for the merge of the pull request, and ask nothing. Read the state again when the Maintainer says that the pull request is merged.
+- When the pull request is closed without the merge, say so. Ask the Maintainer how to go on, and ask nothing about the label.
 - Ask this question on its own, after the issue is open: "You checked the content of the issue: add `cumin/status/ready` to it now?" Name the number and the meaning of the issue.
 - No earlier answer covers this label. The answers to the question at the start of the skill `session-start` cover only the plan of a requirement issue, never a new requirement issue. The answer that opened the issue covers only the issue.
 - When the Maintainer wants a change first, show the changed title or body. Write a changed body to a temporary file outside the repository. Change the issue with `gh issue edit` only after a question. Then ask about the label again.
@@ -123,12 +147,17 @@ Read, without asking:
 - `gh api --paginate repos/{owner}/{repo}/milestones`
 - `gh api --paginate repos/{owner}/{repo}/assignees`
 - `gh pr view <number>`
+- `gh pr view <number> --json state,mergedAt`
 
 Recorded by GitHub, so ask first:
 
+- `git switch -c <branch>`
+- `git add <files>` and `git commit -m <message>`, for the one action of the commit
+- `git push -u origin <branch>`
+- `gh pr create --title <title> --body-file <file>`
 - `gh issue create --title <title> --label cumin/type/requirement --body-file <file>`, with an option for each proposal that the Maintainer took: `--blocked-by <numbers>`, `--milestone <name>`, `--assignee <login>`
 - `gh issue edit <number> --title <title>`
 - `gh issue edit <number> --body-file <file>`
 - `gh issue edit <number> --add-label cumin/status/ready`
 
-The session runs these commands in the clone of the current repository. The new issue goes to the repository of that clone. `gh` fills `{owner}` and `{repo}` from that repository. Each file of a body is a temporary file outside the repository.
+The session runs these commands in the clone of the current repository. The new issue and the pull request go to the repository of that clone. `gh` fills `{owner}` and `{repo}` from that repository. Each file of a body is a temporary file outside the repository.
