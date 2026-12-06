@@ -550,9 +550,14 @@ type Plan struct {
 // ReviewPlan is the action "ask for the plan review": the
 // split passes the check and a sub-issue is open, so the requirement issue
 // moves from cumin/status/planning to cumin/status/awaiting-plan-review and
-// cumin notifies that the split needs a review.
+// cumin notifies that the split needs a review. The same action moves a
+// requirement issue from cumin/status/accepting when the acceptance check is
+// done and its open fix issues pass the check of the risk labels
+// (CWK-ACCEPT-004); then Fixes is true, and the notification names the fix
+// issues instead of a split.
 type ReviewPlan struct {
 	Number int
+	Fixes  bool
 }
 
 // StopSplit is the action "stop the split": the requirement
@@ -740,10 +745,14 @@ type CheckAcceptance struct {
 // StopAcceptance is the action "stop the acceptance check":
 // the requirement issue moves from cumin/status/accepting to
 // cumin/status/awaiting-decision. With Question, the Planner wrote a
-// decision request, and cumin writes no reason of its own.
+// decision request, and cumin writes no reason of its own. Otherwise Reason
+// is the sentence of the fact that held after the second request: no
+// acceptance check comment (NoAcceptanceCheckReason), or an open sub-issue
+// that has not exactly one risk label (FixIssueReason).
 type StopAcceptance struct {
 	Number   int
 	Question bool
+	Reason   string
 }
 
 // Accept is the action "ask for the acceptance": the acceptance check

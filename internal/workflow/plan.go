@@ -387,11 +387,18 @@ func (s *Service) stopAfterPlannerBlocked(ctx context.Context, log *slog.Logger,
 	return nil
 }
 
+// FixIssuesReviewReason is the reason of the notification of "ask for the
+// plan review" after an acceptance check: no split happened, and the
+// Maintainer reviews the fix issues.
+const FixIssuesReviewReason = "The fix issues of the acceptance check need a review."
+
 // reviewPlan applies "ask for the plan review": the split
 // passes the check and a sub-issue is open, so the requirement issue moves
 // from cumin/status/planning to cumin/status/awaiting-plan-review and a
 // notification goes out. The next poll no longer sees
-// cumin/status/planning, so one split sends one notification.
+// cumin/status/planning, so one split sends one notification. From
+// cumin/status/accepting, the fix issues of the acceptance check wait for
+// the review in the same way (CWK-ACCEPT-004).
 func (s *Service) reviewPlan(ctx context.Context, token string, target Target, snapshot Snapshot, settings *RepositorySettings, a ReviewPlan) error {
 	labels, err := s.moveRequirement(ctx, token, target, snapshot, a.Number, LabelAwaitingPlanReview)
 	if err != nil {
@@ -399,11 +406,15 @@ func (s *Service) reviewPlan(ctx context.Context, token string, target Target, s
 	}
 	requirement, _ := snapshot.RequirementIssue(a.Number)
 	log := s.logger().With("repository", target.Repository.String(), "issue", a.Number, "action", ActionAskForThePlanReview)
-	log.Info(string(ActionAskForThePlanReview)+": the split waits for a Maintainer", "sub_issues", len(requirement.SubIssues), "labels", labels)
+	waits, reason := "the split waits for a Maintainer", "The split of the requirement issue needs a review."
+	if a.Fixes {
+		waits, reason = "the fix issues of the acceptance check wait for a Maintainer", FixIssuesReviewReason
+	}
+	log.Info(string(ActionAskForThePlanReview)+": "+waits, "sub_issues", len(requirement.SubIssues), "labels", labels)
 	s.clearRequirementState(log, target.Repository.String(), a.Number)
 	s.notify(ctx, log, settings.notificationOn(), notify.Notification{
 		Action:     string(ActionAskForThePlanReview),
-		Reason:     "The split of the requirement issue needs a review.",
+		Reason:     reason,
 		Repository: target.Repository.String(),
 		Subject:    fmt.Sprintf("issue #%d", a.Number),
 		Link:       github.IssueURL(target.Repository.Owner, target.Repository.Name, a.Number),

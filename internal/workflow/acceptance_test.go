@@ -645,3 +645,141 @@ func TestAwaitingPlanReview_AnAcceptanceCommentAfterTheLastCloseRequestsNothing(
 		t.Errorf("labels of #6 = %v, want %v", got, want)
 	}
 }
+
+// fixIssue adds an open fix issue of the acceptance check to the requirement
+// issue #6, with the labels.
+func fixIssue(sc *scene, number int, labels ...string) {
+	sc.fake.AddIssue(sc.repo, &githubtest.Issue{Number: number, Parent: 6, Title: subIssueTitle, Labels: labels})
+}
+
+// assertPlanReviewAsked checks that the requirement issue #6 waits for the
+// plan review, with one notification that names the fix issues and the
+// given count of agent runs.
+func assertPlanReviewAsked(t *testing.T, sc *scene, runs int) {
+	t.Helper()
+	if n := sc.agentRuns(t); n != runs {
+		t.Errorf("%d agent runs, want %d", n, runs)
+	}
+	want := []string{githubtest.RequirementLabel, "cumin/status/awaiting-plan-review"}
+	if got := requirementLabels(t, sc); !slices.Equal(got, want) {
+		t.Errorf("labels of #6 = %v, want %v", got, want)
+	}
+	messages := sc.messagesExceptWaiting()
+	if len(messages) != 1 || !strings.Contains(messages[0], "ask for the plan review") || !strings.Contains(messages[0], "issue #6") ||
+		!strings.Contains(messages[0], workflow.FixIssuesReviewReason) {
+		t.Errorf("notifications = %v, want one that asks for the plan review of #6", messages)
+	}
+}
+
+// CWK-ACCEPT-004 at the poll: the acceptance check comment exists, and the
+// open fix issues each have one risk label. The requirement issue goes to
+// cumin/status/awaiting-plan-review with one notification across polls, not
+// to cumin/status/awaiting-acceptance (CWK-ACCEPT-003).
+func TestAccepting_OpenFixIssuesWithOneRiskLabelAskForThePlanReview(t *testing.T) {
+	sc, closedAt := acceptingScene(t, cliOptions{fixture: "planner-done.jsonl"})
+	fixIssue(sc, 11, "risk/low")
+	fixIssue(sc, 12, "risk/medium")
+	acceptanceComment(sc, closedAt.Add(30*time.Minute), plannerLogin)
+
+	service := sc.service()
+	sc.pollAndWait(t, service)
+	sc.pollAndWait(t, service)
+
+	assertPlanReviewAsked(t, sc, 0)
+}
+
+// CWK-ACCEPT-004 at the end of a Planner run: the Planner creates a fix
+// issue with one risk label and writes the comment during its run. The end
+// of the run moves the requirement issue to
+// cumin/status/awaiting-plan-review with one notification, and a restart
+// asks nothing again.
+func TestTheEndOfTheAcceptanceCheckSendsOpenFixIssuesToThePlanReview(t *testing.T) {
+	sc, closedAt := newAcceptanceScene(t, cliOptions{fixture: "planner-done.jsonl", holds: true})
+	service := sc.service()
+	if err := service.Poll(t.Context()); err != nil {
+		t.Fatalf("Poll: %v", err)
+	}
+	waitForAgentRun(t, sc)
+
+	fixIssue(sc, 11, "risk/low")
+	acceptanceComment(sc, closedAt.Add(30*time.Minute), plannerLogin)
+	sc.release(t)
+	service.Wait()
+	sc.pollAndWait(t, sc.service())
+
+	assertPlanReviewAsked(t, sc, 1)
+}
+
+// CWK-ACCEPT-005 and CWK-ACCEPT-006: the acceptance check comment exists,
+// but an open fix issue has no risk label, or two. cumin starts the Planner
+// once more. The fake Planner changes nothing, so the end of that run stops
+// the acceptance check with one note that names the fix issue, and one
+// notification. A later poll starts nothing.
+func TestAccepting_AnOpenFixIssueWithoutOneRiskLabelIsCheckedOnceMoreAndThenStops(t *testing.T) {
+	tests := []struct {
+		name    string
+		labels  []string
+		failure workflow.SplitFailure
+	}{
+		{"no risk label", nil, workflow.SplitNoRiskLabel},
+		{"two risk labels", []string{"risk/low", "risk/high"}, workflow.SplitTwoRiskLabels},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			sc, closedAt := acceptingScene(t, cliOptions{fixture: "planner-done.jsonl"})
+			fixIssue(sc, 11, "risk/low")
+			fixIssue(sc, 12, tt.labels...)
+			acceptanceComment(sc, closedAt.Add(30*time.Minute), plannerLogin)
+			path := filepath.Join(t.TempDir(), "state.json")
+
+			sc.pollAndWait(t, sc.serviceWithState(path))
+			sc.pollAndWait(t, sc.serviceWithState(path))
+
+			if n := sc.agentRuns(t); n != 1 {
+				t.Errorf("%d agent runs, want 1 (the request again)", n)
+			}
+			want := []string{githubtest.RequirementLabel, "cumin/status/awaiting-decision"}
+			if got := requirementLabels(t, sc); !slices.Equal(got, want) {
+				t.Errorf("labels of #6 = %v, want %v", got, want)
+			}
+			reason := workflow.FixIssueReason(workflow.SplitVerification{Failure: tt.failure, SubIssue: 12})
+			if !strings.Contains(reason, "#12") {
+				t.Errorf("the reason %q does not name the fix issue #12", reason)
+			}
+			comments := sc.fake.Comments(sc.repo, 6)
+			var notes int
+			for _, comment := range comments {
+				if strings.Contains(comment.Body, reason) {
+					notes++
+				}
+			}
+			if notes != 1 {
+				t.Errorf("the comments of #6 = %+v, want one stop note with the reason %q", comments, reason)
+			}
+			messages := sc.messagesExceptWaiting()
+			if len(messages) != 1 || !strings.Contains(messages[0], reason) {
+				t.Errorf("notifications = %v, want one with the reason", messages)
+			}
+		})
+	}
+}
+
+// A closed sub-issue with a wrong risk label changes no decision: with the
+// comment after the last close and every sub-issue closed, cumin asks for
+// the acceptance (CWK-ACCEPT-003).
+func TestAccepting_AClosedSubIssueWithAWrongRiskLabelStillAsksForTheAcceptance(t *testing.T) {
+	sc, closedAt := acceptingScene(t, cliOptions{fixture: "planner-done.jsonl"})
+	sc.fake.AddIssue(sc.repo, &githubtest.Issue{Number: 11, Parent: 6, Title: subIssueTitle, Closed: true, ClosedAt: closedAt, Labels: []string{"risk/low", "risk/high"}})
+	sc.fake.AddIssue(sc.repo, &githubtest.Issue{Number: 12, Parent: 6, Title: subIssueTitle, Closed: true, ClosedAt: closedAt})
+	acceptanceComment(sc, closedAt.Add(30*time.Minute), plannerLogin)
+
+	sc.pollAndWait(t, sc.service())
+
+	if n := sc.agentRuns(t); n != 0 {
+		t.Errorf("%d agent runs, want none", n)
+	}
+	want := []string{githubtest.RequirementLabel, "cumin/status/awaiting-acceptance"}
+	if got := requirementLabels(t, sc); !slices.Equal(got, want) {
+		t.Errorf("labels of #6 = %v, want %v", got, want)
+	}
+}

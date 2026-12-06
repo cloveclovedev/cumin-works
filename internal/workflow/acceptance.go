@@ -2,8 +2,9 @@ package workflow
 
 // This file applies the acceptance check of a requirement issue: "request
 // the acceptance check", the run of the check, and the way out of
-// cumin/status/accepting ("ask for the acceptance", the request again,
-// "stop the acceptance check"). It also reads the acceptance check comment.
+// cumin/status/accepting ("ask for the acceptance", "ask for the plan
+// review" of the fix issues, the request again, "stop the acceptance
+// check"). It also reads the acceptance check comment.
 // plan.go holds the Planner request and the Planner run that this file
 // uses. docs/ja/designs/acceptance-check/index.md holds the design.
 
@@ -28,7 +29,8 @@ import (
 // again. No ready of a Maintainer is needed.
 //
 // With Again, it applies "request the acceptance check again": the issue is
-// already in cumin/status/accepting, and the Planner left no result. The
+// already in cumin/status/accepting, and the Planner left no acceptance
+// check comment, or left an open sub-issue without exactly one risk label. The
 // count of the state file is raised when the run is about to start
 // (runPlanner), so that the request is sent once for each stay in
 // cumin/status/accepting, and a start that failed does not use it up. The
@@ -56,7 +58,7 @@ func (s *Service) checkAcceptance(ctx context.Context, token string, target Targ
 	if a.Again {
 		req.again, req.count = true, true
 		req.sessionID = s.State.Issue(repository, a.Number).SessionID
-		s.logger().Info(string(ActionRequestTheAcceptanceCheckAgain)+": the Planner left no acceptance check comment; the acceptance check is requested again",
+		s.logger().Info(string(ActionRequestTheAcceptanceCheckAgain)+": "+acceptanceAgainReason,
 			"repository", repository, "issue", a.Number)
 		return s.goPlanner(ctx, target, settings, a.Number, req)
 	}
@@ -83,7 +85,8 @@ func (s *Service) moveToAccepting(ctx context.Context, token string, target Targ
 }
 
 // runAcceptanceCheck runs the acceptance check, and decides its end as the
-// poll does: it reads the requirement issue again, and AcceptanceEnd decides
+// poll does (ask for the acceptance, ask for the plan review, the request
+// again, or stop the acceptance check): it reads the requirement issue again, and AcceptanceEnd decides
 // from the facts on GitHub. So every end is the same case: a done result, an
 // abnormal end, and a run that a restart of cumin cut off, which the next
 // poll finds. Only a blocked result is not read from GitHub: cumin posts the
@@ -136,6 +139,11 @@ func (s *Service) runAcceptanceCheck(ctx context.Context, log *slog.Logger, targ
 				log.Error("the requirement issue was not moved; the next poll decides again", "error", err.Error())
 			}
 			return
+		case ReviewPlan:
+			if err := s.reviewPlan(ctx, token, target, snapshot, settings, a); err != nil {
+				log.Error("the requirement issue was not moved; the next poll decides again", "error", err.Error())
+			}
+			return
 		case StopAcceptance:
 			if err := s.stopAcceptance(ctx, token, target, snapshot, settings, a); err != nil {
 				log.Error("the requirement issue was not moved; the next poll decides again", "error", err.Error())
@@ -153,13 +161,17 @@ func (s *Service) runAcceptanceCheck(ctx context.Context, log *slog.Logger, targ
 			again, counted = true, true
 			action = ActionRequestTheAcceptanceCheckAgain
 			request.SessionID = s.State.Issue(repository, number).SessionID
-			log.Info(string(ActionRequestTheAcceptanceCheckAgain) + ": the Planner left no acceptance check comment; the acceptance check is requested again")
+			log.Info(string(ActionRequestTheAcceptanceCheckAgain) + ": " + acceptanceAgainReason)
 		default:
 			log.Info(string(action)+": the end of the acceptance check was not decided; the next poll decides", "labels", requirement.Labels)
 			return
 		}
 	}
 }
+
+// acceptanceAgainReason is the log line of "request the acceptance check
+// again".
+const acceptanceAgainReason = "the Planner left no acceptance check comment, or an open sub-issue has not exactly one risk label; the acceptance check is requested again"
 
 // NoAcceptanceCheckReason is the sentence of "stop the acceptance check"
 // when the Planner left no comment after two requests.
@@ -169,7 +181,7 @@ const NoAcceptanceCheckReason = "The Planner left no acceptance check comment. c
 // requirement issue moves from cumin/status/accepting to
 // cumin/status/awaiting-decision, and a notification goes out. After a
 // question of the Planner, its comment holds the reason, and cumin writes
-// none. Otherwise cumin writes the reason on the issue.
+// none. Otherwise cumin writes the reason of the action on the issue.
 //
 // The label moves first. When that fails, nothing else happens: the state
 // file keeps the count of the second request, so the next poll decides the
@@ -182,13 +194,13 @@ func (s *Service) stopAcceptance(ctx context.Context, token string, target Targe
 	}
 	s.clearRequirementState(log, target.Repository.String(), a.Number)
 	if !a.Question {
-		log.Info(string(ActionStopTheAcceptanceCheck)+": the Planner left no acceptance check comment after two requests; the issue waits for a Maintainer", "labels", labels)
+		log.Info(string(ActionStopTheAcceptanceCheck)+": the acceptance check did not end after two requests; the issue waits for a Maintainer", "reason", a.Reason, "labels", labels)
 		s.stopForMaintainer(ctx, log, target, settings, stop{
 			action:    ActionStopTheAcceptanceCheck,
 			issue:     a.Number,
 			labelDone: true,
-			reason:    NoAcceptanceCheckReason,
-			comment:   StopNote(ActionStopTheAcceptanceCheck, NoAcceptanceCheckReason, 0, true),
+			reason:    a.Reason,
+			comment:   StopNote(ActionStopTheAcceptanceCheck, a.Reason, 0, true),
 		})
 		return nil
 	}

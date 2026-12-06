@@ -155,13 +155,17 @@ func checked(requirement RequirementIssue) bool {
 // cumin during the check loses nothing (docs/ja/designs/acceptance-check/index.md,
 // the topic on the four ways out of cumin/status/accepting).
 //
-//   - An acceptance check comment after the last close: ask for the
-//     acceptance (Accept).
+//   - An acceptance check comment after the last close, and every
+//     sub-issue closed: ask for the acceptance (Accept).
+//   - An acceptance check comment after the last close, and each open
+//     sub-issue (a fix issue of the Planner) with exactly one risk label
+//     (VerifyFixIssues): ask for the plan review (ReviewPlan).
 //   - A decision request of the Planner, written after the issue got
 //     cumin/status/accepting: stop the acceptance check.
-//   - Neither comment: request the acceptance check again, once for each
-//     stay in cumin/status/accepting. The second time, stop the acceptance
-//     check.
+//   - No such comment, or an open sub-issue without exactly one risk
+//     label: request the acceptance check again, once for each stay in
+//     cumin/status/accepting. The second time, stop the acceptance check
+//     with the reason of the fact that still holds.
 //
 // It returns nil while the Planner runs, in every other state, while the
 // comments or the label times were not read, and while the status label
@@ -170,15 +174,21 @@ func AcceptanceEnd(requirement RequirementIssue, running bool) Action {
 	if statusLabel(requirement.Labels) != LabelAccepting || running || !statusCounts(requirement) || !requirement.CommentsRead {
 		return nil
 	}
+	done := checked(requirement)
+	fixes := VerifyFixIssues(requirement)
 	switch {
-	case checked(requirement):
+	case done && fixes.Passed && SplitStatus(requirement) == LabelAccepting:
 		return Accept{Number: requirement.Number}
+	case done && fixes.Passed:
+		return ReviewPlan{Number: requirement.Number, Fixes: true}
 	case !requirement.LabelTimesRead:
 		return nil
 	case !requirement.QuestionAt.IsZero() && !requirement.QuestionAt.Before(requirement.ReviewAt):
 		return StopAcceptance{Number: requirement.Number, Question: true}
+	case requirement.AcceptanceRequestedAgain && done:
+		return StopAcceptance{Number: requirement.Number, Reason: FixIssueReason(fixes)}
 	case requirement.AcceptanceRequestedAgain:
-		return StopAcceptance{Number: requirement.Number}
+		return StopAcceptance{Number: requirement.Number, Reason: NoAcceptanceCheckReason}
 	}
 	return CheckAcceptance{Number: requirement.Number, Again: true}
 }
