@@ -95,6 +95,10 @@ type Service struct {
 	// ("resume agent starts", when the Operator allows to use up the 5-hour
 	// window). Each check before a start reads it. Empty means no allowance.
 	AllowancePath string
+	// LimitResetPath is the limit reset file that `cumin quota reset add`
+	// writes (CWK-LIMIT-013). Each check before a start reads it, as
+	// AllowancePath. Empty means no limit reset.
+	LimitResetPath string
 	// WeeksPath is the week record file (CWK-LIMIT-009, one record for
 	// each week). Each read of the usage that succeeds updates it. Empty
 	// means that cumin keeps no week record.

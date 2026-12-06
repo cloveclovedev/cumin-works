@@ -8,10 +8,10 @@ skinparam defaultFontName sans-serif
 start
 :Quota:;
 if (the state file holds a usage?) then (yes)
-  :read at <time>\n5h window and weekly window: used, limit, reset time\nallowance, only while it holds;
+  :read at <time>\n5h window and weekly window: used, limit that applies now, reset time\nallowance, only while it holds\nlimit reset: none, or 100% until <expiry>, or expired at <expiry>;
   :agent starts: go on\nor\nagent starts: stopped by the <window> window, next try at <time>;
 else (no)
-  :not read yet\n(no line of a window, no line "agent starts");
+  :not read yet\nlimit reset: the same line as above\n(no line of a window, no line "agent starts");
 endif
 :Weeks:\nresets at <time> (current week): <usage> used, target <target>,\nagent starts stopped for 5h <time>, weekly <time>, unread <time>\nthe same line for each record of the last status.weeks weeks, newest first\n(a week without a record has no line, but it counts as one of the weeks;\nno record to show: none; no file, or a broken file: one line);
 if (a stop after the current runs is requested?) then (yes)

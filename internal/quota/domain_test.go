@@ -252,6 +252,43 @@ func TestAnAllowanceLiftsOnlyTheFiveHourLimit(t *testing.T) {
 	}
 }
 
+// CWK-LIMIT-014: while a limit reset is there, the weekly limit is 100% in
+// place of the pace limit. At its expiry and after it, the pace limit
+// applies again. The 5h limit stays the same.
+func TestALimitResetLiftsOnlyTheWeeklyLimit(t *testing.T) {
+	now := weekStart().Add(24 * time.Hour) // the pace limit is 85 x 2/7, about 24%
+	expiry := now.Add(time.Hour)
+	reset := Allowance{WeeklyUntil: expiry}
+	usage := func(fiveHour, weekly float64) Usage {
+		return Usage{
+			FiveHour: Window{Utilization: fiveHour, ResetsAt: now.Add(2 * time.Hour)},
+			Weekly:   Window{Utilization: weekly, ResetsAt: weeklyReset},
+		}
+	}
+	pace := PaceLimit(defaults.Weekly, weeklyReset, now)
+	if d := Decide(usage(0.10, 0.50), defaults, reset, now); !d.Allows() || d.WeeklyLimit != 100 {
+		t.Errorf("weekly between the pace limit and 100%% with a limit reset: %+v, want a start at a limit of 100", d)
+	}
+	if d := Decide(usage(0.10, 0.50), defaults, Allowance{}, now); d.Allows() || !near(d.WeeklyLimit, pace) {
+		t.Errorf("weekly between the pace limit and 100%% without a limit reset: %+v, want stopped at the pace limit %v", d, pace)
+	}
+	if d := Decide(usage(0.10, 0.50), defaults, Allowance{WeeklyUntil: now}, now); d.Allows() || !near(d.WeeklyLimit, pace) {
+		t.Errorf("a limit reset at its expiry: %+v, want stopped at the pace limit %v", d, pace)
+	}
+	if d := Decide(usage(0.10, 0.50), defaults, Allowance{WeeklyUntil: now.Add(-time.Minute)}, now); d.Allows() {
+		t.Errorf("a limit reset after its expiry: %+v, want stopped", d)
+	}
+	if d := Decide(usage(0.90, 0.10), defaults, reset, now); d.Allows() || d.FiveHourLimit != 85 || d.Stopped[0] != FiveHour {
+		t.Errorf("5h over its threshold with a limit reset: %+v, want stopped by the 5h window at 85", d)
+	}
+	if _, ok := NextTry(usage(0.10, 0.50), defaults, reset, now); ok {
+		t.Error("a new limit reset does not end the wait")
+	}
+	if next, ok := NextTry(usage(0.10, 1.00), defaults, reset, now); !ok || !next.Equal(weeklyReset) {
+		t.Errorf("weekly at 100%% with a limit reset: next try %v %v, want the weekly reset %v", next, ok, weeklyReset)
+	}
+}
+
 // CWK-LIMIT-003: a stored usage is new enough for quota.read_interval
 // after its read, the end included. A missing time of the read and a time
 // after now are not new enough.

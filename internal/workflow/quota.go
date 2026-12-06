@@ -40,6 +40,9 @@ type quotaNotices struct {
 	// allowanceWarning is the last reason why the allowance file was not
 	// read, so that the same reason is logged once.
 	allowanceWarning string
+	// limitResetWarning is the last reason why the limit reset file was
+	// not read, so that the same reason is logged once.
+	limitResetWarning string
 }
 
 // causeUnread is the cause of a stop when the usage was not read. The
@@ -524,27 +527,42 @@ func (s *Service) nextTry() (time.Time, bool) {
 }
 
 // allowance reads the allowance file that `cumin quota allow` writes ("resume
-// agent starts").
-// cumin reads it at every check, so that a new allowance counts at the next
-// poll. A file that cannot be read is no allowance, with one warning that
-// names the path, until the reason changes.
+// agent starts") and the limit reset file that `cumin quota reset add`
+// writes (CWK-LIMIT-014).
+// cumin reads them at every check, so that a new registration counts at the
+// next poll. A file that cannot be read is no registration, with one warning
+// that names the path, until the reason changes.
 func (s *Service) allowance(log *slog.Logger) quota.Allowance {
-	if s.AllowancePath == "" {
-		return quota.Allowance{}
+	var allowance quota.Allowance
+	if s.AllowancePath != "" {
+		read, err := state.ReadAllowance(s.AllowancePath)
+		if s.warnOnce(&s.quota.allowanceWarning, err) {
+			log.Warn("the allowance file was not read; cumin goes on without an allowance", "path", s.AllowancePath, "error", err.Error())
+		}
+		allowance.FiveHourUntil = read.FiveHourUntil
 	}
-	read, err := state.ReadAllowance(s.AllowancePath)
+	if s.LimitResetPath != "" {
+		read, err := state.ReadLimitReset(s.LimitResetPath)
+		if s.warnOnce(&s.quota.limitResetWarning, err) {
+			log.Warn("the limit reset file was not read; cumin goes on without a limit reset", "path", s.LimitResetPath, "error", err.Error())
+		}
+		allowance.WeeklyUntil = read.ExpiresAt
+	}
+	return allowance
+}
+
+// warnOnce keeps the reason of err in last, and reports whether the reason
+// is new, so that the same reason is logged once.
+func (s *Service) warnOnce(last *string, err error) bool {
 	s.quotaMu.Lock()
-	warn := err != nil && err.Error() != s.quota.allowanceWarning
+	defer s.quotaMu.Unlock()
 	if err == nil {
-		s.quota.allowanceWarning = ""
-	} else {
-		s.quota.allowanceWarning = err.Error()
+		*last = ""
+		return false
 	}
-	s.quotaMu.Unlock()
-	if warn {
-		log.Warn("the allowance file was not read; cumin goes on without an allowance", "path", s.AllowancePath, "error", err.Error())
-	}
-	return quota.Allowance{FiveHourUntil: read.FiveHourUntil}
+	warn := err.Error() != *last
+	*last = err.Error()
+	return warn
 }
 
 func (s *Service) quotaSettings() config.QuotaSettings {
