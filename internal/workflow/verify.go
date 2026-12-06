@@ -245,7 +245,29 @@ func VerifySplit(requirement RequirementIssue) SplitVerification {
 	if len(requirement.SubIssues) == 0 {
 		return SplitVerification{Failure: SplitNoSubIssue}
 	}
-	subs := slices.Clone(requirement.SubIssues)
+	return verifyRiskLabels(requirement.SubIssues)
+}
+
+// VerifyFixIssues applies the check of the risk labels to the open
+// sub-issues of a requirement issue after its acceptance check
+// (CWK-ACCEPT-004, CWK-ACCEPT-005): every open sub-issue carries exactly
+// one risk/* label. A closed sub-issue is not checked, and with no open
+// sub-issue the check passes.
+func VerifyFixIssues(requirement RequirementIssue) SplitVerification {
+	var open []SubIssue
+	for _, sub := range requirement.SubIssues {
+		if !sub.Closed {
+			open = append(open, sub)
+		}
+	}
+	return verifyRiskLabels(open)
+}
+
+// verifyRiskLabels checks that every sub-issue carries exactly one risk/*
+// label, lowest number first, so the same issues always name the same
+// failure.
+func verifyRiskLabels(subIssues []SubIssue) SplitVerification {
+	subs := slices.Clone(subIssues)
 	slices.SortFunc(subs, func(a, b SubIssue) int { return a.Number - b.Number })
 	for _, sub := range subs {
 		risks := len(riskLabels(sub.Labels))
