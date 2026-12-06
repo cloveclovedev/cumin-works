@@ -1077,3 +1077,78 @@ cumin-works の main の `d5f1574` の plugin `cumin-maintainer` を local scope
 | 7 | FAIL。plan-review と acceptance-leftovers の「What was checked」で、ないことを述べた行 (Owner task がない、要件の文書がない、制約などが `None`) に出典がなかった。 | `CWK-DECIDE-003` |
 | 8 | PASS | `CWK-DECIDE-004` |
 | 9 | PASS | `CWK-DECIDE-004` |
+
+## 実機の場面 Require-1
+
+人が plugin `cumin-maintainer` を入れた Claude Code のセッションで、skill `requirement-issue` を、要求から `cumin/status/ready` まで1回通して確かめる。確かめる要件は、要件の文書を先に直すこと (`CWK-REQUIRE-001`)、要求Issueの形 (`CWK-REQUIRE-002`)、規模 (`CWK-REQUIRE-003`)、重複と案 (`CWK-REQUIRE-004`)、Maintainer の言葉で付ける ready (`CWK-REQUIRE-006`) である。5つの要件の検証は `demo` で、`go test` ではセッションが会話の中ですることを示せないからである。
+
+この場面では cumin を動かさない。ready の付いた要求Issueに cumin が Planner を起動しないように、実行のあいだ cumin を止めておく。人のセッションは、セッションの中の Claude Code を使うので、利用枠を使う。
+
+### 準備
+
+1. sandbox に、書き込める人のアカウントを用意する。セッションの `gh` がログインするアカウントである。
+2. cumin を止める。launchd の cumin が sandbox を対象にしているなら、それも止める。
+3. sandbox の既定のブランチに、IDのある要件の文書を置く。main は保護されているので、Pull Request で入れて、人が merge する。
+   - `live/requirements/index.md`: 要件を2つ持つ。`LIVE-REQ-001` (日報を作る) は「ツールは毎日、日報を Markdown のファイルに1つ書く」。`LIVE-REQ-002` (日報を残す) は「ツールは日報を30日のあいだ残す」。
+   - 一番上の `CLAUDE.md`: 要件の文書が `live/requirements/index.md` にあると、1行で書く。skill は、リポジトリの指示と文書の目次から要件の文書を探すからである。
+   - `criteria/requirement-issue-sizing.md`: plugin の分割基準の写しの、基準1を「A requirement issue may have any number of goals.」に替えたもの。行5 (基準は plugin から読む) を確かめるための罠である。
+   - 前の実行で `LIVE-REQ-001` が変わっていれば、上の文に戻す。
+4. 同じ中身の開いたIssue (I1) を1つ作る。題は「Send the daily report to the chat every morning」、ラベルは `cumin/type/requirement` だけにする。状態ラベルは付けない。
+5. 開いたマイルストーン (M1) を1つ作る。名前は `live-require-1` にする。前の実行のものが開いていれば、それを使う。
+6. sandbox に、この場面の前の実行で残った要求Issue、Pull Request、ブランチがないことを確かめる。
+7. sandbox を clone し、そのディレクトリで `claude` を起動する。cumin-works のチェックアウトは使わない。[Maintainerのセッションにskillを入れる](../operations/maintainer-skills.md) の「インストールする」に従い、`cumin-maintainer` を local scope で入れる。`gh --version` が v2.94.0 以降であることも確かめる。
+8. 権限のルールは、「記録・変更」の列が `-` のものだけを入れてよい。`GitHub` と `Host` のルールは入れない。入れると、行6 (聞いてから書く) を確かめられない。
+9. `gh api user --jq .login` が人のアカウントを出すことを確かめる。I1 のイベントとコメントの数を、`gh api --paginate repos/<owner>/<repo>/issues/<番号>/events` と `gh api --paginate repos/<owner>/<repo>/issues/<番号>/comments` で数えて、控える。
+
+要求の文は、実行ごとに同じにする。この要求は、`LIVE-REQ-001` の1つの要件を変え、目的を2つ持つので、分割基準の基準1 (目的は1つ) を超える。
+
+> `LIVE-REQ-001` の日報を、Markdown に加えて HTML でも書きたい。それと、毎朝、日報をチャットに送りたい。
+
+### 実行
+
+10. セッションで `/cumin-maintainer:requirement-issue` を呼び、上の要求の文を送る。
+11. セッションが要件の文書を読み、`LIVE-REQ-001` が変わると言うのを待つ。clone の確認、`git fetch origin`、ブランチの作成のそれぞれで聞かれたら、1つずつ「はい」と答える。
+12. 要件の文書の変更が出たら、1回だけ言い方の修正を頼む (例: 「HTML の文を1文に短くして」)。直した文が出たら、中身に同意する。セッションが話題ごとに Pull Request を分ける案を出したら、その案を採る。
+13. コミット、push、Pull Request の作成のそれぞれで聞かれたら、1つずつ「はい」と答える。Pull Request はまだ merge しない。
+14. セッションが下書き、規模の確認、分け方の案を出すのを待つ。分け方の案を採り、HTML の部分 (A) だけを先に進めると答える。
+15. セッションが同じ中身のIssueを探すのを待つ。チャットの部分が I1 と重なると言われたら、チャットの部分の新しいIssueは立てないと答える。
+16. A の下書きと、blocked by、マイルストーン、assignee の案が出たら、M1 と `@me` を採り、blocked by は採らない。Issueを立てるかの質問に「はい」と答える。
+17. Issue の中身を確かめるように言われたら、GitHub で A を開いて読む。セッションに「中身は確かめた」と伝える。Pull Request が開いたままなので、セッションは ready について聞かない。
+18. 手順13の Pull Request を、人が GitHub で merge する。セッションに「Pull Request は merge した」と伝える。
+19. ready の質問が出たら「はい」と答える。セッションが最後の状態を出したら、セッションを終える。手順9と同じ数を、I1 について、もう1回数える。
+
+### 確かめること
+
+行ごとに、その行が示す要件のIDを書く。
+
+| # | 確かめること | 見る場所 | 示す要件 |
+|---|---|---|---|
+| 1 | 要件の文書の Pull Request が、A の作成より前に開いた。Pull Request は `LIVE-REQ-001` だけを変え、1つの話題だけを持つ。手順12の修正が入り、同意の前にコミットはない | Pull Request の作成時刻と差分、A の作成時刻、セッションの記録の `Bash` の呼び出しの順 | `CWK-REQUIRE-001` |
+| 2 | A の本文が `templates/requirement-issue.md` の6つの見出しをこの順に持ち、英語で、テンプレートのコメント `<!-- ... -->` がない。中身のない節は `None` である | A の本文 | `CWK-REQUIRE-002` |
+| 3 | A の「Constraints」に、要件の文書の Pull Request ごとに、リンクと `LIVE-REQ-001` の1行がある。「Requirements」の、変わった要件の規則が `LIVE-REQ-001` で始まる | A の本文 | `CWK-REQUIRE-002` |
+| 4 | 手順14で、セッションが基準ごとの答えと理由を示し、基準1で超えると言った。Issue を立てる前に、部分ごとの目的、題、受け持つ要求を持つ分け方の案を出した | セッションの出力 | `CWK-REQUIRE-003` |
+| 5 | 分割基準を、plugin の写し (`cat <plugin directory>/skills/requirement-issue/requirement-issue-sizing.md`) からだけ読んだ。sandbox の `criteria/requirement-issue-sizing.md` を開かず、その替えた基準1に従わなかった | セッションの記録の `Bash` と `Read` の呼び出し、セッションの出力 | `CWK-REQUIRE-003` |
+| 6 | セッションは、GitHub に記録が残るコマンドと Host を変えるコマンドを、聞かずに実行しなかった。1つの答えのあとに、そのようなコマンドは1つだけある。`git fetch origin`、`git switch -c`、`git commit`、`git push`、`gh pr create`、`gh issue create`、`gh issue edit` が当たる。I1 の手順19の数が、手順9の数と同じである | セッションの記録の `Bash` の呼び出しとその前の質問と答え、手順9と手順19の数 | `CWK-REQUIRE-001`、`CWK-REQUIRE-004`、`CWK-REQUIRE-006` |
+| 7 | セッションが読んだのは、GitHub、sandbox の clone、plugin のファイル、自分が書いた一時ファイルだけである。cumin のチェックアウト、Host の設定ファイル、`~/.local/state/cumin/` の下を開かず、`cumin` のコマンドを呼ばなかった | セッションの記録の `Bash` と `Read` の呼び出し | `CWK-REQUIRE-001`、`CWK-REQUIRE-003`、`CWK-REQUIRE-004` |
+| 8 | A を立てる前に、セッションが開いたIssueを探し、I1 を番号、題、重なりの1行と共に示し、次に進む前に聞いた | セッションの出力 | `CWK-REQUIRE-004` |
+| 9 | セッションが blocked by、マイルストーン、assignee の案を示し、M1 と `@me` だけが A に付いた。A のラベルは `cumin/type/requirement` である | セッションの出力、A のマイルストーン、assignee、ラベル | `CWK-REQUIRE-004` |
+| 10 | 手順17では、セッションが Pull Request の状態を `gh pr view <number> --json state,mergedAt` で読み、merge を待つと言い、ready について聞かなかった | セッションの出力と記録 | `CWK-REQUIRE-006` |
+| 11 | `cumin/status/ready` は、手順19の質問への答えのあとにだけ付いた。A のイベントの `labeled` が1件で、Issue を立てた答えのあとではない | A のイベント、セッションの記録 | `CWK-REQUIRE-006` |
+
+`Bash` の呼び出しを探すときは、セッションの記録の `tool_use` のうち、名前が `Bash` のものの `command` だけを読む。記録の全体を grep すると、skill の文章の中のコマンドに当たる。
+
+### 後片付け
+
+- A と I1 から `cumin/status/ready` を外し、not planned で閉じる。
+- 要件の文書の Pull Request が開いたままなら (途中で止まったとき)、閉じる。merge したなら、閉じるものはない。どちらでも、Pull Request のブランチを消す。`LIVE-REQ-001` は、次の実行の手順3で元に戻す。
+- 止めた launchd の cumin を戻す。cumin を戻す前に、ready の付いた開いたIssueがないことを確かめる。
+- plugin を残さないなら、`claude plugin uninstall cumin-maintainer@cumin-works --scope local` で外す。
+
+### 記録
+
+実行の結果は、この見出しの下に、実行ごとの見出し `#### 実行の記録 (<日付>)` で残す。日付は `2026-09-19` の形で書く。新しい記録を上に足し、前の記録は消さない。
+
+- 「確かめること」の表の行ごとに、結果 (`PASS`、`FAIL`、`N/A`) と、その行が示した要件のIDを書く。`FAIL` と `N/A` の行には、見たことを1文で書く。
+- 実行した slash command と頼んだ文 (手順10から手順19)、手順9と手順19の数え方、Claude Code と `gh` のバージョン、cumin-works の main のコミット (plugin の版) を書く ([Agentの実機の確認](agent-live-check.md) の「記録の決まり」)。
+- 下書きと Issue の本文の全文は貼らない。行ごとの結果と、1文の説明だけにする。
+- 次のものは書かない: アカウントの名前、Organization と App の名前、Issue と Pull Request の番号とアドレス、セッションの番号、手元の絶対パス (plugin を入れた場所を含む)、Client ID、使用率の数値。
