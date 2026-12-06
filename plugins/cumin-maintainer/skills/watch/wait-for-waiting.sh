@@ -50,11 +50,11 @@
 # list-waiting.sh and standard tools: sh, awk, cat, cp, date, head,
 # mkdir, mktemp, mv, rm, sleep.
 #
-# Defaults: --timeout 1500, --interval 60. The first read has the whole time
-# limit of one read (CUMIN_LIST_TIME_LIMIT of list-waiting.sh, 120 seconds).
-# A later read has at most the time that is left, and no read starts when
-# less than one interval is left. A read that only this cut ends is no
-# failed read: GitHub did not fail.
+# Defaults: --timeout 28800 (8 hours), --interval 60. The first read has
+# the whole time limit of one read (CUMIN_LIST_TIME_LIMIT of list-waiting.sh,
+# 120 seconds). A later read has at most the time that is left, and no read
+# starts when less than one interval is left. A read that only this cut ends
+# is no failed read: GitHub did not fail.
 
 set -u
 
@@ -69,7 +69,7 @@ fail() {
 
 usage="usage: wait-for-waiting.sh [--seen <path>] [--timeout <seconds>] [--interval <seconds>]"
 seen=
-timeout=1500
+timeout=28800
 interval=60
 while [ $# -gt 0 ]; do
 	case $1 in
