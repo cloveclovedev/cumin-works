@@ -47,8 +47,8 @@
 #
 # The script reads GitHub only through list-waiting.sh, which only reads. It
 # reads no file of the account that runs cumin. It needs gh for
-# list-waiting.sh and standard tools: sh, awk, cat, cp, date, head,
-# mkdir, mktemp, mv, rm, sleep.
+# list-waiting.sh and standard tools: sh, awk, cat, cp, date, dirname,
+# grep, head, mkdir, mktemp, mv, rm, sleep.
 #
 # Defaults: --timeout 28800 (8 hours), --interval 60. The first read has
 # the whole time limit of one read (CUMIN_LIST_TIME_LIMIT of list-waiting.sh,

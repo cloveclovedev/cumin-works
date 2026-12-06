@@ -14,7 +14,8 @@ An issue waits for a decision of the Maintainer when it holds one of the four la
 3. When the script ends, read its exit code with the table under "What the script says". Only the exit codes 0 and 3 mean that a new entry waits. Empty output never means "nothing waits".
 4. After the exit code 0, start the script again as in step 1. Then report each printed entry, one at a time, in the order that the Maintainer names. Report each entry with the skill of its kind from "The skill of each kind", in the form of `report.md`: the five parts of "The report for a decision" of that skill.
 5. After the exit code 124, read the message as the list under "What the script says" says. When the message names no failed read, start the script again as in step 1, and write no text to the Maintainer. When the message names failed reads, start the script again as in step 1, then tell the Maintainer.
-6. Stop the watch when the Maintainer says so, or at the end of the session: stop the background script, and start no new one.
+6. After the exit code 3 or 4, start no new script until the Maintainer says to watch again. Then show the list of the skill `session-start` once, directly before you start the script as in step 1. The seen file may still hold an entry that left the list and waits again, and the script does not report such an entry.
+7. Stop the watch when the Maintainer says so, or at the end of the session: stop the background script, and start no new one.
 
 ## What the script says
 
@@ -23,11 +24,11 @@ The script prints one line for each new entry, with a tab between the fields: th
 | Exit code | Meaning | What the session does |
 |---|---|---|
 | 0 | At least one new entry is printed | Go on with step 4 |
-| 2 | A wrong argument, or a seen file that the script cannot read | Say so, with the message. Correct the argument, and start again once |
-| 3 | At least one new entry is printed, and the seen file cannot be written | Say the message. Report each entry as step 4 says, but start no new script until the Maintainer says so: the next script reports the same entries again |
-| 4 | No entry is new, and the seen file cannot be written, so it is out of date | Show the list of the skill `session-start` once. Say that the watch stopped because the seen file cannot be written, with the message. Start no new script until the Maintainer says so |
+| 2 | A wrong argument, or a seen file that the script cannot read | Say so, with the message. After a wrong argument, correct the argument, and start again once. After a seen file that the script cannot read, start no new script until the Maintainer says so |
+| 3 | At least one new entry is printed, and the seen file cannot be written | Say the message. Report each entry as step 4 says, but start no new script until the Maintainer says so: the next script reports the same entries again. Then go on with step 6 |
+| 4 | No entry is new, and the seen file cannot be written, so it is out of date | Show the list of the skill `session-start` once. Say that the watch stopped because the seen file cannot be written, with the message. Start no new script until the Maintainer says so. Then go on with step 6 |
 | 124 | The time limit ended with no new entry. The message holds "time limit" | Go on with step 5 |
-| 129, 130, 143 | The script was stopped from outside: HUP, INT, or TERM | After a stop of step 6, say nothing. Otherwise say that the watch stopped, with the exit code. Start no new script until the Maintainer says so |
+| 129, 130, 143 | The script was stopped from outside: HUP, INT, or TERM | After a stop of step 7, say nothing. Otherwise say that the watch stopped, with the exit code. Start no new script until the Maintainer says so |
 
 - The script reads GitHub every 60 seconds. `--interval <seconds>` changes it.
 - The default time limit is 28800 seconds (8 hours). `--timeout <seconds>` changes it. Every wait has a limit, so a script that hangs shows. The long limit keeps the restarts few.
