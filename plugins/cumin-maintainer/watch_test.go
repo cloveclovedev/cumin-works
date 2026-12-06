@@ -567,6 +567,27 @@ func TestWaitForWaiting_RefusesAWrongArgument(t *testing.T) {
 	}
 }
 
+// The default time limit is 8 hours, so a long session restarts the script
+// seldom. The script, its SKILL.md, and the guide name the same default.
+func TestWaitForWaiting_WaitsEightHoursByDefault(t *testing.T) {
+	t.Parallel()
+	script := readText(filepath.Join("skills", "watch"), "wait-for-waiting.sh")
+	if !regexp.MustCompile(`(?m)^timeout=28800$`).MatchString(script) {
+		t.Errorf("wait-for-waiting.sh does not set the default time limit to 28800 seconds")
+	}
+	if !strings.Contains(script, "# Defaults: --timeout 28800 (8 hours)") {
+		t.Errorf("the comment of wait-for-waiting.sh does not name the default time limit of 28800 seconds")
+	}
+	text := readText(filepath.Join("skills", "watch"), "SKILL.md")
+	if want := "The default time limit is 28800 seconds (8 hours)."; !strings.Contains(text, want) {
+		t.Errorf("SKILL.md lacks %q", want)
+	}
+	guide := readText(filepath.Join("..", "..", "docs", "ja", "operations"), "maintainer-skills.md")
+	if want := "| `--timeout <seconds>` | 28800 (8時間) |"; !strings.Contains(guide, want) {
+		t.Errorf("the guide maintainer-skills.md lacks %q", want)
+	}
+}
+
 // The skill starts the script, names the skill of each kind, and reports
 // each new entry in the form of report.md.
 func TestWatchSkill_StartsTheScriptAndNamesTheSkillOfEachKind(t *testing.T) {
@@ -614,6 +635,32 @@ func TestWatchSkill_StartsTheScriptAndNamesTheSkillOfEachKind(t *testing.T) {
 		if !strings.Contains(step2, want) {
 			t.Errorf("step 2 of SKILL.md is %q, want %q", step2, want)
 		}
+	}
+	// After a time limit with no new entry and no failed read, the session
+	// starts the script again in silence. A failed read is still told.
+	step5 := regexp.MustCompile(`(?m)^5\. .*$`).FindString(steps)
+	for _, want := range []string{
+		"After the exit code 124",
+		"When the message names no failed read, start the script again as in step 1, and write no text to the Maintainer.",
+		"When the message names failed reads, start the script again as in step 1, then tell the Maintainer.",
+	} {
+		if !strings.Contains(step5, want) {
+			t.Errorf("step 5 of SKILL.md is %q, want %q", step5, want)
+		}
+	}
+	for _, want := range []string{
+		"| 124 | The time limit ended with no new entry. The message holds \"time limit\" | Go on with step 5 |",
+		"After a time limit with no new entry and no failed read, the session starts the script again and writes no text to the Maintainer",
+		"At the exit code 124, the message names the reads of GitHub that failed, with the last reason. Tell the Maintainer",
+		"After the call of the shell tool returns, write no text about the restart: no line and no summary.",
+		"| 129, 130, 143 | The script was stopped from outside: HUP, INT, or TERM | After a stop of step 6, say nothing. Otherwise say that the watch stopped, with the exit code. Start no new script until the Maintainer says so |",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("SKILL.md lacks %q", want)
+		}
+	}
+	if strings.Contains(text, "without a word") {
+		t.Errorf("SKILL.md says \"without a word\", which the session read as one line at each restart")
 	}
 	if strings.Contains(text, "may appear as new") || strings.Contains(text, "first call with a new seen file") {
 		t.Errorf("SKILL.md says that entries of the seen file may appear as new")
