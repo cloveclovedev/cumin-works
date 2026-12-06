@@ -60,6 +60,7 @@ func TestRequirementIssueSkill_DraftsTheTemplateAndAsksForTheReadyLabel(t *testi
 	}
 	for _, command := range []string{
 		"`gh issue create --title <title> --label cumin/type/requirement --body-file <file>`",
+		"`gh issue edit <number> --title <title>`",
 		"`gh issue edit <number> --body-file <file>`",
 		"`gh issue edit <number> --add-label cumin/status/ready`",
 	} {
@@ -68,7 +69,7 @@ func TestRequirementIssueSkill_DraftsTheTemplateAndAsksForTheReadyLabel(t *testi
 		}
 	}
 	for _, c := range skillCommands("requirement-issue", text) {
-		if !c.askedFirst && !strings.HasPrefix(c.text, "cat ") && !strings.HasPrefix(c.text, "gh issue view ") {
+		if !c.askedFirst && !strings.HasPrefix(c.text, "cat ") && !strings.HasPrefix(c.text, "gh issue view ") && !strings.HasPrefix(c.text, "gh pr view ") {
 			t.Errorf("the command `%s` reads more than GitHub and the files of the plugin", c.text)
 		}
 	}

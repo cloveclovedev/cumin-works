@@ -15,7 +15,7 @@ The skill reads GitHub, the clone of the current repository, and the files of th
 2. Read the template with `cat ${CLAUDE_SKILL_DIR}/templates/requirement-issue.md`. Follow its rules.
 3. Draft the title and every section of the template, as the table under "The draft" says. Write in English.
 4. Show the draft: the title, the body, and the label `cumin/type/requirement`. Ask one question: open the issue with this text and this label? Change the draft as the Maintainer says, and show it again.
-5. After a yes, write the body to a temporary file. Open the issue with `gh issue create`, as listed under "Commands". Report the link of the new issue.
+5. After a yes, write the body to a temporary file outside the repository. Open the issue with `gh issue create`, as listed under "Commands". Report the link of the new issue.
 6. Ask the Maintainer to check the content of the new issue on GitHub. Then ask the question under "The ready label".
 7. After a yes, add the label with `gh issue edit`, as listed under "Commands". Report the result.
 8. End with the state: the issue with its meaning, its labels, and what cumin does next.
@@ -44,7 +44,7 @@ The draft holds the six sections of the template, with their headings and in the
 
 - Ask this question on its own, after the issue is open: "You checked the content of the issue: add `cumin/status/ready` to it now?" Name the number and the meaning of the issue.
 - No earlier answer covers this label. The answers to the question at the start of the skill `session-start` cover only the plan of a requirement issue, never a new requirement issue. The answer that opened the issue covers only the issue.
-- When the Maintainer wants a change first, show the changed body. Change the issue with `gh issue edit` only after a question. Then ask about the label again.
+- When the Maintainer wants a change first, show the changed title or body. Write a changed body to a temporary file outside the repository. Change the issue with `gh issue edit` only after a question. Then ask about the label again.
 
 ## Rules of the session
 
@@ -79,11 +79,13 @@ Read, without asking:
 
 - `cat ${CLAUDE_SKILL_DIR}/templates/requirement-issue.md`
 - `gh issue view <number>`
+- `gh pr view <number>`
 
 Recorded by GitHub, so ask first:
 
 - `gh issue create --title <title> --label cumin/type/requirement --body-file <file>`
+- `gh issue edit <number> --title <title>`
 - `gh issue edit <number> --body-file <file>`
 - `gh issue edit <number> --add-label cumin/status/ready`
 
-The session runs these commands in the clone of the current repository. The new issue goes to the repository of that clone.
+The session runs these commands in the clone of the current repository. The new issue goes to the repository of that clone. Each file of a body is a temporary file outside the repository.

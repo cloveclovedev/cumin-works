@@ -206,11 +206,11 @@ skillは、セッションの中で `/cumin-maintainer:<skill>` と打って呼�
 | `plan-review` | 要求Issueが計画のレビューを待つとき | sub-issueの本文の修正、`cumin/status/ready`、riskのラベルの付け替え、要求IssueへのPlannerへの指示のコメント、そのあとの要求Issueへの `cumin/status/ready` (2回目の質問)。セッションのアカウントがIssue Ownerでないときは、どちらも聞かずに下書きだけを見せる | 計画そのものの変更 (Issueを足す、消す、分け直す、順序を変える)。Plannerへの指示を下書きするか、Maintainerが手で行うものとして推奨に書くだけである。Plannerに頼むと決めたあとの、sub-issueの修正と `cumin/status/ready`。要求Issueの本文とPlannerのコメントの変更 |
 | `merge-decision` | Pull Requestがmergeの判断を待つとき | 承認 (番号を入れた決まった質問)、変更の依頼、checkのやり直し | `risk/high` の承認。2つ以上のまとめての承認。merge |
 | `decision-request` | Issueが判断の依頼で止まったとき | 止まったIssueへの答えのコメント、`cumin/status/ready`、checkのやり直し | 要件、方針、範囲を変える質問への答え。その質問は、推奨を付けてMaintainerに渡す |
-| `requirement-issue` | 新しい要求を、要求Issueにしてcuminに渡すとき | 要求Issueの作成、本文の修正、`cumin/status/ready`。readyは、Maintainerが中身を確かめたあとの別の質問で聞く。`session-start` の答えも、Issueを立てた答えも、このラベルには効かない | 要件の文書の変更。規模の確かめ、同じ中身のIssueの検索、blocked by、マイルストーン、assigneeの案 |
+| `requirement-issue` | 新しい要求を、要求Issueにしてcuminに渡すとき | 要求Issueの作成、題名と本文の修正、`cumin/status/ready`。readyは、Maintainerが中身を確かめたあとの別の質問で聞く。`session-start` の答えも、Issueを立てた答えも、このラベルには効かない | 要件の文書の変更。規模の確かめ、同じ中身のIssueの検索、blocked by、マイルストーン、assigneeの案 |
 | `acceptance-leftovers` | 要求Issueが受け入れを待つとき。確認のコメントに残った作業 (`Fail` の行、満たさない制約、提案された直し、要求のあとに残る作業) がないときも使う | Issueの作成、sub-issueへの追加、ブランチのpush、Pull Requestの作成 | 要求Issueを閉じること。受け入れは、Maintainerが決める |
 
 - 全てのskillは、「セッションの決まり」に従う。Claude Codeの権限の確認が断ったら、セッションは止まり、別の方法を探さない。
-- 「先に聞くこと」は、Maintainerが会話の中で許したものだけ、聞かずに行う (「セッションの始めの質問」)。ただし、`requirement-issue` が新しい要求Issueに付ける `cumin/status/ready` は、いつも聞く (`CWK-REQUIRE-006` (readyはMaintainerの言葉で))。
+- 「先に聞くこと」は、Maintainerが会話の中で許したものだけ、聞かずに行う (「セッションの始めの質問」)。ただし、`requirement-issue` が新しい要求Issueに付ける `cumin/status/ready` は、いつも聞く (`CWK-REQUIRE-006` (要求Issueにreadyを付ける))。
 
 ### 1日の順序
 
@@ -243,7 +243,7 @@ Claude Codeは、shellのコマンドとファイルの書き込みの前に、�
 | `Bash(date -u)` | - | `session-start` |
 | `Bash(gh issue view *)` | - | `plan-review`、`merge-decision`、`decision-request`、`acceptance-leftovers`、`requirement-issue` |
 | `Bash(gh issue list *)` | - | `decision-request`、`acceptance-leftovers` |
-| `Bash(gh pr view *)` | - | `merge-decision`、`decision-request`、`acceptance-leftovers` |
+| `Bash(gh pr view *)` | - | `merge-decision`、`decision-request`、`acceptance-leftovers`、`requirement-issue` |
 | `Bash(gh pr list *)` | - | `merge-decision`、`decision-request`、`acceptance-leftovers` |
 | `Bash(gh pr diff *)` | - | `merge-decision` |
 | `Bash(gh pr checks *)` | - | `merge-decision`、`decision-request` |
