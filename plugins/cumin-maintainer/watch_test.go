@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -653,7 +654,7 @@ func TestWatchSkill_StartsTheScriptAndNamesTheSkillOfEachKind(t *testing.T) {
 		"After a time limit with no new entry and no failed read, the session starts the script again and writes no text to the Maintainer",
 		"At the exit code 124, the message names the reads of GitHub that failed, with the last reason. Tell the Maintainer",
 		"After the call of the shell tool returns, write no text about the restart: no line and no summary.",
-		"| 129, 130, 143 | The script was stopped from outside: HUP, INT, or TERM | After a stop of step 6, say nothing. Otherwise say that the watch stopped, with the exit code. Start no new script until the Maintainer says so |",
+		"| 129, 130, 143 | The script was stopped from outside: HUP, INT, or TERM | After a stop of step 7, say nothing. Otherwise say that the watch stopped, with the exit code. Start no new script until the Maintainer says so |",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("SKILL.md lacks %q", want)
@@ -668,6 +669,90 @@ func TestWatchSkill_StartsTheScriptAndNamesTheSkillOfEachKind(t *testing.T) {
 	for _, c := range skillCommands("watch", text) {
 		if c.askedFirst || strings.HasPrefix(c.text, "gh ") || strings.HasPrefix(c.text, "git ") {
 			t.Errorf("the section \"Commands\" of watch holds `%s`, a command that GitHub records", c.text)
+		}
+	}
+}
+
+// After the exit code 3 or 4, the seen file may still hold an entry that
+// left the list and waits again. So the session shows the list of
+// session-start once, directly before the next script starts.
+func TestWatchSkill_ShowsTheListBeforeTheScriptStartsAgainAfter3Or4(t *testing.T) {
+	text := readText(filepath.Join("skills", "watch"), "SKILL.md")
+	steps, _ := section(text, "Steps")
+	step6 := regexp.MustCompile(`(?m)^6\. .*$`).FindString(steps)
+	for _, want := range []string{
+		"After the exit code 3 or 4, start no new script until the Maintainer says to watch again.",
+		"Then show the list of the skill `session-start` once, directly before you start the script as in step 1.",
+	} {
+		if !strings.Contains(step6, want) {
+			t.Errorf("step 6 of SKILL.md is %q, want %q", step6, want)
+		}
+	}
+	for _, code := range []string{"3", "4"} {
+		row := regexp.MustCompile(`(?m)^\| ` + code + ` \|.*$`).FindString(text)
+		if !strings.Contains(row, "Then go on with step 6 |") {
+			t.Errorf("the row of the exit code %s of SKILL.md is %q, want it to end with %q", code, row, "Then go on with step 6 |")
+		}
+	}
+}
+
+// The exit code 2 has two causes. Only a wrong argument is corrected by the
+// session: a seen file that the script cannot read waits for the Maintainer.
+func TestWatchSkill_CorrectsOnlyAWrongArgumentAfterTheExitCode2(t *testing.T) {
+	text := readText(filepath.Join("skills", "watch"), "SKILL.md")
+	row := regexp.MustCompile(`(?m)^\| 2 \|.*$`).FindString(text)
+	for _, want := range []string{
+		"After a wrong argument, correct the argument, and start again once.",
+		"After a seen file that the script cannot read, start no new script until the Maintainer says so",
+	} {
+		if !strings.Contains(row, want) {
+			t.Errorf("the row of the exit code 2 of SKILL.md is %q, want %q", row, want)
+		}
+	}
+	if strings.Contains(row, "Correct the argument") {
+		t.Errorf("the row of the exit code 2 of SKILL.md is %q: it tells the session to correct an argument also for a seen file that cannot be read", row)
+	}
+}
+
+// The comment of the script and the guide list the same tools, and every
+// standard tool that the script calls is in the list.
+func TestWaitForWaiting_NamesEveryToolThatItCalls(t *testing.T) {
+	script := readText(filepath.Join("skills", "watch"), "wait-for-waiting.sh")
+	var commentLines []string
+	for _, line := range strings.Split(script, "\n") {
+		if strings.HasPrefix(line, "#") {
+			commentLines = append(commentLines, strings.TrimSpace(strings.TrimPrefix(line, "#")))
+		}
+	}
+	m := regexp.MustCompile(`standard tools: ([a-z, ]+)\.`).FindStringSubmatch(strings.Join(commentLines, " "))
+	if m == nil {
+		t.Fatal("the comment of wait-for-waiting.sh lists no standard tools")
+	}
+	listed := strings.Split(m[1], ", ")
+
+	guide := readText(filepath.Join("..", "..", "docs", "ja", "operations"), "maintainer-skills.md")
+	start := strings.Index(guide, "### `watch` のスクリプト")
+	g := regexp.MustCompile("要るものは、`gh` と標準の道具 \\(([^)]*)\\) だけである。").FindStringSubmatch(guide[max(start, 0):])
+	if start < 0 || g == nil {
+		t.Fatal("the part \"`watch` のスクリプト\" of the guide lists no standard tools")
+	}
+	var inGuide []string
+	for _, name := range strings.Split(g[1], "、") {
+		inGuide = append(inGuide, strings.Trim(name, "`"))
+	}
+	if strings.Join(inGuide, ", ") != strings.Join(listed, ", ") {
+		t.Errorf("the guide lists the tools %q, but the comment of wait-for-waiting.sh lists %q", inGuide, listed)
+	}
+
+	code := regexp.MustCompile(`(?m)^\s*#.*$`).ReplaceAllString(script, "")
+	for _, tool := range []string{"awk", "basename", "cat", "chmod", "cp", "cut", "date", "dirname", "env", "expr", "find", "grep", "head", "ls", "mkdir", "mktemp", "mv", "rm", "sed", "sleep", "sort", "tail", "tee", "touch", "tr", "uniq", "wc", "xargs"} {
+		if regexp.MustCompile(`\b`+tool+`\b`).MatchString(code) && !slices.Contains(listed, tool) {
+			t.Errorf("wait-for-waiting.sh calls %s, but its comment lists only %q", tool, listed)
+		}
+	}
+	for _, tool := range []string{"grep", "dirname"} {
+		if !slices.Contains(listed, tool) {
+			t.Errorf("the comment of wait-for-waiting.sh lists %q, without %s", listed, tool)
 		}
 	}
 }
