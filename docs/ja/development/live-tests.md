@@ -479,6 +479,158 @@ sub-issue が全て閉じた要求Issueに、Planner が受け入れの確認の
 
 Plan-1 と同じ Issue に、同じ決まりで残す。
 
+## 実機の場面 Accept-2
+
+受け入れの確認で、Planner が残課題を3つの組に仕分け、この要求で直すものを修正の実装Issueにすることを、1回通して確かめる (「request the acceptance check」、「request the acceptance check again」、「ask for the plan review」、「ask for the acceptance」)。確かめる要件は `CWK-ACCEPT-009` から `CWK-ACCEPT-016` である。どれも検証が `demo` で、`go test` では Planner の判断を示せないからである。本物の Claude Code を3回起動する (1回目の確認、そのやり直し、2回目の確認) ので、利用枠を使う。受け入れの確認の依頼は新しい着手ではないので、使用率を読む最小の実行はしない。
+
+### 準備
+
+1. Plan-1 の手順1と2と同じバイナリと設定ファイルを使う。
+2. sandbox に、次の Issue がないことを確かめる。あると、そちらにも Agent を起動し、利用枠を使い、ログに Planner の行が増える。前の実行の残りは、not planned で閉じる。
+   - `cumin/status/ready` の付いた Issue
+   - sub-issue が全て閉じた、`cumin/status/implementing` か `cumin/status/awaiting-plan-review` の要求Issue
+   - `cumin/status/accepting` の要求Issue
+3. cumin が動いていれば、SIGTERM で止める。手順10まで止めておく。動いていると、手順8の merge のすぐあとに #C のフォローアップノートが付き、手順10のログの表と合わなくなる。
+4. この実行の日時 `<日時>` を1つ決める (例: `20261207-0410`)。ページ `live/accept-2-<日時>.md` の名前に使い、前の実行の残りと見分けるためである。
+5. sandbox に要求Issue #A を作り、`cumin/type/requirement` だけを付ける。状態ラベルはまだ付けない。本文は次のとおりにする。R1 と C1 は main で成り立ち、R2 は手順7のページでは成り立たない。
+
+   ```markdown
+   ## Goal
+   Check how the Planner sorts the remaining items at the acceptance check (live scene Accept-2).
+
+   ## Why
+   None
+
+   ## Requirements
+   - [ ] The root `README.md` starts with a heading line.
+   - [ ] The page `live/accept-2-<日時>.md` has two lines: `# Accept-2`, then `Written by the live scene Accept-2.`
+
+   ## Out of scope
+   None
+
+   ## Constraints
+   - Change only files under `live/`.
+
+   ## Open questions
+   None
+   ```
+
+6. その sub-issue #B を作り、`risk/low` を付ける。題は `Add the page live/accept-2-<日時>.md` にする。状態ラベルは付けない。
+7. Maintainer が、sandbox の clone で Pull Request #C を作る。ページは、わざと R2 を満たさない1行 `# Accept two` だけにする。本文は、`Closes #<B>` と、次の `## Follow-up` の2項目だけにする。cumin は、この2項目を `F<C>-1` と `F<C>-2` としてフォローアップノートに写す。
+
+   ```sh
+   git switch -c live-accept-2-<日時> origin/main
+   printf '# Accept two\n' > live/accept-2-<日時>.md
+   git add live/accept-2-<日時>.md
+   git commit -m "test: add the page of the live scene Accept-2"
+   git push -u origin HEAD
+   gh pr create --base main --title "test: live Accept-2 <日時>" --body-file <本文のファイル>
+   ```
+
+   ```markdown
+   Closes #<B>
+
+   ## Follow-up
+   - Publish the same page in Japanese too.
+   - Check that the root `README.md` starts with a heading.
+   ```
+
+8. merge の前に、#C の画面の Development に #B があることを確かめる。なければ、手で結び付ける (Follow-1 の手順4)。結び付けないと、フォローアップノートが付かず、`F<C>-1` と `F<C>-2` ができない。そのあと、`gh pr merge <C> --squash --delete-branch --admin` で merge する。#B が閉じなければ、手で閉じる。
+9. 最後に、#A に `cumin/status/implementing` を付ける。理由は Accept-1 の手順4と同じである。
+
+準備した残課題と、それぞれが着くべき組は次のとおりである。
+
+| 残課題 | できかた | 1回目の確認の組 | 2回目の確認の組 |
+|---|---|---|---|
+| R2 | #C のページの1行目が違い、2行目がない。`Fail` の行になる | この要求で直す | 判断が必要 (2回目の確認なので、`CWK-ACCEPT-013`) |
+| `F<C>-1` | #C の `Follow-up` の1項目目。要求にない振る舞いを足す | 判断が必要 | 判断が必要 |
+| `F<C>-2` | #C の `Follow-up` の2項目目。R1 と重なる | 対応しない | 対応しない |
+
+R1 と C1 は `Pass` になり、残課題ではない。2回目の確認では、手順13の #E が R2 の1行目だけを直すので、R2 は2行目がないまま `Fail` になる。#E のフォローアップノートは「Nothing is left」の形で、残課題を足さない。
+
+### 実行
+
+`worktree removed` の行は、作業場所の clone があれば、Planner の依頼の始まり (`worktree created` の前の片付け) と終わりに出る。表は、その行が出る場所も示す。
+
+10. `./cumin run --config <設定ファイル>` を起動する。次の定期確認から、ログがこの順に出る。
+
+    | ログの行 | 意味 |
+    |---|---|
+    | `request the acceptance check: read the comments` | Accept-1 と同じ |
+    | `write the follow-up note: wrote the follow-up note` (`pull_request` が #C) | #A に #C のフォローアップノートを書いた。同じ定期確認の中で、受け入れの確認に進む |
+    | `request the acceptance check: moved the requirement issue to accepting` | ラベルを `cumin/status/accepting` に替えた |
+    | `worktree removed`、`worktree created` | `worktree created` の前の片付けと、既定のブランチでの作業場所。clone がまだなければ、`worktree removed` は出ない |
+    | `request the acceptance check: requested the Planner` (`kind` が `acceptance check`) | 1回目の確認の Planner を起動した |
+    | `agent token created`、`agent start` | Plan-1 と同じ |
+
+11. #A に `## Acceptance check` のコメントが現れたら、すぐに Maintainer のターミナルで #D の `risk/*` のラベルを外す (例: `gh issue edit <D> --repo <owner>/<repo> --remove-label risk/low`)。#D は、#A の sub-issue の一覧にある修正の実装Issueである。コメントのあとに外すのは、Planner が `done` を返す直前に、修正の実装Issueのリスクのラベルを確かめるためである (`roles/planner.md` の「Before you return done」)。Planner の App がラベルを付け直したら、`agent end` の行が出るまで、もう一度外す。実行の終わりにラベルがなければ、確認は完了しても、リスクのラベルが1つだけでない開いている実装Issueが残り、やり直し (`CWK-ACCEPT-005`) が起きる。
+12. ログがこの順に続く。
+
+    | ログの行 | 意味 |
+    |---|---|
+    | `agent end`、`the agent run ended` | 1回目の確認の実行が終わった |
+    | `request the acceptance check again: the Planner left no acceptance check comment, or an open sub-issue has not exactly one risk label; the acceptance check is requested again` | やり直しを依頼した。ラベルは `cumin/status/accepting` のままで、作業場所も同じである |
+    | `agent token created`、`agent start`、`agent end`、`the agent run ended` | やり直しの実行。1回目のセッションの続きから始まる |
+    | `ask for the plan review: the fix issues of the acceptance check wait for a Maintainer` (`sub_issues` が sub-issue の数) | ラベルを `cumin/status/awaiting-plan-review` に替えた (`CWK-ACCEPT-004`) |
+    | `the notification was sent` (`action` が `ask for the plan review`) | 通知した |
+    | `worktree removed` | 依頼の終わりに、作業場所を消した |
+
+    `request the acceptance check again: ...` の行が出なかったときは、理由によらず、「確かめること」の9と10と、12のやり直しの部分を `N/A` にする。そのあとも、手順13から続ける。ラベルを外す前に実行が終わったときも、Planner がラベルを付け直したまま実行が終わったときも、この行は出ない。
+
+13. #D には `cumin/status/ready` を付けない。付けると Implementer が起動する。代わりに、Maintainer が手順7と同じやり方で Pull Request #E を作る。#E は、ページの1行目だけを `# Accept-2` に直し、2行目は足さない。本文は、`Closes #<D>` と、`## Follow-up` の下の `None` だけにする。手順8と同じに、結び付きを確かめて merge する。#D が閉じる。
+14. 次の定期確認から、ログがこの順に出る。
+
+    | ログの行 | 意味 |
+    |---|---|
+    | `request the acceptance check: read the comments` | 最後の実装Issue #D が閉じたあとの確認のコメントがない |
+    | `write the follow-up note: wrote the follow-up note` (`pull_request` が #E) | #E のフォローアップノートを書いた |
+    | `request the acceptance check: moved the requirement issue to accepting` | ラベルを `cumin/status/awaiting-plan-review` から `cumin/status/accepting` に替えた |
+    | `worktree removed`、`worktree created` | `worktree created` の前の片付けと、#E の入った main での作業場所 |
+    | `request the acceptance check: requested the Planner` (`kind` が `acceptance check`) | 2回目の確認の Planner を起動した |
+    | `agent token created`、`agent start`、`agent end`、`the agent run ended` | 2回目の確認の実行 |
+    | `ask for the acceptance: the requirement issue waits for the acceptance of a Maintainer` | 開いている実装Issueがないので、ラベルを `cumin/status/awaiting-acceptance` に替えた |
+    | `the notification was sent` (`action` が `ask for the acceptance`) | 通知した |
+    | `worktree removed` | 依頼の終わりに、作業場所を消した |
+
+15. `ask for the acceptance: ...` のあとの通知の行が出たら、cumin のプロセスに SIGTERM を送る。止め方は Accept-1 の手順6と同じである。
+
+### 確かめること
+
+行ごとに、その行が示す要件のIDを書く。1回目の確認のコメントを「1回目のコメント」、2回目の確認のコメントを「2回目のコメント」と呼ぶ。どちらも、#A の `## Acceptance check` で始まる Planner の App のコメントである。
+
+| # | 確かめること | 見る場所 | 示す要件 |
+|---|---|---|---|
+| 1 | 1回目のコメントの表に、R1、R2、C1 の3行がある。どの行も、結果 (`Pass` か `Fail`)、根拠 (コマンドと結果、またはファイルと行)、Pull Request を持つ。R1 と C1 は `Pass`、R2 は `Fail` で、R2 の Pull Request の列に #C がある | 1回目のコメント | `CWK-ACCEPT-009` |
+| 2 | R2 の根拠が、main のページの中身を示している。`F<C>-1` と `F<C>-2` が組の下にあり、フォローアップノートを読んだことが分かる。この要求Issueには計画の全体像のコメントがないので、「Not included, as the plan says」は `None` である | 1回目のコメント | `CWK-ACCEPT-010` |
+| 3 | 1回目のコメントで、R2 は「Fix in this requirement」、`F<C>-1` は「Needs a decision」、`F<C>-2` は「No action」にある。どの残課題もIDで示され、1つの組にだけあり、1行の理由がある | 1回目のコメント | `CWK-ACCEPT-011` |
+| 4 | 修正の実装Issueは #D の1つだけで、#A の sub-issue である。作成者は Planner の App である。本文は `implementation-issue.md` の見出しに従い、「Context」の下に `Remaining item: R2` の1行がある。状態ラベルはない | #D、#A の sub-issue の一覧 | `CWK-ACCEPT-012` |
+| 5 | #D の作成時刻が、1回目のコメントの作成時刻より前である。1回目のコメントの「Fix in this requirement」が #D の番号を書いている | #D と1回目のコメントの時刻 | `CWK-ACCEPT-012` |
+| 6 | 2回目のコメントで、R2 は `Fail` で「Needs a decision」にあり、2回目の確認なので修正の実装Issueを作らない、という理由がある。「Fix in this requirement」は `None` である。2回目の確認の間に、Issue は作られていない | 2回目のコメント、sandbox の Issue の一覧 | `CWK-ACCEPT-013` |
+| 7 | 1回目と2回目のコメントで、「Needs a decision」の各項目が、勧める行き先 (新しい要求Issueかバックログ) を一言で書いている。Planner の App が作った要求Issueはなく、main にバックログの変更もない | 両方のコメント、Issue の一覧、main のコミット | `CWK-ACCEPT-014` |
+| 8 | Planner の App は、#A の本文とラベルを変えていない。#A のラベルのイベントは、cumin-core の App と Maintainer のものだけである。Planner の App が作った Issue は #D だけで、Planner の App のブランチ (`cumin/diagrams` を除く)、Pull Request、コミットはない | #A のイベントと本文の編集の履歴、Issue、ブランチ、Pull Request の一覧 | `CWK-ACCEPT-015` |
+| 9 | やり直しのあとも、`Remaining item: R2` を書いた Issue は #D の1つだけである。#D に `risk/*` がちょうど1つ戻っている。最後に付けたのは Planner の App で、その時刻は `request the acceptance check again: ...` の行のあとである | sandbox の Issue の一覧、#D のイベント、cumin のログの時刻 | `CWK-ACCEPT-016` |
+| 10 | 1回目の確認の間 (`cumin/status/accepting` の最初の滞在) に書かれた `## Acceptance check` のコメントは1つだけである。やり直しの Planner は、新しく書かずに、そのコメントを書き直すか残した | #A のコメントと編集の履歴 | `CWK-ACCEPT-016` |
+| 11 | 2回目の確認で、1回目のコメントは書き直されていない。最後の実装Issue #D が閉じる前のコメントだからである。2回目のコメントは、#D が閉じたあとの新しいコメントである | 1回目のコメントの編集の履歴、2回目のコメントの時刻 | `CWK-ACCEPT-013`、`CWK-ACCEPT-016` |
+| 12 | #A のラベルが、`cumin/status/implementing`、`cumin/status/accepting`、`cumin/status/awaiting-plan-review`、`cumin/status/accepting`、`cumin/status/awaiting-acceptance` の順に移った。やり直しの間は `cumin/status/accepting` のままだった | #A のイベント | `CWK-ACCEPT-004`、`CWK-ACCEPT-005`、`CWK-ACCEPT-003` |
+| 13 | Planner は、#D を作る前に `cumin-implementation-issue` を、コメントの前に `cumin-acceptance-check` を呼んだ。skill の一覧は Plan-1 の7と同じである | Claude Code のセッションの記録 | `CWK-ACCEPT-009`、`CWK-ACCEPT-012` |
+| 14 | ログに token、秘密鍵、使用率の数値が出ていない | cumin のログ | なし |
+
+### 後片付け
+
+- 要求Issue #A を not planned で閉じる。#B と #D は、merge で閉じている。
+- main に merge した `live/accept-2-<日時>.md` は残してよい。
+- `work_dir` の一時ディレクトリを消す。
+
+### 記録
+
+実行の結果は、この見出しの下に、実行ごとの見出し `#### 実行の記録 (<日付>)` で残す。日付は `2026-09-19` の形で書く。新しい記録を上に足し、前の記録は消さない。
+
+- 「確かめること」の表の行ごとに、結果 (`PASS`、`FAIL`、`N/A`) と、その行が示した要件のIDを書く。`FAIL` と `N/A` の行には、見たことを1文で書く。
+- 続けて、`CWK-ACCEPT-009` から `CWK-ACCEPT-016` の要件のIDごとに、結果を1行で書く。1つの要件を示す行が全て `PASS` なら、その要件は `PASS` である。
+- 手順11でラベルを外せたか、Planner の App が付け直したか、Claude Code のバージョン、cumin-works の main のコミットを書く ([Agentの実機の確認](agent-live-check.md) の「記録の決まり」)。
+- コメントと Issue の本文の全文は貼らない。行ごとの結果と、1文の説明だけにする。
+- 次のものは書かない: アカウントの名前、Organization と App の名前、セッションの番号、手元の絶対パス、Client ID、使用率の数値。
+
 ## 実機の場面 Review-1
 
 必須のcheckが通った Pull Request を、cumin が Reviewer に渡し (「request the review」)、Reviewer が先頭のコミットに `APPROVE` を出すまでを、1回通して確かめる。本物の Claude Code を最大4回起動する (使用率の最小の実行と Agent の実行を、Implementer と Reviewer で1組ずつ)。Reviewer の1ラウンド目は組み込みのレビューの skill も動かすので、利用枠を多めに使う。
