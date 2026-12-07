@@ -54,9 +54,11 @@ GitHubに残す文章は、平易な英語で書く。読み手は、英語を�
 ### 受け入れの確認
 
 - Maintainerが、自分で確かめ直さなくても、受け入れるかどうかを決められるようにする
-- 要求IssueのRequirementsの1項目を、表の1行にする。要求と結果が、1対1で対応する。
+- 要求IssueのRequirementsとConstraintsの1項目を、表の1行にする。要求と結果が、1対1で対応する。行の先頭には、`R<n>`か`C<n>`のIDと、行が書いている要件のIDを書かせる。残課題の仕分けと差し戻しで、同じIDで項目を示せる。
 - 証拠の欄に、実行したコマンドと結果を書かせる。確かめ方の間違いで、不具合があるように見えることがある。証拠があれば、Maintainerが切り分けられる。
-- Failがあっても、Plannerは直さない。Issueも作らない。どう直すかの提案を書く。差し戻すかどうかは、Maintainerが決める。提案があれば、Maintainerは差し戻しのsub-issueを、提案を写して書ける。
+- Failがあっても、Plannerはコードを直さない。残課題（Failの行とフォローアップノートの項目）を、「Fix in this requirement」、「Needs a decision」、「No action」の3つの節に、IDと1行の理由を付けて分ける。Maintainerが手で仕分けなくて済む。
+- 「Fix in this requirement」には、Plannerがコメントの前に作った修正の実装Issueの番号を書かせる。「Needs a decision」には、勧める行き先（新しい要求Issueか、バックログ）を一言で書かせる。書くのはMaintainerである。
+- 「To accept」に、受け入れのときに「Needs a decision」の項目を書き写すことと、差し戻しの実装Issueに`Remaining item: <ID>`の行を書くことを書く。
 - 見出しの`## Acceptance check`は、cuminが確認の済んだことを判定するのに使う
 
 ### Pull Requestの説明

@@ -24,7 +24,7 @@
 
 ## 全体像
 
-[ソースコード全体構成](../../architecture/overview.md)の`internal/workflow`（受け入れ確認を依頼し、`cumin/status/accepting`の出口を決める）と`internal/platform/github`（要求Issueのコメントを読む）にあたる。仕分けと修正の実装Issueは、Plannerのroleの指示とテンプレートにある。
+[ソースコード全体構成](../../architecture/overview.md)の`internal/workflow`（受け入れ確認を依頼し、`cumin/status/accepting`の出口を決める）と`internal/platform/github`（要求Issueのコメントを読む）にあたる。仕分けと修正の実装Issueは、Plannerのroleの指示（`roles/planner.md`）、disciplineの指示（`disciplines/software-engineering/planner.md`）、テンプレート（`templates/acceptance-check.md`）にある。
 
 ![受け入れ確認のまわりの要求Issueの状態](accepting-states.svg)
 
@@ -58,9 +58,10 @@ Plannerは、最後の実装Issueが閉じる前に`cumin-planner`が書いた�
 
 ### 修正の実装Issueの本文の`Remaining item: <ID>`の行
 
-修正の実装Issueは、本文に`Remaining item: <ID>`の1行を持つ。`<ID>`は、受け入れ確認のコメントの残課題のID（`R<n>`、`C<n>`、要件のID、フォローアップノートの項目のID）である。
+修正の実装Issueは、本文の「Context」の下に`Remaining item: <ID>`の1行を持つ。`<ID>`は、受け入れ確認のコメントの残課題のID（`R<n>`、`C<n>`、フォローアップノートの項目の`F<Pull Requestの番号>-<連番>`）である。行が要件のIDも書いていても、この行には書かない。
 
 - 理由: やり直しのPlannerは、新しいセッションで始まることがあり、同じ残課題を違う題で書きうる。決まった形の1行なら、同じIDの実装Issueを探して、足りない分だけを作れる。
+- 理由: IDの形を1つに決める。最初の実行が要件のIDを、やり直しが`R<n>`を書くと、同じ残課題の実装Issueを見つけられず、二重に作る。
 - 理由: Assigneeが差し戻しで足す実装Issueも、同じ行で残課題を示せる。
 - 採らなかった案: 元の指摘のコメントや`Fail`の行へのリンクを、出どころの印にする。リンクの形が1つに決まらず、同じものかどうかの比べ方が要る。
 
@@ -104,6 +105,7 @@ Plannerは、最後の実装Issueが閉じる前に`cumin-planner`が書いた�
 - 理由: 最初の依頼は、「request the split」と「request the implementation」と同じ空きを、同じ順番（要求Issueの優先度のラベル、Issueの番号）で分け合う。
 - 理由: 依頼の前に、Issue Ownerのログイン名を読む。読めなければ依頼せず、次の定期確認でやり直す。
 - 理由: 依頼文には、依頼の種類、リポジトリ、要求Issueの番号、作業場所と短い指示だけを入れる。skillの名前や、GitHubに残すものは、roleの指示にある。
+- 理由: 短い指示は、確かめること、仕分けること、修正の実装Issueを作ること、コメントすることを、この順に挙げる。「実装Issueがすべて閉じている」とは書かない。「request the acceptance check again」も同じ依頼文を送り、そのときは修正の実装Issueが開いていることがあるためである。
 
 ### 受け入れ確認のコメントの読み取り
 

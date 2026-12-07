@@ -162,13 +162,17 @@ The pull request #%[5]d has merge conflicts with the default branch %[6]s, so cu
 // AcceptanceRequestText returns the request text of the kind "acceptance
 // check" (planner.md, the request kinds). The work directory holds the
 // default branch with every merged sub-issue.
+// "request the acceptance check again" sends the same text, when fix
+// issues of the first run may be open, so the text does not say that
+// every sub-issue is closed. The rules of the sort, of the fix issues, and
+// of a rerun are in the instruction; the text names the steps.
 func AcceptanceRequestText(repository string, number int, workDir string) string {
 	return fmt.Sprintf(`Request: acceptance check
 Repository: %[1]s
 Requirement issue: #%[2]d
 Work directory: %[3]s
 
-Every sub-issue of the requirement issue #%[2]d of %[1]s is closed. Check each rule of its Requirements on the merged work, and comment the result on it. The work directory is a detached checkout of the default branch with the merged work; read it, and change nothing in it. Then return the result.
+Check each rule of the Requirements and the Constraints of the requirement issue #%[2]d of %[1]s on the merged work. Sort every remaining item into one of the three groups, and create the fix issues that your instruction allows before the comment. Then comment the result on the requirement issue. The work directory is a detached checkout of the default branch with the merged work; read it, and change nothing in it. Then return the result.
 `, repository, number, workDir)
 }
 
