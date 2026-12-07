@@ -54,6 +54,7 @@ GitHubのIssueとラベルを状態として、Agentに計画、実装、レビ�
 
 ## 開発
 
+- [はじめに](getting-started.md)
 - [設計文書の書き方](development/design-documents.md)
 - [図の描き方](development/diagrams.md)
 - [実機の確認 (live test)](development/live-tests.md)

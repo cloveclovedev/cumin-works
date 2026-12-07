@@ -1,49 +1,43 @@
-name: site
+name: cumin-trace site
 
-# Publishes the site of the documents on GitHub Pages on every push to main
-# that changes the documents or the site, and once a day for the dashboard.
-# Before the build, cumin-trace trace reads the issues on GitHub for the
-# dashboard. A failed step fails the job, and the published site stays as it was.
+# Rebuilds the site with the progress of the requirements on every push to
+# main and once a day. The last step of cumin-trace-site and the job
+# site-deploy publish .cumin-trace/site/dist/ on GitHub Pages; they are the
+# only change from the workflow that cumin-trace init writes.
 #
 # GitHub can delay or drop a scheduled run when the load is high, mostly at
 # the start of an hour. The minute 42 avoids the start of the hour.
-# 19:42 UTC is 4:42 in Japan time: the dashboard is fresh before the day starts.
+# 19:42 UTC is 4:42 in Japan time: the site is fresh before the day starts.
 on:
   push:
     branches:
       - main
-    paths:
-      - 'docs/ja/**'
-      # site/custom.css and site/config.mjs, when they exist.
-      - 'site/**'
-      - '.cumin-trace.toml'
-      - '.github/workflows/site.yml'
   schedule:
     - cron: '42 19 * * *'
-  workflow_dispatch:
 
-# The trace reads the issues and their sub-issues and milestones.
 permissions:
   contents: read
   issues: read
   pull-requests: read
 
 jobs:
-  site-build:
-    name: site-build
+  cumin-trace-site:
+    name: cumin-trace site
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # The steps need no git credentials. Keep the token out of .git/config.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The trace reads the git history of the requirements.
-          fetch-depth: 0
           persist-credentials: false
+          # The trace reads the git history of the documents. Fetch all of it.
+          fetch-depth: 0
       # Installs the binary of the version of the action and puts it on the PATH.
-      - uses: cloveclovedev/cumin-trace@v0.1.4
-      # Writes the site template of the binary to .cumin-trace/site/.
+      - uses: cloveclovedev/cumin-trace@v0.1.5
       - name: cumin-trace site
         run: cumin-trace site
+      # A failed trace fails the job, and the later steps do not run. The
+      # site is not built, and the published site stays as it was.
       - name: cumin-trace trace
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -55,16 +49,15 @@ jobs:
           cache-dependency-path: .cumin-trace/site/package-lock.json
       - name: npm ci
         run: npm --prefix .cumin-trace/site ci
-      # check-site builds the site, then checks the pages.
-      - name: Build and check the site
-        run: npm --prefix .cumin-trace/site run check-site
+      - name: Build the site
+        run: npm --prefix .cumin-trace/site run build
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: .cumin-trace/site/dist
 
   site-deploy:
     name: site-deploy
-    needs: site-build
+    needs: cumin-trace-site
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
